@@ -25,6 +25,15 @@ jobs:
       - name: Tester les 4 règles MACD + RSI avec des données fictives
         run: python3 -m unittest discover -s tests -v
 
+      - name: Envoyer une notification ntfy de test (lancement manuel uniquement)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          curl --fail --silent --show-error --request POST \
+            --data-binary "TEST DE NOTIFICATION — TREND-DETECTOR-IA. Ceci est un test technique, pas un signal Forex. Aucun ordre n'est envoyé." \
+            --header "Title: TEST ntfy — Trend Detector IA" \
+            --header "Priority: low" \
+            "https://ntfy.sh/trend-detector-eurusd-a3719549093ab95ffe114547e230a247"
+
       - name: Lancer la surveillance des 7 paires Forex M5
         run: python3 scripts/forex_alerts.py
 
