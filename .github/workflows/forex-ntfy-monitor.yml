@@ -22,6 +22,9 @@ jobs:
         with:
           ref: main
 
+      - name: Tester les 4 règles MACD + RSI avec des données fictives
+        run: python3 -m unittest discover -s tests -v
+
       - name: Lancer la surveillance des 7 paires Forex M5
         run: python3 scripts/forex_alerts.py
 
