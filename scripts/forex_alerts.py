@@ -4,6 +4,7 @@ import json
 import sys
 import urllib.error
 import urllib.request
+import unicodedata
 from pathlib import Path
 
 SYMBOLS = {
@@ -100,7 +101,7 @@ def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
         "https://ntfy.sh/" + NTFY_TOPIC,
         data=message.encode("utf-8"),
         headers={
-            "Title": title,
+            "Title": unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode("ascii"),
             "Priority": "default",
             "Tags": tags,
             "Content-Type": "text/plain; charset=utf-8",
