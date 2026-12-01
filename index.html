@@ -1,50 +1,10 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <title>Trend Detector IA — Forex</title>
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <header class="topbar">
-    <div><span class="eyebrow">LABORATOIRE DE MARCHÉ</span><h1>Trend Detector <span>IA</span></h1></div>
-    <div class="status"><i></i> MODE SIMULATION</div>
-  </header>
-  <main>
-    <section class="intro">
-      <div><p class="eyebrow">ANALYSE TECHNIQUE PÉDAGOGIQUE</p><h2>Comprendre la tendance.<br><span>Décider avec méthode.</span></h2>
-      <p class="muted">Un tableau de bord d'entraînement pour observer les indicateurs Forex. Les cours affichés sont fictifs.</p></div>
-      <div class="notice">⚠ Aucun flux de marché réel · Aucun ordre envoyé à un courtier</div>
-    </section>
-    <section class="panel controls">
-      <label>Paire Forex<select id="pair"><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>AUD/USD</option><option>USD/CHF</option><option>USD/CAD</option><option>NZD/USD</option></select></label>
-      <label>Unité de temps<select id="timeframe"><option>M15</option><option selected>H1</option><option>H4</option><option>D1</option></select></label>
-      <button id="analyze">Analyser la tendance</button>
-    </section>
-    <section class="metrics">
-      <article class="panel"><span class="eyebrow">COURS SIMULÉ</span><strong id="price">1.08420</strong><small id="pair-label">EUR/USD</small></article>
-      <article class="panel"><span class="eyebrow">ORIENTATION</span><strong id="direction">ATTENDRE</strong><small>Lecture indicative</small></article>
-      <article class="panel"><span class="eyebrow">SCORE TECHNIQUE</span><strong id="score">50/100</strong><small>Ce n'est pas une probabilité</small></article>
-    </section>
-    <section class="panel">
-      <div class="section-head"><div><p class="eyebrow">INDICATEURS</p><h3>Lecture du marché simulé</h3></div><span class="tag" id="updated">Prêt</span></div>
-      <div class="indicators">
-        <div><span>EMA 20 / 50 / 200</span><b id="ema">Neutre</b></div>
-        <div><span>RSI (14)</span><b id="rsi">50</b></div>
-        <div><span>MACD simplifié</span><b id="macd">Neutre</b></div>
-      </div>
-      <div class="meter"><div id="meter-fill"></div></div>
-      <p class="muted" id="explanation">Lance une analyse pour afficher une lecture pédagogique.</p>
-    </section>
-    <section class="panel">
-      <p class="eyebrow">SCÉNARIO THÉORIQUE</p><h3>Niveaux d'étude — pas des ordres</h3>
-      <div class="levels"><div><span>Entrée indicative</span><b id="entry">—</b></div><div><span>Stop théorique</span><b id="sl">—</b></div><div><span>Objectif théorique</span><b id="tp">—</b></div></div>
-      <p class="muted">Ces niveaux sont calculés sur des données synthétiques et ne doivent jamais servir à une transaction réelle.</p>
-    </section>
-    <section class="panel"><div class="section-head"><h3>Historique local</h3><button class="secondary" id="clear">Effacer</button></div><div id="history" class="history">Aucune analyse enregistrée.</div></section>
-  </main>
-  <footer>Prototype éducatif · Données fictives · Utilisation en compte démo uniquement</footer>
-  <script src="app.js"></script>
-</body></html>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827"><title>Trend Detector IA — Forex</title><link rel="stylesheet" href="styles.css"></head><body>
+<header class="topbar"><div><span class="eyebrow">LABORATOIRE DE MARCHÉ</span><h1>Trend Detector <span>IA</span></h1></div><div class="status"><i></i> MODE ANALYSE / DÉMO</div></header><main>
+<section class="intro"><div><p class="eyebrow">VERSION 2 · STRATÉGIE TESTABLE</p><h2>Mesurer avant de croire.<br><span>Tester avant de décider.</span></h2><p class="muted">Analyse pédagogique sur chandeliers Forex publics. Les résultats historiques ne garantissent jamais les résultats futurs.</p></div><div class="notice">⚠ Aucun ordre envoyé · Aucun courtier connecté · Pas de garantie de gain</div></section>
+<section class="panel controls"><label>Paire Forex<select id="pair"><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>AUD/USD</option><option>USD/CHF</option><option>USD/CAD</option><option>NZD/USD</option></select></label><label>Unité de temps<select id="timeframe"><option value="15m">M15</option><option value="1h" selected>H1</option><option value="4h">H4</option><option value="1d">D1</option></select></label><label>Coût estimé (pips)<input id="cost" type="number" min="0" max="10" step="0.1" value="1.2"></label><button id="analyze">Charger les données et analyser</button></section>
+<div id="status" class="statusline" role="status">Prêt à charger les données.</div>
+<section class="metrics"><article class="panel"><span class="eyebrow">DERNIÈRE CLÔTURE</span><strong id="price">—</strong><small id="pair-label">EUR/USD</small></article><article class="panel"><span class="eyebrow">TENDANCE ACTUELLE</span><strong id="direction">—</strong><small id="signal-note">En attente des données</small></article><article class="panel"><span class="eyebrow">BOUGIES VALIDES</span><strong id="bars">—</strong><small id="updated">Source non chargée</small></article></section>
+<section class="panel"><div class="section-head"><div><p class="eyebrow">INDICATEURS CALCULÉS</p><h3>Dernière bougie clôturée</h3></div><span class="tag" id="source">Source : —</span></div><div class="indicators"><div><span>EMA 20 / 50 / 200</span><b id="ema">—</b></div><div><span>RSI (14)</span><b id="rsi">—</b></div><div><span>MACD (12,26,9)</span><b id="macd">—</b></div><div><span>ATR (14)</span><b id="atr">—</b></div></div><p class="muted" id="explanation">Les indicateurs seront calculés après réception des chandeliers.</p></section>
+<section class="panel"><p class="eyebrow">ÉVALUATION HISTORIQUE</p><h3>Test hors échantillon — dernières 30 % des bougies</h3><p class="muted">Règles fixes : EMA 50/200, clôture vs EMA 20, RSI 50–68 / 32–50 et MACD confirmé. Stop = 1,5 ATR ; objectif = 2R. Si stop et objectif sont touchés dans la même bougie, le stop est compté en premier.</p><div class="metrics stats"><article><span class="eyebrow">TAUX DE GAIN HISTORIQUE</span><strong id="winrate">—</strong><small>Pas une probabilité future</small></article><article><span class="eyebrow">ESPÉRANCE</span><strong id="expectancy">—</strong><small>Résultat moyen en R / trade</small></article><article><span class="eyebrow">NOMBRE DE TRADES</span><strong id="trades">—</strong><small id="sample">Échantillon test</small></article></div><div class="indicators"><div><span>Intervalle de confiance 95 %</span><b id="confidence">—</b></div><div><span>Profit factor</span><b id="pf">—</b></div><div><span>Résultat cumulé</span><b id="netr">—</b></div></div><p class="muted" id="backtest-note">Le test s'affichera après le chargement.</p></section>
+<section class="panel"><p class="eyebrow">SCÉNARIO PÉDAGOGIQUE</p><h3>Niveaux indicatifs basés sur ATR</h3><div class="levels"><div><span>Prix de référence</span><b id="entry">—</b></div><div><span>Stop théorique (1,5 ATR)</span><b id="sl">—</b></div><div><span>Objectif théorique (2R)</span><b id="tp">—</b></div></div><p class="muted">Calculs d'étude uniquement, pas des ordres.</p></section>
+<section class="panel"><div class="section-head"><h3>Historique local</h3><button class="secondary" id="clear">Effacer</button></div><div id="history" class="history">Aucune analyse enregistrée.</div></section></main><footer>Prototype éducatif · Source externe susceptible d'interruption · Compte démo uniquement</footer><script src="app.js"></script></body></html>
