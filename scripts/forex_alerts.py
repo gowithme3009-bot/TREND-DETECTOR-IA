@@ -51,14 +51,14 @@ def rsi(values, period=14):
     return out
 
 
-def send_ntfy(title, message):
+def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
     request = urllib.request.Request(
         "https://ntfy.sh/" + NTFY_TOPIC,
         data=message.encode("utf-8"),
         headers={
             "Title": title,
             "Priority": "default",
-            "Tags": "chart_with_downwards_trend,warning",
+            "Tags": tags,
             "Content-Type": "text/plain; charset=utf-8",
         },
         method="POST",
@@ -70,11 +70,11 @@ def send_ntfy(title, message):
 
 def load_state():
     if not STATE_PATH.exists():
-        return {"first_alert_active": False, "last_cross_below_70": ""}
+        return {"first_alert_active": False, "last_cross_below_70": "", "first_bull_alert_active": False, "last_cross_above_30": ""}
     try:
         return json.loads(STATE_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return {"first_alert_active": False, "last_cross_below_70": ""}
+        return {"first_alert_active": False, "last_cross_below_70": "", "first_bull_alert_active": False, "last_cross_above_30": ""}
 
 
 def save_state(state):
@@ -107,6 +107,12 @@ def main():
     previous_rsi_down = r[i - 1] < r[i - 2]
     two_steps_down = macd_down and rsi_down and previous_macd_down and previous_rsi_down
 
+    macd_up = macd[i] > macd[i - 1]
+    rsi_up = r[i] > r[i - 1]
+    previous_macd_up = macd[i - 1] > macd[i - 2]
+    previous_rsi_up = r[i - 1] > r[i - 2]
+    two_steps_up = macd_up and rsi_up and previous_macd_up and previous_rsi_up
+
     state = load_state()
     # Alerte 1 : une seule notification au début de l'épisode de baisse confirmé.
     if two_steps_down and r[i] > 70 and not state.get("first_alert_active", False):
@@ -133,6 +139,35 @@ def main():
         state["last_cross_below_70"] = bar_time
         save_state(state)
         print("Alerte 2 envoyée à ntfy.")
+
+    # Alerte 3 : une seule notification au début de l'épisode de hausse confirmé.
+    # Condition symétrique à l'alerte 1 : RSI sous 30.
+    if two_steps_up and r[i] < 30 and not state.get("first_bull_alert_active", False):
+        send_ntfy(
+            "EUR/USD M5 — Début de hausse",
+            "MACD et RSI montent ensemble sur deux comparaisons de bougies clôturées. RSI : "
+            + format(r[i], ".1f") + ". Surveillance technique uniquement, aucun ordre.",
+            tags="chart_with_upwards_trend,white_check_mark",
+        )
+        state["first_bull_alert_active"] = True
+        state["first_bull_alert_bar"] = bar_time
+        save_state(state)
+        print("Alerte 3 envoyée à ntfy.")
+    elif not (two_steps_up and r[i] < 30):
+        state["first_bull_alert_active"] = False
+
+    # Alerte 4 : franchissement de 30 vers le haut pendant que le MACD monte.
+    crossed_up = r[i - 1] <= 30 and r[i] > 30 and macd_up
+    if crossed_up and state.get("last_cross_above_30") != bar_time:
+        send_ntfy(
+            "EUR/USD M5 — RSI au-dessus de 30",
+            "Le RSI vient de franchir 30 vers le haut tandis que le MACD continue de monter. RSI : "
+            + format(r[i], ".1f") + ". Surveillance technique uniquement, aucun ordre.",
+            tags="chart_with_upwards_trend,white_check_mark",
+        )
+        state["last_cross_above_30"] = bar_time
+        save_state(state)
+        print("Alerte 4 envoyée à ntfy.")
 
     save_state(state)
     print("Contrôle terminé : EUR/USD M5, bougie clôturée " + bar_time + ", RSI " + format(r[i], ".1f") + ".")
