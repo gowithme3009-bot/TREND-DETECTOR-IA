@@ -1,0 +1,43 @@
+name: Surveillance Forex EURUSD M5 — ntfy
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: forex-ntfy-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Lancer la surveillance EUR/USD M5
+        run: python3 scripts/forex_alerts.py
+
+      - name: Enregistrer l'état anti-doublon
+        if: always()
+        run: |
+          if [ -f data/ntfy-alert-state.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/ntfy-alert-state.json
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: persist forex alert state"
+              git push origin HEAD:main
+            else
+              echo "Aucun changement d'état à enregistrer."
+            fi
+          else
+            echo "Aucun état à enregistrer."
+          fi
