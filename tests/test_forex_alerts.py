@@ -32,7 +32,7 @@ class TestForexAlertConditions(unittest.TestCase):
         self.assertFalse(result["bullish_cross"])
 
     def test_no_bearish_cross_when_macd_rises(self):
-        result = detect_conditions([1, 2, 1], [74, 71, 69])
+        result = detect_conditions([1, 2, 3], [74, 71, 69])
         self.assertFalse(result["bearish_cross"])
 
     def test_requires_three_values(self):
