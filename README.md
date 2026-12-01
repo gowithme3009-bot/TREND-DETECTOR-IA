@@ -20,3 +20,25 @@ Ouvrir `index.html` ou publier avec GitHub Pages. Aucun secret ni clé API n'est
 
 ## Sécurité
 Aucun ordre n'est transmis à un courtier. Ne pas utiliser les statistiques pour engager de l'argent réel.
+
+## Alertes automatiques ntfy (EUR/USD M5)
+
+- Le workflow `.github/workflows/forex-ntfy-monitor.yml` lance le contrôle environ toutes les 5 minutes via GitHub Actions, sans que le navigateur ou le téléphone reste ouvert.
+- Le script `scripts/forex_alerts.py` lit les chandeliers M5 clôturés sur l'API publique biquote.io, calcule MACD (12,26, EMA) et RSI (14), puis publie les deux alertes définies sur ntfy.
+- Alerte 1 : début d'une baisse simultanée confirmée sur deux comparaisons clôturées, RSI supérieur à 70. Une seule notification est envoyée par épisode.
+- Alerte 2 : RSI franchit 70 vers le bas tandis que le MACD baisse.
+- L'état anti-doublon est conservé dans `data/ntfy-alert-state.json`. Aucun ordre ni compte de courtier n'est utilisé.
+
+### S'abonner sur Android
+
+Installer l'application ntfy, créer un abonnement et saisir le sujet exact :
+
+`trend-detector-eurusd-a3719549093ab95ffe114547e230a247`
+
+Lien du canal : https://ntfy.sh/trend-detector-eurusd-a3719549093ab95ffe114547e230a247
+
+**Confidentialité :** les sujets ntfy standards sont publics et non protégés par mot de passe. Ce nom long est difficile à deviner, mais toute personne qui le connaît peut lire ou publier sur ce canal. Ne pas y envoyer de données privées.
+
+### Limites opérationnelles
+
+GitHub Actions n'est pas un serveur temps réel : le cron de 5 minutes peut être retardé, particulièrement en période de forte charge. Le marché Forex ferme le week-end. Le fournisseur biquote.io peut être indisponible et ses prix peuvent différer de ceux de Deriv. Le système est un outil d'alerte éducatif, pas un conseil ni un signal garanti. Aucun ordre n'est exécuté.
