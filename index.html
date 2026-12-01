@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Trend Detector IA — Forex</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><span class="eyebrow">LABORATOIRE DE MARCHÉ</span><h1>Trend Detector <span>IA</span></h1></div>
+    <div class="status"><i></i> MODE SIMULATION</div>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">ANALYSE TECHNIQUE PÉDAGOGIQUE</p><h2>Comprendre la tendance.<br><span>Décider avec méthode.</span></h2>
+      <p class="muted">Un tableau de bord d'entraînement pour observer les indicateurs Forex. Les cours affichés sont fictifs.</p></div>
+      <div class="notice">⚠ Aucun flux de marché réel · Aucun ordre envoyé à un courtier</div>
+    </section>
+    <section class="panel controls">
+      <label>Paire Forex<select id="pair"><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>AUD/USD</option><option>USD/CHF</option><option>USD/CAD</option><option>NZD/USD</option></select></label>
+      <label>Unité de temps<select id="timeframe"><option>M15</option><option selected>H1</option><option>H4</option><option>D1</option></select></label>
+      <button id="analyze">Analyser la tendance</button>
+    </section>
+    <section class="metrics">
+      <article class="panel"><span class="eyebrow">COURS SIMULÉ</span><strong id="price">1.08420</strong><small id="pair-label">EUR/USD</small></article>
+      <article class="panel"><span class="eyebrow">ORIENTATION</span><strong id="direction">ATTENDRE</strong><small>Lecture indicative</small></article>
+      <article class="panel"><span class="eyebrow">SCORE TECHNIQUE</span><strong id="score">50/100</strong><small>Ce n'est pas une probabilité</small></article>
+    </section>
+    <section class="panel">
+      <div class="section-head"><div><p class="eyebrow">INDICATEURS</p><h3>Lecture du marché simulé</h3></div><span class="tag" id="updated">Prêt</span></div>
+      <div class="indicators">
+        <div><span>EMA 20 / 50 / 200</span><b id="ema">Neutre</b></div>
+        <div><span>RSI (14)</span><b id="rsi">50</b></div>
+        <div><span>MACD simplifié</span><b id="macd">Neutre</b></div>
+      </div>
+      <div class="meter"><div id="meter-fill"></div></div>
+      <p class="muted" id="explanation">Lance une analyse pour afficher une lecture pédagogique.</p>
+    </section>
+    <section class="panel">
+      <p class="eyebrow">SCÉNARIO THÉORIQUE</p><h3>Niveaux d'étude — pas des ordres</h3>
+      <div class="levels"><div><span>Entrée indicative</span><b id="entry">—</b></div><div><span>Stop théorique</span><b id="sl">—</b></div><div><span>Objectif théorique</span><b id="tp">—</b></div></div>
+      <p class="muted">Ces niveaux sont calculés sur des données synthétiques et ne doivent jamais servir à une transaction réelle.</p>
+    </section>
+    <section class="panel"><div class="section-head"><h3>Historique local</h3><button class="secondary" id="clear">Effacer</button></div><div id="history" class="history">Aucune analyse enregistrée.</div></section>
+  </main>
+  <footer>Prototype éducatif · Données fictives · Utilisation en compte démo uniquement</footer>
+  <script src="app.js"></script>
+</body></html>
