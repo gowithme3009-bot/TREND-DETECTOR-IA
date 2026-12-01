@@ -59,6 +59,42 @@ def rsi(values, period=14):
     return out
 
 
+def detect_conditions(macd, rsi_values):
+    """Évalue les quatre règles sur les trois dernières bougies clôturées."""
+    if len(macd) < 3 or len(rsi_values) < 3:
+        raise ValueError("trois valeurs MACD et RSI sont nécessaires")
+    recent_macd = macd[-3:]
+    recent_rsi = rsi_values[-3:]
+    if any(value is None for value in recent_macd + recent_rsi):
+        raise ValueError("valeurs MACD/RSI manquantes")
+
+    macd_down = recent_macd[2] < recent_macd[1]
+    rsi_down = recent_rsi[2] < recent_rsi[1]
+    two_steps_down = (
+        macd_down and rsi_down
+        and recent_macd[1] < recent_macd[0]
+        and recent_rsi[1] < recent_rsi[0]
+    )
+    macd_up = recent_macd[2] > recent_macd[1]
+    rsi_up = recent_rsi[2] > recent_rsi[1]
+    two_steps_up = (
+        macd_up and rsi_up
+        and recent_macd[1] > recent_macd[0]
+        and recent_rsi[1] > recent_rsi[0]
+    )
+
+    return {
+        "bearish_start": two_steps_down and recent_rsi[2] > 70,
+        "bearish_cross": recent_rsi[1] >= 70 and recent_rsi[2] < 70 and macd_down,
+        "bullish_start": two_steps_up and recent_rsi[2] < 30,
+        "bullish_cross": recent_rsi[1] <= 30 and recent_rsi[2] > 30 and macd_up,
+        "macd_down": macd_down,
+        "macd_up": macd_up,
+        "two_steps_down": two_steps_down,
+        "two_steps_up": two_steps_up,
+    }
+
+
 def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
     request = urllib.request.Request(
         "https://ntfy.sh/" + NTFY_TOPIC,
@@ -126,17 +162,11 @@ def inspect_pair(symbol, label, state):
         raise RuntimeError("indicateurs indisponibles sur les dernières bougies")
 
     bar_time = bars[i]["openTime"]
-    macd_down = macd[i] < macd[i - 1]
-    rsi_down = values_rsi[i] < values_rsi[i - 1]
-    previous_macd_down = macd[i - 1] < macd[i - 2]
-    previous_rsi_down = values_rsi[i - 1] < values_rsi[i - 2]
-    two_steps_down = macd_down and rsi_down and previous_macd_down and previous_rsi_down
-
-    macd_up = macd[i] > macd[i - 1]
-    rsi_up = values_rsi[i] > values_rsi[i - 1]
-    previous_macd_up = macd[i - 1] > macd[i - 2]
-    previous_rsi_up = values_rsi[i - 1] > values_rsi[i - 2]
-    two_steps_up = macd_up and rsi_up and previous_macd_up and previous_rsi_up
+    conditions = detect_conditions(macd, values_rsi)
+    macd_down = conditions["macd_down"]
+    macd_up = conditions["macd_up"]
+    two_steps_down = conditions["two_steps_down"]
+    two_steps_up = conditions["two_steps_up"]
 
     state.setdefault("first_alert_active", False)
     state.setdefault("last_cross_below_70", "")
