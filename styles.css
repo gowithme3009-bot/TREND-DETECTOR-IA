@@ -246,3 +246,17 @@ body[data-theme="light"] .simple-controls{border-color:#b7d8e9}
 body[data-theme="light"] .history-schematic{background:#f3faff;border-color:#c4e5f6}
 body[data-theme="light"] .history-schematic>b{color:#0369a1}
 @media(max-width:650px){.history-schematic{padding:10px}.history-score,.history-checks,.history-five-result{font-size:10px}}
+
+
+/* Navigation claire entre prédictions à suivre et résultats terminés */
+.signal-tabs{display:flex;gap:9px;margin:18px 0 10px;padding:5px;border:1px solid var(--line);border-radius:14px;background:rgba(10,20,35,.55)}
+.signal-tab{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;background:transparent;color:var(--muted);border:1px solid transparent;box-shadow:none}
+.signal-tab span{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:20px;background:rgba(148,163,184,.16);font-size:11px}
+.signal-tab.active{background:linear-gradient(120deg,#075985,#0e7490);color:#fff;border-color:#38bdf8;box-shadow:0 5px 18px rgba(14,165,233,.18)}
+.signal-panel[hidden]{display:none!important}
+.signal-panel{margin-top:10px}
+.signal-panel .history-entry p+p{margin-top:5px}
+body[data-theme="light"] .signal-tabs{background:#eaf7ff;border-color:#c6e4f5}
+body[data-theme="light"] .signal-tab{color:#527086}
+body[data-theme="light"] .signal-tab.active{color:#fff;background:linear-gradient(120deg,#0369a1,#0284c7)}
+@media(max-width:420px){.signal-tab{font-size:12px;padding:9px 7px;gap:6px}}
