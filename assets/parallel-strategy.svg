@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 920" role="img" aria-labelledby="t d">
+<title id="t">Repérer le parallèle sur M5 — trois bougies</title><desc id="d">Guide achat et vente avec deux lignes MACD parallèles et RSI orienté dans le même sens, plus les cas à éviter.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101b32"/><stop offset="1" stop-color="#080e1c"/></linearGradient>
+ <linearGradient id="buy"><stop stop-color="#087d55"/><stop offset="1" stop-color="#12c981"/></linearGradient><linearGradient id="sell"><stop stop-color="#a31235"/><stop offset="1" stop-color="#ef3155"/></linearGradient>
+ <linearGradient id="card" x2="0" y2="1"><stop stop-color="#172641"/><stop offset="1" stop-color="#0e192b"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1440" height="920" rx="30" fill="url(#bg)"/>
+<rect x="20" y="18" width="1400" height="86" rx="24" fill="#101f3a" stroke="#42658f" stroke-width="2"/>
+<text x="720" y="74" text-anchor="middle" fill="#f4f8ff" font-family="Arial,sans-serif" font-size="42" font-weight="800">REPÉRER LE PARALLÈLE SUR M5 <tspan fill="#ffd84d">— 3 BOUGIES</tspan></text>
+<!-- BUY panel -->
+<rect x="24" y="126" width="686" height="526" rx="24" fill="url(#card)" stroke="#18d58a" stroke-width="3"/>
+<rect x="24" y="126" width="686" height="76" rx="22" fill="url(#buy)"/>
+<text x="367" y="179" text-anchor="middle" fill="white" font-family="Arial" font-size="42" font-weight="900">↗  SIGNAL ACHAT</text>
+<text x="54" y="235" fill="#c7d6eb" font-family="Arial" font-size="18" font-weight="700">MACD (12,26,9) · 3 bougies clôturées</text>
+<g stroke="#34465f" stroke-dasharray="7 8"><path d="M55 285H680 M55 345H680 M55 405H680 M55 465H680 M55 525H680"/></g>
+<g fill="#22c7a0"><rect x="85" y="355" width="22" height="78" rx="3"/><rect x="180" y="320" width="22" height="82" rx="3"/><rect x="275" y="300" width="22" height="75" rx="3"/><rect x="370" y="260" width="22" height="90" rx="3"/><rect x="465" y="230" width="22" height="88" rx="3"/><rect x="560" y="205" width="22" height="88" rx="3"/></g>
+<g stroke-width="6" fill="none" stroke-linecap="round"><path d="M55 485L680 330" stroke="#39a9ff"/><path d="M55 535L680 380" stroke="#ff5b67"/></g>
+<g stroke="#16e58c" stroke-width="3" stroke-dasharray="8 7"><path d="M280 275V565 M405 275V565 M530 275V565"/></g>
+<g fill="#18d58a" stroke="#eafff6" stroke-width="2"><circle cx="280" cy="275" r="22"/><circle cx="405" cy="275" r="22"/><circle cx="530" cy="275" r="22"/></g>
+<g fill="#062719" font-family="Arial" font-size="22" font-weight="900" text-anchor="middle"><text x="280" y="283">1</text><text x="405" y="283">2</text><text x="530" y="283">3</text></g>
+<text x="55" y="590" fill="#b9c9df" font-family="Arial" font-size="19">RSI (14) : monte dans la zone 30–70</text><path d="M55 625L145 620L235 605L325 600L415 580L505 570L595 550L680 540" stroke="#b16cff" stroke-width="5" fill="none"/>
+<text x="367" y="645" text-anchor="middle" fill="#6ef0b7" font-family="Arial" font-size="18" font-weight="700">Bleu + rouge montent ensemble · écart stable</text>
+<!-- SELL -->
+<rect x="730" y="126" width="686" height="526" rx="24" fill="url(#card)" stroke="#ff4969" stroke-width="3"/>
+<rect x="730" y="126" width="686" height="76" rx="22" fill="url(#sell)"/>
+<text x="1073" y="179" text-anchor="middle" fill="white" font-family="Arial" font-size="42" font-weight="900">↘  SIGNAL VENTE</text>
+<text x="760" y="235" fill="#c7d6eb" font-family="Arial" font-size="18" font-weight="700">MACD (12,26,9) · 3 bougies clôturées</text>
+<g stroke="#34465f" stroke-dasharray="7 8"><path d="M760 285H1385 M760 345H1385 M760 405H1385 M760 465H1385 M760 525H1385"/></g>
+<g fill="#ef5269"><rect x="790" y="245" width="22" height="78" rx="3"/><rect x="885" y="280" width="22" height="82" rx="3"/><rect x="980" y="300" width="22" height="75" rx="3"/><rect x="1075" y="340" width="22" height="90" rx="3"/><rect x="1170" y="370" width="22" height="88" rx="3"/><rect x="1265" y="405" width="22" height="88" rx="3"/></g>
+<g stroke-width="6" fill="none" stroke-linecap="round"><path d="M760 330L1385 485" stroke="#39a9ff"/><path d="M760 380L1385 535" stroke="#ff5b67"/></g>
+<g stroke="#ff4969" stroke-width="3" stroke-dasharray="8 7"><path d="M985 275V565 M1110 275V565 M1235 275V565"/></g>
+<g fill="#ef3155" stroke="#fff0f3" stroke-width="2"><circle cx="985" cy="275" r="22"/><circle cx="1110" cy="275" r="22"/><circle cx="1235" cy="275" r="22"/></g>
+<g fill="#fff" font-family="Arial" font-size="22" font-weight="900" text-anchor="middle"><text x="985" y="283">1</text><text x="1110" y="283">2</text><text x="1235" y="283">3</text></g>
+<text x="760" y="590" fill="#b9c9df" font-family="Arial" font-size="19">RSI (14) : descend dans la zone 70–30</text><path d="M760 550L850 560L940 575L1030 590L1120 605L1210 620L1300 630L1385 640" stroke="#b16cff" stroke-width="5" fill="none"/>
+<text x="1073" y="645" text-anchor="middle" fill="#ff9dad" font-family="Arial" font-size="18" font-weight="700">Bleu + rouge descendent ensemble · écart stable</text>
+<!-- bottom rules -->
+<rect x="24" y="676" width="430" height="216" rx="20" fill="#2b1523" stroke="#ed4965" stroke-width="2"/>
+<text x="52" y="720" fill="#ff7188" font-family="Arial" font-size="25" font-weight="900">✕ À ÉVITER</text>
+<path d="M58 805L170 765L280 825L420 780" stroke="#39a9ff" stroke-width="6" fill="none"/><path d="M58 780L170 820L280 765L420 830" stroke="#ff5b67" stroke-width="6" fill="none"/>
+<text x="240" y="870" text-anchor="middle" fill="#fff" font-family="Arial" font-size="19">Lignes qui se croisent</text>
+<rect x="474" y="676" width="430" height="216" rx="20" fill="#2b2113" stroke="#e9ad3d" stroke-width="2"/>
+<text x="502" y="720" fill="#ffd36b" font-family="Arial" font-size="25" font-weight="900">⚠ À ÉVITER</text>
+<path d="M510 820L870 750" stroke="#39a9ff" stroke-width="6" fill="none"/><path d="M510 835L870 855" stroke="#ff5b67" stroke-width="6" fill="none"/>
+<text x="690" y="880" text-anchor="middle" fill="#fff" font-family="Arial" font-size="19">Écart qui s'ouvre fortement</text>
+<rect x="924" y="676" width="492" height="216" rx="20" fill="#102d29" stroke="#19c98a" stroke-width="2"/>
+<text x="954" y="720" fill="#62e9b4" font-family="Arial" font-size="25" font-weight="900">✓ RÈGLES À RETENIR</text>
+<g fill="#f0f7ff" font-family="Arial" font-size="20"><text x="954" y="762">• 3 bougies M5 consécutives (15 min)</text><text x="954" y="798">• Même sens, pente presque identique</text><text x="954" y="834">• Écart visible et presque constant</text><text x="954" y="870">• RSI monte ou descend entre 30 et 70</text></g>
+</svg>
