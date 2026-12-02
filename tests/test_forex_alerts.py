@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 
-from scripts.forex_alerts import confirmation_status, detect_conditions, prepare_closed_bars, validate_latest_bar_freshness
+from scripts.forex_alerts import candidate_result, detect_conditions, prepare_closed_bars, validate_latest_bar_freshness
 
 
 
@@ -145,13 +145,13 @@ class TestForexAlertConditions(unittest.TestCase):
 
     def test_parallel_bullish_in_all_three_rsi_zones(self):
         main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
-        for values in ([18, 22, 26], [32, 40, 48], [52, 60, 68]):
+        for values in ([32, 40, 48], [52, 60, 68]):
             with self.subTest(rsi=values):
                 self.assertTrue(detect_conditions(main, values, signal)["parallel_bullish"])
 
     def test_parallel_bearish_in_all_three_rsi_zones(self):
         main, signal = self._series([0.4, 0.2, 0.0], [0.6, 0.4, 0.2])
-        for values in ([82, 78, 74], [68, 60, 52], [48, 40, 32]):
+        for values in ([68, 60, 52], [48, 40, 32]):
             with self.subTest(rsi=values):
                 self.assertTrue(detect_conditions(main, values, signal)["parallel_bearish"])
 
@@ -210,43 +210,96 @@ class TestForexAlertConditions(unittest.TestCase):
             detect_conditions([1, 2], [20, 25])
 
 
-class TestThreeCandleConfirmation(unittest.TestCase):
-    def test_waits_until_three_additional_closed_candles(self):
-        self.assertEqual(confirmation_status("HAUSSIÈRE", [1, 2, 3], [40, 41, 42], 0), "WAIT")
+class TestThirdCandleOutcome(unittest.TestCase):
+    def setUp(self):
+        self.bars = [
+            {"open": 1.1000, "close": 1.1010},
+            {"open": 1.1010, "close": 1.1025},  # 1re bougie verte, corps plus grand
+            {"open": 1.1025, "close": 1.1035},  # 2e bougie verte
+            {"open": 1.1035, "close": 1.1040},  # 3e bougie : résultat
+        ]
+        self.macd = [0.001, 0.002, 0.003, 0.004]
+        self.signal = [0.000, 0.001, 0.002, 0.003]
+        self.rsi = [29, 31, 35, 38]
 
-    def test_confirms_bullish_after_three_rising_candles(self):
+    def test_bullish_main_strategy_wins_only_on_third_candle_close(self):
+        candidate = {
+            "direction": "HAUSSIÈRE", "strategy": "principale",
+            "start_index": 0, "entry_price": 1.1010,
+        }
         self.assertEqual(
-            confirmation_status("HAUSSIÈRE", [1, 2, 3, 4], [40, 41, 42, 43], 0),
-            "CONFIRMED",
+            candidate_result(candidate, self.bars, self.macd, self.rsi, self.signal),
+            ("GAGNÉE", 1.1040),
         )
 
-    def test_invalidates_bullish_when_macd_or_rsi_turns_down(self):
+    def test_bullish_main_strategy_loses_if_third_close_is_below_entry(self):
+        bars = [dict(bar) for bar in self.bars]
+        bars[3]["close"] = 1.1005
+        candidate = {
+            "direction": "HAUSSIÈRE", "strategy": "principale",
+            "start_index": 0, "entry_price": 1.1010,
+        }
         self.assertEqual(
-            confirmation_status("HAUSSIÈRE", [1, 2, 1.5, 2, 3], [40, 41, 42, 43, 44], 0),
-            "INVALID",
+            candidate_result(candidate, bars, self.macd, self.rsi, self.signal)[0],
+            "PERDUE",
         )
 
-    def test_confirms_bearish_after_three_falling_candles(self):
+    def test_bearish_main_strategy_wins_if_third_close_is_below_entry(self):
+        bars = [
+            {"open": 1.1000, "close": 1.1010},
+            {"open": 1.1010, "close": 1.0990},
+            {"open": 1.0990, "close": 1.0980},
+            {"open": 1.0980, "close": 1.0970},
+        ]
+        candidate = {
+            "direction": "BAISSIÈRE", "strategy": "principale",
+            "start_index": 0, "entry_price": 1.1000,
+        }
         self.assertEqual(
-            confirmation_status("BAISSIÈRE", [5, 4, 3, 2], [60, 59, 58, 57], 0),
-            "CONFIRMED",
+            candidate_result(candidate, bars, [4, 3, 2, 1], [71, 68, 65, 62], [5, 4, 3, 2]),
+            ("GAGNÉE", 1.0970),
         )
 
-    def test_parallel_confirmation_requires_both_macd_lines_to_rise_together(self):
+    def test_secondary_strategy_uses_third_close_vs_entry(self):
+        candidate = {
+            "direction": "BAISSIÈRE", "strategy": "secondaire",
+            "start_index": 0, "entry_price": 1.1010,
+        }
         self.assertEqual(
-            confirmation_status(
-                "HAUSSIÈRE", [1, 2, 3, 4], [40, 41, 42, 43], 0,
-                [0, 1, 2, 3], require_parallel=True,
-            ),
-            "CONFIRMED",
+            candidate_result(candidate, self.bars, self.macd, self.rsi, self.signal),
+            ("PERDUE", 1.1040),
         )
+
+    def test_waits_until_third_candle_is_closed(self):
+        candidate = {
+            "direction": "HAUSSIÈRE", "strategy": "secondaire",
+            "start_index": 0, "entry_price": 1.1010,
+        }
         self.assertEqual(
-            confirmation_status(
-                "HAUSSIÈRE", [1, 2, 3, 4], [40, 41, 42, 43], 0,
-                [0, 1, 0.5, 1.5], require_parallel=True,
-            ),
-            "INVALID",
+            candidate_result(candidate, self.bars[:3], self.macd[:3], self.rsi[:3], self.signal[:3]),
+            ("WAIT", None),
         )
+
+    def test_invalidates_if_first_candle_body_is_not_larger(self):
+        bars = [dict(bar) for bar in self.bars]
+        bars[1] = {"open": 1.1010, "close": 1.1015}
+        candidate = {
+            "direction": "HAUSSIÈRE", "strategy": "principale",
+            "start_index": 0, "entry_price": 1.1010,
+        }
+        self.assertEqual(
+            candidate_result(candidate, bars, self.macd, self.rsi, self.signal),
+            ("INVALID", None),
+        )
+
+    def test_parallel_secondary_strategy_is_limited_to_rsi_30_70(self):
+        main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
+        self.assertTrue(detect_conditions(main, [32, 40, 48], signal)["parallel_bullish"])
+        self.assertFalse(detect_conditions(main, [18, 22, 26], signal)["parallel_bullish"])
+        self.assertFalse(detect_conditions(main, [72, 73, 74], signal)["parallel_bullish"])
+
+    def _series(self, main_tail, signal_tail):
+        return ([-0.5] * 17 + main_tail, [-0.6] * 17 + signal_tail)
 
 
 if __name__ == "__main__":
