@@ -11,19 +11,28 @@ class TestClosedBarFreshness(unittest.TestCase):
 
     def test_accepts_recent_closed_candle(self):
         bars = [{"openTime": "2026-12-02T11:50:00Z"}]
-        self.assertEqual(validate_latest_bar_freshness(bars, self.now), 600)
+        self.assertEqual(validate_latest_bar_freshness(bars, self.now), 300)
 
     def test_rejects_stale_closed_candle(self):
-        bars = [{"openTime": "2026-12-02T11:44:00Z"}]
+        bars = [{"openTime": "2026-12-02T11:39:00Z"}]
         with self.assertRaisesRegex(RuntimeError, "trop ancienne"):
             validate_latest_bar_freshness(bars, self.now)
 
     def test_rejects_future_candle(self):
-        bars = [{"openTime": "2026-12-02T12:05:00Z"}]
+        bars = [{"openTime": "2026-12-02T11:58:00Z"}]
         with self.assertRaisesRegex(RuntimeError, "futur"):
             validate_latest_bar_freshness(bars, self.now)
 
-    def test_rejects_timestamp_without_timezone(self):
+
+    def test_uses_actual_five_minute_close_time(self):
+        # Bougie ouverte à 11:50, clôturée à 11:55 : à midi elle a 5 min.
+        bars = [{"openTime": "2026-12-02T11:50:00Z"}]
+        self.assertEqual(validate_latest_bar_freshness(bars, self.now), 300)
+
+    def test_accepts_close_time_within_two_minute_future_tolerance(self):
+        bars = [{"openTime": "2026-12-02T11:57:00Z"}]
+        self.assertEqual(validate_latest_bar_freshness(bars, self.now), -120)
+\n    def test_rejects_timestamp_without_timezone(self):
         bars = [{"openTime": "2026-12-02T11:59:00"}]
         with self.assertRaisesRegex(RuntimeError, "sans fuseau"):
             validate_latest_bar_freshness(bars, self.now)
