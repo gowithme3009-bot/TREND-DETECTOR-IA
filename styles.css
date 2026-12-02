@@ -37,3 +37,46 @@ body[data-theme="light"] .status,body[data-theme="light"] .tag{color:#087a55;bor
 body[data-theme="light"] .status i{background:#0d9b68}
 body[data-theme="light"] a{color:#0369a1}
 @media(max-width:650px){.header-actions{align-items:flex-end;flex-direction:column}.theme-toggle{padding:7px 10px}}
+
+
+/* Interface simplifiée : priorité aux détections et aux alertes */
+.compact-intro{padding:24px 0 16px;align-items:center}
+.compact-intro h2{font-size:clamp(25px,4vw,36px);margin:0 0 7px}
+.compact-intro .muted{margin:0}
+.compact-intro .notice{max-width:230px;padding:10px 12px}
+.simple-controls{align-items:center;padding:17px 19px}
+.simple-controls h3{margin:3px 0 5px}
+.simple-controls .muted{margin:0;max-width:460px;font-size:13px}
+.simple-controls label{max-width:145px}
+.simple-controls button{white-space:nowrap}
+.main-status{margin:3px 0 8px;padding:8px 12px}
+.main-metrics{gap:10px}
+.main-metrics .panel{padding:15px 17px}
+.main-metrics strong{font-size:24px}
+.results-panel{border-color:var(--sky);box-shadow:0 8px 28px #0ea5e912}
+.results-panel h3,.alert-panel h3{margin:3px 0 7px}
+.alert-panel{padding:17px 19px}
+.alert-panel .muted{margin:5px 0;font-size:13px}
+.alert-actions{justify-content:flex-start;margin-top:12px}
+.extra-panel{padding:0 17px;margin:10px 0}
+.extra-panel summary{cursor:pointer;list-style:none;padding:16px 0;font-weight:800;color:var(--cyan);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.extra-panel summary::-webkit-details-marker{display:none}
+.extra-panel summary:after{content:"＋";font-size:20px;color:var(--sky)}
+.extra-panel[open] summary:after{content:"−"}
+.extra-panel[open]{padding-bottom:15px}
+.extra-panel>p,.extra-panel .indicators,.extra-panel .levels,.extra-panel .metrics,.extra-panel .section-head,.extra-panel ol{margin-top:10px}
+.strategy-list{padding-left:22px;color:var(--muted);font-size:13px}
+.strategy-list li{padding:4px 0}
+body[data-theme="light"] .extra-panel summary{color:#0369a1}
+@media(max-width:650px){
+  .compact-intro{padding:18px 0 10px}
+  .compact-intro .notice{max-width:none;margin-top:12px}
+  .simple-controls{align-items:stretch;gap:10px}
+  .simple-controls label{max-width:none}
+  .simple-controls button{width:100%}
+  .main-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .main-metrics .panel:last-child{grid-column:1/-1}
+  .main-metrics strong{font-size:21px}
+  .section-head{align-items:flex-start}
+  .results-panel,.alert-panel{padding:15px}
+}
