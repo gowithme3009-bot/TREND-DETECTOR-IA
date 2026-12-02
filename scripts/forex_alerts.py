@@ -439,13 +439,22 @@ def inspect_pair(symbol, label, state):
 
     # STRATÉGIE SECONDAIRE : MACD presque parallèle avec RSI dans la zone 30-70.
     if conditions["parallel_bullish"]:
-        stage_candidate(state, "secondary_bullish", label, "HAUSSIÈRE", "secondaire",
-            "RSI entre 30 et 70 ; MACD bleu et signal rouge montent presque parallèlement",
-            i, bars)
+        if not state.get("secondary_bullish_active", False):
+            stage_candidate(state, "secondary_bullish", label, "HAUSSIÈRE", "secondaire",
+                "RSI entre 30 et 70 ; MACD bleu et signal rouge montent presque parallèlement",
+                i, bars)
+            state["secondary_bullish_active"] = True
+    else:
+        state["secondary_bullish_active"] = False
+
     if conditions["parallel_bearish"]:
-        stage_candidate(state, "secondary_bearish", label, "BAISSIÈRE", "secondaire",
-            "RSI entre 30 et 70 ; MACD bleu et signal rouge descendent presque parallèlement",
-            i, bars)
+        if not state.get("secondary_bearish_active", False):
+            stage_candidate(state, "secondary_bearish", label, "BAISSIÈRE", "secondaire",
+                "RSI entre 30 et 70 ; MACD bleu et signal rouge descendent presque parallèlement",
+                i, bars)
+            state["secondary_bearish_active"] = True
+    else:
+        state["secondary_bearish_active"] = False
 
     print("Contrôle terminé : " + label + " M5, bougie clôturée " + bar_time + ", RSI " + current_rsi + ".")
 
