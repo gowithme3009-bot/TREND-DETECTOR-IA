@@ -165,7 +165,7 @@ function evaluateDetectionHistory(pair,bars){
    changed=true;
   }
   if(item.status!=='EN COURS'||!Number.isFinite(item.stop)||!Number.isFinite(item.target))continue;
-  for(const bar of later){const stop=item.direction==='HAUSSIÈRE'?bar.low<=item.stop:bar.high>=item.stop;const target=item.direction==='HAUSSIÈRE'?bar.high>=item.target:bar.low<=item.target;if(stop){item.status='PERDUE';item.closedAt=bar.time;changed=true;break;}if(target){item.status='GAGNÉE';item.closedAt=bar.time;changed=true;break;}}
+  for(const bar of later.slice(0,2)){const stop=item.direction==='HAUSSIÈRE'?bar.low<=item.stop:bar.high>=item.stop;const target=item.direction==='HAUSSIÈRE'?bar.high>=item.target:bar.low<=item.target;if(stop){item.status='PERDUE';item.closedAt=bar.time;changed=true;break;}if(target){item.status='GAGNÉE';item.closedAt=bar.time;changed=true;break;}}
   if(item.status==='EN COURS'&&later.length>=2){item.status='EXPIRÉE';item.closedAt=later[1].time;changed=true;}
  }
  if(changed){persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();}
