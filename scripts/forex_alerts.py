@@ -230,7 +230,7 @@ def candidate_result(candidate, bars, macd, rsi_values, macd_signal):
 def stage_candidate(state, key, label, direction, strategy, rule, bar_index, bars):
     """Enregistre un signal à la clôture, avec le prix de clôture comme entrée de référence."""
     candidates = state.setdefault("pending_candidates", [])
-    if any(item.get("key") == key and item.get("start_time") == bars[bar_index]["openTime"] for item in candidates):
+    if any(item.get("key") == key for item in candidates):
         return
     candidates.append({
         "key": key, "label": label, "direction": direction, "strategy": strategy,
