@@ -45,6 +45,27 @@ class TestClosedBarValidation(unittest.TestCase):
         self.assertEqual([bar["close"] for bar in result], [1.1, 1.2])
         self.assertEqual(len(result), 2)
 
+    def test_rejects_missing_ohlc_field(self):
+        bar = {"openTime": "t1", "open": 1.2, "high": 1.3, "close": 1.25, "isOpen": False}
+        with self.assertRaisesRegex(RuntimeError, "incomplète"):
+            prepare_closed_bars([bar])
+
+    def test_rejects_inconsistent_high_low(self):
+        cases = [
+            {"openTime": "t1", "open": 1.2, "high": 1.1, "low": 1.0, "close": 1.15, "isOpen": False},
+            {"openTime": "t1", "open": 1.2, "high": 1.3, "low": 1.25, "close": 1.15, "isOpen": False},
+        ]
+        for bar in cases:
+            with self.subTest(bar=bar):
+                with self.assertRaisesRegex(RuntimeError, "incohérent"):
+                    prepare_closed_bars([bar])
+
+    def test_accepts_valid_ohlc_prices(self):
+        bar = {"openTime": "t1", "open": "1.20", "high": "1.30", "low": "1.10", "close": "1.25", "isOpen": False}
+        result = prepare_closed_bars([bar])
+        self.assertEqual(result[0]["close"], 1.25)
+        self.assertEqual(result[0]["high"], 1.30)
+
     def test_rejects_missing_bars_list(self):
         with self.assertRaises(RuntimeError):
             prepare_closed_bars(None)
