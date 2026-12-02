@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Surveillance de 7 paires Forex en M5 avec MACD/RSI et notifications ntfy. Aucun ordre n'est envoyé."""
 import json
+import math
 import sys
 import urllib.error
 import urllib.request
@@ -174,19 +175,55 @@ def save_state(state):
     STATE_PATH.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def prepare_closed_bars(raw):
+    """Valide les bougies clôturées avant tout calcul d'indicateur."""
+    if not isinstance(raw, list):
+        raise RuntimeError("réponse OHLC invalide (champ bars absent ou non-list)")
+
+    bars = []
+    seen_times = set()
+    for index, bar in enumerate(raw):
+        if not isinstance(bar, dict):
+            raise RuntimeError("bougie OHLC invalide à l'index " + str(index))
+        if bar.get("isOpen") is not False:
+            continue
+        if "openTime" not in bar or "close" not in bar:
+            raise RuntimeError("bougie clôturée incomplète à l'index " + str(index))
+
+        open_time = bar["openTime"]
+        if isinstance(open_time, bool) or not isinstance(open_time, (str, int, float)):
+            raise RuntimeError("horodatage OHLC invalide à l'index " + str(index))
+        if isinstance(open_time, str) and not open_time.strip():
+            raise RuntimeError("horodatage OHLC vide à l'index " + str(index))
+        if isinstance(open_time, float) and not math.isfinite(open_time):
+            raise RuntimeError("horodatage OHLC non fini à l'index " + str(index))
+        try:
+            close = float(bar["close"])
+        except (TypeError, ValueError):
+            raise RuntimeError("prix de clôture non numérique à l'index " + str(index))
+        if not math.isfinite(close) or close <= 0:
+            raise RuntimeError("prix de clôture invalide à l'index " + str(index))
+        if open_time in seen_times:
+            raise RuntimeError("horodatage OHLC dupliqué : " + str(open_time))
+        seen_times.add(open_time)
+        bars.append({**bar, "close": close})
+
+    try:
+        bars.sort(key=lambda bar: bar["openTime"])
+    except TypeError:
+        raise RuntimeError("formats d'horodatage OHLC incompatibles")
+    return bars
+
+
 def inspect_pair(symbol, label, state):
     data = get_json(API_BASE.format(symbol=symbol))
-    raw = data.get("bars")
-    if not isinstance(raw, list):
-        raise RuntimeError("réponse OHLC invalide (champ bars absent)")
-    bars = sorted(
-        [bar for bar in raw if bar.get("isOpen") is False and all(key in bar for key in ("openTime", "close"))],
-        key=lambda bar: bar["openTime"],
-    )
+    if not isinstance(data, dict):
+        raise RuntimeError("réponse OHLC invalide (objet attendu)")
+    bars = prepare_closed_bars(data.get("bars"))
     if len(bars) < 40:
         raise RuntimeError("historique M5 insuffisant : " + str(len(bars)) + " bougies clôturées")
 
-    closes = [float(bar["close"]) for bar in bars]
+    closes = [bar["close"] for bar in bars]
     fast, slow = ema(closes, 12), ema(closes, 26)
     macd = [None if fast[i] is None or slow[i] is None else fast[i] - slow[i] for i in range(len(closes))]
     values_rsi = rsi(closes, 14)
