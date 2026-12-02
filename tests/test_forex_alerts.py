@@ -1,7 +1,37 @@
 import unittest
+from datetime import datetime, timezone, timedelta
 
-from scripts.forex_alerts import detect_conditions, prepare_closed_bars
+from scripts.forex_alerts import detect_conditions, prepare_closed_bars, validate_latest_bar_freshness
 
+
+
+class TestClosedBarFreshness(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+
+    def test_accepts_recent_closed_candle(self):
+        bars = [{"openTime": "2026-12-02T11:50:00Z"}]
+        self.assertEqual(validate_latest_bar_freshness(bars, self.now), 600)
+
+    def test_rejects_stale_closed_candle(self):
+        bars = [{"openTime": "2026-12-02T11:44:00Z"}]
+        with self.assertRaisesRegex(RuntimeError, "trop ancienne"):
+            validate_latest_bar_freshness(bars, self.now)
+
+    def test_rejects_future_candle(self):
+        bars = [{"openTime": "2026-12-02T12:05:00Z"}]
+        with self.assertRaisesRegex(RuntimeError, "futur"):
+            validate_latest_bar_freshness(bars, self.now)
+
+    def test_rejects_timestamp_without_timezone(self):
+        bars = [{"openTime": "2026-12-02T11:59:00"}]
+        with self.assertRaisesRegex(RuntimeError, "sans fuseau"):
+            validate_latest_bar_freshness(bars, self.now)
+
+    def test_rejects_unreadable_timestamp(self):
+        bars = [{"openTime": "not-a-date"}]
+        with self.assertRaisesRegex(RuntimeError, "illisible"):
+            validate_latest_bar_freshness(bars, self.now)
 
 
 class TestClosedBarValidation(unittest.TestCase):
