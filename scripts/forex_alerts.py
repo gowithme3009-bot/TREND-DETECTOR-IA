@@ -60,8 +60,8 @@ def rsi(values, period=14):
     return out
 
 
-def detect_conditions(macd, rsi_values):
-    """Évalue les quatre règles sur les trois dernières bougies clôturées."""
+def detect_conditions(macd, rsi_values, macd_signal=None):
+    """Évalue les règles MACD/RSI sur les bougies clôturées."""
     if len(macd) < 3 or len(rsi_values) < 3:
         raise ValueError("trois valeurs MACD et RSI sont nécessaires")
     recent_macd = macd[-3:]
@@ -93,7 +93,33 @@ def detect_conditions(macd, rsi_values):
         "macd_up": macd_up,
         "two_steps_down": two_steps_down,
         "two_steps_up": two_steps_up,
+        "parallel_bullish": False,
+        "parallel_bearish": False,
     }
+
+    # Nouvelle règle : MACD principal bleu et signal EMA9 rouge.
+    # Pentes de même sens, écart de pente <= 25 %, écart visible et non décroissant.
+    if macd_signal is not None and len(macd_signal) >= 20 and 30 < recent_rsi[2] < 70:
+        recent_signal = macd_signal[-3:]
+        if all(value is not None for value in recent_signal):
+            main_slopes = [recent_macd[1] - recent_macd[0], recent_macd[2] - recent_macd[1]]
+            signal_slopes = [recent_signal[1] - recent_signal[0], recent_signal[2] - recent_signal[1]]
+            same_up = all(a > 0 and b > 0 for a, b in zip(main_slopes, signal_slopes))
+            same_down = all(a < 0 and b < 0 for a, b in zip(main_slopes, signal_slopes))
+            parallel = all(
+                max(abs(a), abs(b)) > 0
+                and abs(a - b) <= 0.25 * max(abs(a), abs(b))
+                for a, b in zip(main_slopes, signal_slopes)
+            )
+            gaps = [abs(a - b) for a, b in zip(recent_macd, recent_signal)]
+            scale_values = [value for value in macd[-20:] if value is not None]
+            scale = max(scale_values) - min(scale_values) if scale_values else 0.0
+            visible_gap = scale > 0 and gaps[2] >= 0.10 * scale
+            gap_not_closing = gaps[2] >= gaps[1] >= gaps[0]
+            result["parallel_bullish"] = same_up and parallel and visible_gap and gap_not_closing
+            result["parallel_bearish"] = same_down and parallel and visible_gap and gap_not_closing
+
+    return result
 
 
 def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
@@ -119,6 +145,8 @@ def default_pair_state():
         "last_cross_below_70": "",
         "first_bull_alert_active": False,
         "last_cross_above_30": "",
+        "last_parallel_bullish": "",
+        "last_parallel_bearish": "",
     }
 
 
@@ -163,7 +191,14 @@ def inspect_pair(symbol, label, state):
         raise RuntimeError("indicateurs indisponibles sur les dernières bougies")
 
     bar_time = bars[i]["openTime"]
-    conditions = detect_conditions(macd, values_rsi)
+    # Ligne signal MACD = EMA9 du MACD principal, comme le réglage MT5 (12,26,9).
+    valid_macd = [(index, value) for index, value in enumerate(macd) if value is not None]
+    signal_values = ema([value for _, value in valid_macd], 9)
+    macd_signal = [None] * len(macd)
+    for (index, _), signal_value in zip(valid_macd, signal_values):
+        macd_signal[index] = signal_value
+
+    conditions = detect_conditions(macd, values_rsi, macd_signal)
     macd_down = conditions["macd_down"]
     macd_up = conditions["macd_up"]
     two_steps_down = conditions["two_steps_down"]
@@ -173,6 +208,8 @@ def inspect_pair(symbol, label, state):
     state.setdefault("last_cross_below_70", "")
     state.setdefault("first_bull_alert_active", False)
     state.setdefault("last_cross_above_30", "")
+    state.setdefault("last_parallel_bullish", "")
+    state.setdefault("last_parallel_bearish", "")
     current_rsi = format(values_rsi[i], ".1f")
 
     # Alerte 1 : MACD et RSI baissent ensemble pendant deux comparaisons, RSI > 70.
@@ -222,6 +259,26 @@ def inspect_pair(symbol, label, state):
         )
         state["last_cross_above_30"] = bar_time
         print(label + " : alerte 4 envoyée.")
+
+    # Alertes complémentaires sur le parallélisme des deux courbes MACD.
+    if conditions["parallel_bullish"] and state["last_parallel_bullish"] != bar_time:
+        send_ntfy(
+            label + " M5 — MACD parallèle haussier",
+            "Les courbes MACD bleue et rouge montent presque parallèlement, avec un écart visible qui ne se resserre pas. RSI : "
+            + current_rsi + ". Alerte technique uniquement, aucun ordre.",
+            tags="chart_with_upwards_trend,white_check_mark",
+        )
+        state["last_parallel_bullish"] = bar_time
+        print(label + " : alerte MACD parallèle haussière envoyée.")
+
+    if conditions["parallel_bearish"] and state["last_parallel_bearish"] != bar_time:
+        send_ntfy(
+            label + " M5 — MACD parallèle baissier",
+            "Les courbes MACD bleue et rouge descendent presque parallèlement, avec un écart visible qui ne se resserre pas. RSI : "
+            + current_rsi + ". Alerte technique uniquement, aucun ordre.",
+        )
+        state["last_parallel_bearish"] = bar_time
+        print(label + " : alerte MACD parallèle baissière envoyée.")
 
     print("Contrôle terminé : " + label + " M5, bougie clôturée " + bar_time + ", RSI " + current_rsi + ".")
 
