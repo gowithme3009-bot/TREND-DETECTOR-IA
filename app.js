@@ -40,7 +40,7 @@ function detectionIdentity(item){
  const raw=item.candleTime??item.time,stamp=new Date(raw).getTime();
  // Regroupe les timestamps différents appartenant à la même bougie M5.
  const candleBucket=Number.isFinite(stamp)?Math.floor(stamp/300000):String(raw).trim();
- return [String(item.pair||'').trim().toUpperCase(),candleBucket,String(item.direction||'').trim().toUpperCase()].join('|');
+ return [String(item.pair||'').trim().toUpperCase(),candleBucket,String(item.direction||'').trim().toUpperCase(),String(item.strategy||'ancienne')].join('|');
 }
 function detectionRules(item){
  const values=[...(Array.isArray(item.rules)?item.rules:[])];
@@ -49,18 +49,17 @@ function detectionRules(item){
 }
 function normalizeDetectionHistory(items){
  const byKey=new Map();let changed=false;
- const rank={'NON ÉVALUABLE':0,'EN COURS':1,'EXPIRÉE':2,'PERDUE':3,'GAGNÉE':3};
+ const rank={'EN COURS':1,'NEUTRE':2,'PERDUE':3,'GAGNÉE':3};
  for(const source of items){
   if(!source||!source.pair||!source.direction)continue;
+  if(source.status==='EN COURS'&&!source.strategy){changed=true;continue;}
   const item={...source},key=detectionIdentity(item),existing=byKey.get(key);
   if(!existing){item.key=key;item.rules=detectionRules(item);item.rule=item.rules.join(' + ');byKey.set(key,item);if(source.key!==key||!Array.isArray(source.rules))changed=true;continue;}
   changed=true;
   const rules=[...new Set([...detectionRules(existing),...detectionRules(item)])];
   existing.rules=rules;existing.rule=rules.join(' + ');
   if(!existing.snapshot&&item.snapshot)existing.snapshot=item.snapshot;
-  if(!existing.twoCandle&&item.twoCandle)existing.twoCandle=item.twoCandle;
-  if(!existing.fiveCandle&&item.fiveCandle)existing.fiveCandle=item.fiveCandle;
-  if(!Number.isFinite(existing.entry)&&Number.isFinite(item.entry))Object.assign(existing,{entry:item.entry,risk:item.risk,stop:item.stop,target:item.target});
+  if(!existing.strategy&&item.strategy)existing.strategy=item.strategy;
   if((rank[item.status]??0)>(rank[existing.status]??0)){existing.status=item.status;existing.closedAt=item.closedAt;}
   if(!existing.closedAt&&item.closedAt)existing.closedAt=item.closedAt;
  }
@@ -86,7 +85,7 @@ function makeDetectionSnapshot(x,direction){
 function appendHistorySchematic(row,item){
  const snap=item.snapshot;if(!snap||!Array.isArray(snap.bars)||!snap.bars.length)return;
  const wrap=document.createElement('div');wrap.className='history-schematic';
- const heading=document.createElement('b');heading.textContent='Schéma OHLC réel · 5 dernières bougies M5';wrap.append(heading);
+ const heading=document.createElement('b');heading.textContent='Schéma OHLC réel · bougies de confirmation';wrap.append(heading);
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 320 132');svg.setAttribute('role','img');svg.setAttribute('aria-label','Schéma en chandeliers calculé à partir des cours OHLC enregistrés au moment du signal');
  const lows=snap.bars.map(c=>c.low),highs=snap.bars.map(c=>c.high),lo=Math.min(...lows),hi=Math.max(...highs),span=Math.max(hi-lo,Number.EPSILON);
  snap.bars.forEach((c,j)=>{const x=34+j*58,cY=v=>112-(v-lo)/span*92,up=c.close>=c.open,color=up?'#35d49a':'#ff7185';
@@ -98,15 +97,14 @@ function appendHistorySchematic(row,item){
  const score=document.createElement('p');score.className='history-score';score.textContent='Conformité de la stratégie : '+(Number.isFinite(snap.score)?snap.score+'/100':'non calculable')+' · ce score vérifie les règles, ce n’est pas une probabilité de gain.';wrap.append(score);
  const values=document.createElement('p');values.className='history-indicators';values.textContent='RSI 14 : '+(snap.rsi?.length?snap.rsi[snap.rsi.length-1].toFixed(1):'—')+' · MACD bleu : '+(snap.macdMain?.length?snap.macdMain[snap.macdMain.length-1].toFixed(6):'—')+' · Signal rouge : '+(snap.macdSignal?.length?snap.macdSignal[snap.macdSignal.length-1].toFixed(6):'—');wrap.append(values);
  const checks=document.createElement('p');checks.className='history-checks';checks.textContent=(snap.checks||[]).map(c=>(c[1]?'✓ ':'○ ')+c[0]).join(' · ');wrap.append(checks);
- const early=document.createElement('p');early.className='history-two-result';early.textContent=item.twoCandle?'Après 2 bougies (10 min) : '+item.twoCandle.label+' ('+item.twoCandle.r+' R)':'Après 2 bougies (10 min) : en attente de 2 clôtures M5';wrap.append(early);
- const result=document.createElement('p');result.className='history-five-result';result.textContent=item.fiveCandle?'Après 5 bougies (25 min) : '+item.fiveCandle.label+' ('+item.fiveCandle.r+' R)':'Après 5 bougies (25 min) : en attente de 5 clôtures M5';wrap.append(result);
+ const result=document.createElement('p');result.className='history-five-result';result.textContent=item.status==='EN COURS'?'Résultat : en attente de la clôture de la 3e bougie M5':item.status+' · clôture de la 3e bougie : '+(Number.isFinite(item.finalClose)?item.finalClose:'—');wrap.append(result);
  row.append(wrap);
 }
 function renderPredictionHistory(){
  const root=$('predictions-list');if(!root)return;
  root.replaceChildren();
  const active=detectionHistory.filter(x=>x.status==='EN COURS');
- const nonEvaluable=detectionHistory.filter(x=>x.status==='NON ÉVALUABLE');
+ const nonEvaluable=[];
  const count=$('predictions-count');if(count)count.textContent=String(active.length);
  if(!active.length&&!nonEvaluable.length){root.textContent='Aucune prédiction en cours. Les nouveaux signaux confirmés apparaîtront ici.';return;}
  [...active,...nonEvaluable].slice(0,50).forEach(item=>{
@@ -114,8 +112,8 @@ function renderPredictionHistory(){
   const top=document.createElement('div');top.className='history-entry-top';
   const pair=document.createElement('b');pair.textContent=item.pair;
   const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'EN COURS');top.append(pair,direction);
-  const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+(Number.isFinite(item.entry)?' · Entrée '+item.entry:'');
-  const levels=document.createElement('p');levels.textContent=Number.isFinite(item.stop)&&Number.isFinite(item.target)?'Stop-loss : '+item.stop+' · Take-profit : '+item.target:(item.status==='NON ÉVALUABLE'?'Niveaux non disponibles · signal non évaluable':'Niveaux en attente');
+  const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+(item.strategy||'stratégie ancienne');
+  const levels=document.createElement('p');levels.textContent='Stratégie '+(item.strategy||'—')+' · Entrée de référence : '+(Number.isFinite(item.entry)?item.entry:'—')+' · résultat attendu à la 3e bougie M5';
   const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR');
   row.append(top,detail,levels,time);appendHistorySchematic(row,item);root.append(row);
  });
@@ -123,21 +121,21 @@ function renderPredictionHistory(){
 function renderDetectionHistory(){
  const root=$('detection-history-list');if(!root)return;
  root.replaceChildren();
- const completed=detectionHistory.filter(x=>['GAGNÉE','PERDUE','EXPIRÉE'].includes(x.status));
- const wins=completed.filter(x=>x.status==='GAGNÉE').length,losses=completed.filter(x=>x.status==='PERDUE').length,expired=completed.filter(x=>x.status==='EXPIRÉE').length,closed=wins+losses,rate=closed?100*wins/closed:null;
+ const completed=detectionHistory.filter(x=>['GAGNÉE','PERDUE','NEUTRE'].includes(x.status));
+ const wins=completed.filter(x=>x.status==='GAGNÉE').length,losses=completed.filter(x=>x.status==='PERDUE').length,neutral=completed.filter(x=>x.status==='NEUTRE').length,closed=wins+losses,rate=closed?100*wins/closed:null;
  const count=$('completed-count');if(count)count.textContent=String(completed.length);
  const summary=$('reliability-summary');
- if(summary){summary.replaceChildren();[['FIABILITÉ OBSERVÉE',closed<30?'Données insuffisantes ('+closed+'/30)':rate.toFixed(1)+' %'],['GAGNÉES',String(wins)],['PERDUES',String(losses)],['EXPIRÉES',String(expired)]].forEach(([label,value])=>{const card=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('b');small.textContent=label;strong.textContent=value;card.append(small,strong);summary.append(card);});}
+ if(summary){summary.replaceChildren();[['FIABILITÉ OBSERVÉE',closed<30?'Données insuffisantes ('+closed+'/30)':rate.toFixed(1)+' %'],['GAGNÉES',String(wins)],['PERDUES',String(losses)],['NEUTRES',String(neutral)]].forEach(([label,value])=>{const card=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('b');small.textContent=label;strong.textContent=value;card.append(small,strong);summary.append(card);});}
  const chart=$('evaluation-chart');
  if(chart){
-  const values=[['Gagnées',wins,'#22c55e'],['Perdues',losses,'#ef4444'],['Expirées',expired,'#f59e0b']];
+  const values=[['Gagnées',wins,'#22c55e'],['Perdues',losses,'#ef4444'],['Neutres',neutral,'#f59e0b']];
   const max=Math.max(1,...values.map(x=>x[1]));chart.replaceChildren();
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 600 140');svg.setAttribute('role','presentation');
   values.forEach((v,i)=>{const y=8+i*44;const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x','0');label.setAttribute('y',String(y+14));label.setAttribute('class','chart-label');label.textContent=v[0];svg.append(label);const bg=document.createElementNS(svg.namespaceURI,'rect');bg.setAttribute('x','105');bg.setAttribute('y',String(y));bg.setAttribute('width','430');bg.setAttribute('height','22');bg.setAttribute('rx','6');bg.setAttribute('class','chart-track');svg.append(bg);const bar=document.createElementNS(svg.namespaceURI,'rect');bar.setAttribute('x','105');bar.setAttribute('y',String(y));bar.setAttribute('width',String(430*v[1]/max));bar.setAttribute('height','22');bar.setAttribute('rx','6');bar.setAttribute('fill',v[2]);svg.append(bar);const value=document.createElementNS(svg.namespaceURI,'text');value.setAttribute('x','550');value.setAttribute('y',String(y+16));value.setAttribute('class','chart-count');value.textContent=String(v[1]);svg.append(value);});
   chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed?('Résultat brut : '+rate.toFixed(1)+' % sur '+closed+' cas terminés. '+(closed<30?'Données insuffisantes : le pourcentage reste masqué comme indicateur de fiabilité jusqu’à 30 cas terminés.':'Repère descriptif sur cet échantillon uniquement, sans garantie de performance future.')+' Les expirés sont exclus du taux de réussite.'):'Aucun cas gagné ou perdu : données insuffisantes pour calculer un taux.';chart.append(note);
  }
  if(!completed.length){root.textContent='Aucun résultat terminé pour le moment. Les signaux en cours sont affichés dans Prédictions.';return;}
- completed.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+item.status;top.append(pair,direction);const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+(Number.isFinite(item.entry)?' · Entrée '+item.entry:'');const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR')+(item.closedAt?' · Terminé : '+new Date(item.closedAt).toLocaleString('fr-FR'):'');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
+ completed.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+item.status;top.append(pair,direction);const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+(item.strategy||'stratégie ancienne')+' · Entrée '+(item.entry??'—')+' · clôture finale '+(item.finalClose??'—');const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR')+(item.closedAt?' · Terminé : '+new Date(item.closedAt).toLocaleString('fr-FR'):'');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
 }
 function renderSignalTabs(show='predictions'){
  const predictions=show==='predictions',p=$('predictions-panel'),h=$('history-panel'),pt=$('predictions-tab'),ht=$('history-tab');
@@ -148,52 +146,57 @@ function renderSignalTabs(show='predictions'){
 
 function persistDetectionHistory(){try{localStorage.setItem(DETECTION_HISTORY_KEY,JSON.stringify(detectionHistory));}catch(e){}}
 if(historyNeedsNormalization){persistDetectionHistory();historyNeedsNormalization=false;}
-function evaluateDetectionHistory(pair,bars){
+function evaluateDetectionHistory(pair,bars,macd,signal){
  let changed=false;
+ const keep=[];
  for(const item of detectionHistory){
-  if(item.pair!==pair||!Number.isFinite(item.entry))continue;
-  const at=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());if(at<0)continue;
-  const later=bars.slice(at+1,at+49),side=item.direction==='HAUSSIÈRE'?1:item.direction==='BAISSIÈRE'?-1:0;
-  if(!item.twoCandle&&side&&Number.isFinite(item.risk)&&later.length>=2){
-   const second=later[1],r=side*(second.close-item.entry)/item.risk;
-   item.twoCandle={time:second.time,close:second.close,r:Number(r.toFixed(2)),label:r>0.05?'ÉVOLUTION FAVORABLE':r< -0.05?'ÉVOLUTION DÉFAVORABLE':'ÉVOLUTION NEUTRE'};
-   changed=true;
+  if(item.pair!==pair||item.status!=='EN COURS'||!item.strategy){keep.push(item);continue;}
+  const start=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());
+  if(start<0){keep.push(item);continue;}
+  const resultIndex=start+3;
+  if(resultIndex>=bars.length){keep.push(item);continue;}
+  const sign=item.direction==='HAUSSIÈRE'?1:-1;
+  if(item.strategy==='principale'){
+   const previous=bars[start],first=bars[start+1],second=bars[start+2];
+   const tolerance=Math.max(Math.abs(previous.close)*1e-8,1e-10);
+   const extremes=item.direction==='HAUSSIÈRE'
+    ?Math.abs(first.low-previous.low)<=tolerance&&first.high>previous.high
+    :Math.abs(first.high-previous.high)<=tolerance&&first.low<previous.low;
+   const bodies=sign*(first.close-first.open)>0&&sign*(second.close-second.open)>0;
+   const m1=macd[start+1],m2=macd[start+2],s1=signal[start+1],s2=signal[start+2];
+   const ms=m2-m1,ss=s2-s1,previousGap=m1-s1,currentGap=m2-s2;
+   const parallel=sign*ms>0&&sign*ss>0&&Math.abs(ms-ss)<=.25*Math.max(Math.abs(ms),Math.abs(ss))
+    &&previousGap!==0&&currentGap!==0&&previousGap*currentGap>0&&Math.abs(currentGap)>=Math.abs(previousGap);
+   if(!extremes||!bodies||!parallel){changed=true;continue;}
   }
-  if(!item.fiveCandle&&side&&Number.isFinite(item.risk)&&later.length>=5){
-   const fifth=later[4],r=side*(fifth.close-item.entry)/item.risk;
-   item.fiveCandle={time:fifth.time,close:fifth.close,r:Number(r.toFixed(2)),label:r>0.05?'ÉVOLUTION FAVORABLE':r< -0.05?'ÉVOLUTION DÉFAVORABLE':'ÉVOLUTION NEUTRE'};
-   changed=true;
-  }
-  if(item.status!=='EN COURS'||!Number.isFinite(item.stop)||!Number.isFinite(item.target))continue;
-  for(const bar of later.slice(0,2)){const stop=item.direction==='HAUSSIÈRE'?bar.low<=item.stop:bar.high>=item.stop;const target=item.direction==='HAUSSIÈRE'?bar.high>=item.target:bar.low<=item.target;if(stop){item.status='PERDUE';item.closedAt=bar.time;changed=true;break;}if(target){item.status='GAGNÉE';item.closedAt=bar.time;changed=true;break;}}
-  if(item.status==='EN COURS'&&later.length>=2){item.status='EXPIRÉE';item.closedAt=later[1].time;changed=true;}
+  const finalBar=bars[resultIndex],movement=sign*(finalBar.close-item.entry);
+  item.status=movement>0?'GAGNÉE':movement<0?'PERDUE':'NEUTRE';
+  item.closedAt=finalBar.time;item.finalClose=finalBar.close;item.resultCandle=3;
+  changed=true;keep.push(item);
  }
- if(changed){persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();}
+ if(changed){detectionHistory=keep.slice(0,100);persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();}
 }
-function saveDetection(pair,rule,direction,rsiValue,candleTime,entry,risk,snapshot){
- const stamp=new Date(candleTime).getTime();if(!Number.isFinite(stamp))return;
- const key=[String(pair).trim().toUpperCase(),Math.floor(stamp/300000),String(direction).trim().toUpperCase()].join('|'),existing=detectionHistory.find(x=>detectionIdentity(x)===key);
- const side=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0,hasRisk=!!side&&Number.isFinite(entry)&&Number.isFinite(risk)&&risk>0;
- if(existing){
-  const rules=[...new Set([...detectionRules(existing),String(rule).trim()].filter(Boolean))];
-  existing.rules=rules;existing.rule=rules.join(' + ');
-  if(!existing.snapshot&&snapshot)existing.snapshot=snapshot;
-  if(!Number.isFinite(existing.entry)&&hasRisk)Object.assign(existing,{entry,risk,stop:entry-side*risk,target:entry+side*2*risk,status:'EN COURS'});
-  persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();return;
- }
- detectionHistory.unshift({key,pair,rule,rules:[String(rule).trim()],direction,rsi:Number(rsiValue).toFixed(1),time:new Date(stamp).toISOString(),candleTime,status:hasRisk?'EN COURS':'NON ÉVALUABLE',...(snapshot?{snapshot}:{}),...(hasRisk?{entry,risk,stop:entry-side*risk,target:entry+side*2*risk}:{})});
+
+function saveDetection(pair,rule,direction,rsiValue,candleTime,entry,strategy,snapshot){
+ const stamp=new Date(candleTime).getTime();if(!Number.isFinite(stamp)||!Number.isFinite(entry))return;
+ const key=[String(pair).trim().toUpperCase(),Math.floor(stamp/300000),String(direction).trim().toUpperCase(),strategy].join('|');
+ const existing=detectionHistory.find(x=>x.key===key);
+ if(existing)return;
+ detectionHistory.unshift({key,pair,rule,rules:[String(rule).trim()],direction,rsi:Number(rsiValue).toFixed(1),
+  strategy,time:new Date(stamp).toISOString(),candleTime,status:'EN COURS',entry:Number(entry),...(snapshot?{snapshot}:{})});
  detectionHistory=detectionHistory.slice(0,100);persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();
 }
+
 $('clear-detection-history')?.addEventListener('click',()=>{
- detectionHistory=detectionHistory.filter(x=>!['GAGNÉE','PERDUE','EXPIRÉE'].includes(x.status));
+ detectionHistory=detectionHistory.filter(x=>!['GAGNÉE','PERDUE','NEUTRE'].includes(x.status));
  persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();
 });
 $('predictions-tab')?.addEventListener('click',()=>renderSignalTabs('predictions'));
 $('history-tab')?.addEventListener('click',()=>renderSignalTabs('history'));
 renderSignalTabs('predictions');renderPredictionHistory();renderDetectionHistory();
 $('export-history')?.addEventListener('click',()=>{
- const rows=[['Date UTC','Paire','Règle','Direction','RSI','Score conformité','Bilan après 2 bougies','Résultat après 5 bougies','Statut final après 2 bougies','Entrée','Stop','Objectif']];
- detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.rule,x.direction,x.rsi,x.snapshot?.score??'',x.twoCandle?.label??'En attente',x.fiveCandle?.label??'En attente',x.status||'ANCIENNE',x.entry??'',x.stop??'',x.target??'']));
+ const rows=[['Date UTC','Paire','Stratégie','Règle','Direction','RSI','Entrée de référence','Clôture 3e bougie','Résultat']];
+ detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.strategy||'',x.rule,x.direction,x.rsi,x.entry??'',x.finalClose??'',x.status||'EN COURS']));
  const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='trend-detector-historique.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
@@ -229,57 +232,54 @@ function monitorMacdSignal(closes){
   return {main,signal};
 }
 function monitorConditions(main,signal,r){
-  const n=main.length,m=main.slice(-3),rr=r.slice(-3),ss=signal.slice(-3);
-  const down=m[2]<m[1],up=m[2]>m[1],rDown=rr[2]<rr[1],rUp=rr[2]>rr[1];
-  const twoDown=down&&rDown&&m[1]<m[0]&&rr[1]<rr[0];
-  const twoUp=up&&rUp&&m[1]>m[0]&&rr[1]>rr[0];
-  const result={bearish_start:twoDown&&rr[2]>70,bearish_cross:rr[1]>=70&&rr[2]<70&&down,bullish_start:twoUp&&rr[2]<30,bullish_cross:rr[1]<=30&&rr[2]>30&&up,parallel_bullish:false,parallel_bearish:false};
-  // Stratégie utilisateur : MACD bleu/rouge parallèles + RSI orienté dans le même sens.
-  // ACHAT : RSI monte dans les zones <30, 30-50 ou 50-70 (donc RSI actuel <70).
-  // VENTE : RSI baisse dans les zones >70, 70-50 ou 50-30 (donc RSI actuel >30).
-  if(n>=20&&ss.every(v=>v!==null)){
-    const mainSlopes=[m[1]-m[0],m[2]-m[1]],signalSlopes=[ss[1]-ss[0],ss[2]-ss[1]];
-    const sameUp=mainSlopes.every((v,i)=>v>0&&signalSlopes[i]>0),sameDown=mainSlopes.every((v,i)=>v<0&&signalSlopes[i]<0);
-    const parallel=mainSlopes.every((v,i)=>Math.max(Math.abs(v),Math.abs(signalSlopes[i]))>0&&Math.abs(v-signalSlopes[i])<=.25*Math.max(Math.abs(v),Math.abs(signalSlopes[i])));
-    const signedGaps=m.map((v,i)=>v-ss[i]),gaps=signedGaps.map(Math.abs);
-    const noTouchOrCross=signedGaps.every(v=>v>0)||signedGaps.every(v=>v<0);
-    const scaleValues=main.slice(-20).filter(v=>v!==null),scale=scaleValues.length?Math.max(...scaleValues)-Math.min(...scaleValues):0;
-    const visibleGap=scale>0&&gaps[2]>=.10*scale,gapNotClosing=gaps[2]>=gaps[1]&&gaps[1]>=gaps[0];
-    const rsiRising=rr[0]<rr[1]&&rr[1]<rr[2],rsiFalling=rr[0]>rr[1]&&rr[1]>rr[2];
-    result.parallel_bullish=rr[2]<70&&rsiRising&&sameUp&&parallel&&noTouchOrCross&&visibleGap&&gapNotClosing;
-    result.parallel_bearish=rr[2]>30&&rsiFalling&&sameDown&&parallel&&noTouchOrCross&&visibleGap&&gapNotClosing;
-  }
-  return result;
+ const n=main.length,m=main.slice(-3),rr=r.slice(-3),ss=signal.slice(-3);
+ const result={bearish_cross:rr[1]>=70&&rr[2]<70,bullish_cross:rr[1]<=30&&rr[2]>30,parallel_bullish:false,parallel_bearish:false};
+ if(n>=20&&ss.every(v=>v!==null)){
+  const mainSlopes=[m[1]-m[0],m[2]-m[1]],signalSlopes=[ss[1]-ss[0],ss[2]-ss[1]];
+  const sameUp=mainSlopes.every((v,i)=>v>0&&signalSlopes[i]>0),sameDown=mainSlopes.every((v,i)=>v<0&&signalSlopes[i]<0);
+  const parallel=mainSlopes.every((v,i)=>Math.max(Math.abs(v),Math.abs(signalSlopes[i]))>0&&Math.abs(v-signalSlopes[i])<=.25*Math.max(Math.abs(v),Math.abs(signalSlopes[i])));
+  const gaps=m.map((v,i)=>v-ss[i]),absGaps=gaps.map(Math.abs);
+  const noCross=gaps.every(v=>v>0)||gaps.every(v=>v<0);
+  const scaleValues=main.slice(-20).filter(v=>v!==null),scale=scaleValues.length?Math.max(...scaleValues)-Math.min(...scaleValues):0;
+  const visibleGap=scale>0&&absGaps[2]>=.10*scale,gapNotClosing=absGaps[2]>=absGaps[1]&&absGaps[1]>=absGaps[0];
+  const rsiRising=rr[0]<rr[1]&&rr[1]<rr[2],rsiFalling=rr[0]>rr[1]&&rr[1]>rr[2];
+  const inZone=rr[2]>=30&&rr[2]<=70;
+  result.parallel_bullish=inZone&&rsiRising&&sameUp&&parallel&&noCross&&visibleGap&&gapNotClosing;
+  result.parallel_bearish=inZone&&rsiFalling&&sameDown&&parallel&&noCross&&visibleGap&&gapNotClosing;
+ }
+ return result;
 }
+
 async function monitorOnePair(label,symbol){
-  const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval=5m&limit=100',{cache:'no-store'});
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json();
-  if(!Array.isArray(data.bars))throw new Error('format OHLC invalide');
-  const bars=data.bars.filter(q=>q.isOpen===false&&isValidOHLCBar(q))
-    .map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close})).sort((a,b)=>new Date(a.time)-new Date(b.time));
-  const uniqueTimes=new Set(bars.map(bar=>new Date(bar.time).getTime()));
-  if(uniqueTimes.size!==bars.length)throw new Error('bougies M5 dupliquées');
-  if(bars.length<40)throw new Error('historique M5 insuffisant');
-  const stamp=new Date(bars[bars.length-1].time).getTime(),closeStamp=stamp+5*60*1000,age=(Date.now()-closeStamp)/1000;
-  if(!Number.isFinite(stamp)||closeStamp-Date.now()>120*1000||age>900)throw new Error('dernière bougie clôturée trop ancienne ou date invalide');
-  const closes=bars.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=bars.length-1;
-  if([mac.main[i],mac.main[i-1],mac.main[i-2],mac.signal[i],mac.signal[i-1],mac.signal[i-2],r[i],r[i-1],r[i-2]].some(v=>v===null||!Number.isFinite(v)))throw new Error('indicateurs indisponibles');
-  const c=monitorConditions(mac.main,mac.signal,r),state=monitorState.pairs[label]||(monitorState.pairs[label]={bearishActive:false,bullishActive:false,last:{}});
-  const barTime=bars[i].time,rv=r[i].toFixed(1),atrNow=atr(bars)[i];
-  const emit=(key,title,message)=>{if(state.last[key]!==barTime){monitorNotify(label+' M5 — '+title,message+' RSI : '+rv+'. Alerte technique uniquement, aucun ordre.');saveDetection(label,title,key.startsWith('bullish')?'HAUSSIÈRE':'BAISSIÈRE',r[i],barTime,bars[i].close,1.5*atrNow);state.last[key]=barTime;}};
-  if(c.bearish_start&&!state.bearishActive)emit('bearish_start','Début de baisse','MACD et RSI baissent ensemble sur deux comparaisons clôturées.');
-  state.bearishActive=c.bearish_start;
-  if(c.bearish_cross)emit('bearish_cross','RSI sous 70','Le RSI franchit 70 vers le bas tandis que le MACD baisse.');
-  if(c.bullish_start&&!state.bullishActive)emit('bullish_start','Début de hausse','MACD et RSI montent ensemble sur deux comparaisons clôturées.');
-  state.bullishActive=c.bullish_start;
-  if(c.bullish_cross)emit('bullish_cross','RSI au-dessus de 30','Le RSI franchit 30 vers le haut tandis que le MACD monte.');
-  if(c.parallel_bullish)emit('parallel_bullish','MACD parallèle haussier','Les courbes MACD bleue et rouge montent presque parallèlement, avec un écart visible qui ne se resserre pas.');
-  if(c.parallel_bearish)emit('parallel_bearish','MACD parallèle baissier','Les courbes MACD bleue et rouge descendent presque parallèlement, avec un écart visible qui ne se resserre pas.');
-  persistMonitorPairs();
-  evaluateDetectionHistory(label,bars);
-  return label+' OK · RSI '+rv+' · '+new Date(stamp).toLocaleTimeString('fr-FR');
+ const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval=5m&limit=100',{cache:'no-store'});
+ if(!response.ok)throw new Error('HTTP '+response.status);
+ const data=await response.json();if(!Array.isArray(data.bars))throw new Error('format OHLC invalide');
+ const bars=data.bars.filter(q=>q.isOpen===false&&isValidOHLCBar(q))
+  .map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close})).sort((a,b)=>new Date(a.time)-new Date(b.time));
+ if(new Set(bars.map(bar=>new Date(bar.time).getTime())).size!==bars.length)throw new Error('bougies M5 dupliquées');
+ if(bars.length<40)throw new Error('historique M5 insuffisant');
+ const stamp=new Date(bars[bars.length-1].time).getTime(),closeStamp=stamp+5*60*1000,age=(Date.now()-closeStamp)/1000;
+ if(!Number.isFinite(stamp)||closeStamp-Date.now()>120*1000||age>900)throw new Error('dernière bougie clôturée trop ancienne ou date invalide');
+ const closes=bars.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=bars.length-1;
+ if([mac.main[i],mac.main[i-1],mac.main[i-2],mac.signal[i],mac.signal[i-1],mac.signal[i-2],r[i],r[i-1],r[i-2]].some(v=>v===null||!Number.isFinite(v)))throw new Error('indicateurs indisponibles');
+ const c=monitorConditions(mac.main,mac.signal,r),state=monitorState.pairs[label]||(monitorState.pairs[label]={last:{}});
+ const barTime=bars[i].time,rv=r[i].toFixed(1);
+ const stage=(strategy,rule,direction)=>{
+  const key=strategy+'_'+direction+'_'+barTime;
+  if(state.last[key]===barTime)return;
+  saveDetection(label,rule,direction,r[i],barTime,bars[i].close,strategy);
+  monitorNotify(label+' M5 — prédiction '+direction,'Stratégie '+strategy+'. '+rule+'. Entrée de référence : '+bars[i].close+'. Évaluation à la clôture de la 3e bougie M5. Aucun ordre envoyé.');
+  state.last[key]=barTime;
+ };
+ if(c.bullish_cross)stage('principale','RSI franchit 30 vers le haut','HAUSSIÈRE');
+ if(c.bearish_cross)stage('principale','RSI franchit 70 vers le bas','BAISSIÈRE');
+ if(c.parallel_bullish)stage('secondaire','RSI 30–70 et MACD bleu/rouge presque parallèles haussiers','HAUSSIÈRE');
+ if(c.parallel_bearish)stage('secondaire','RSI 30–70 et MACD bleu/rouge presque parallèles baissiers','BAISSIÈRE');
+ persistMonitorPairs();
+ evaluateDetectionHistory(label,bars,mac.main,mac.signal);
+ return label+' OK · RSI '+rv+' · '+new Date(stamp).toLocaleTimeString('fr-FR');
 }
+
 async function monitorTick(){
   const results=await Promise.all(Object.entries(monitorPairs).map(async ([label,symbol])=>{try{return await monitorOnePair(label,symbol);}catch(e){return label+' : '+e.message;}}));
   const errors=results.filter(x=>x.includes(' : '));
