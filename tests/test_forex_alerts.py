@@ -35,6 +35,42 @@ class TestForexAlertConditions(unittest.TestCase):
         result = detect_conditions([1, 2, 3], [74, 71, 69])
         self.assertFalse(result["bearish_cross"])
 
+
+    def _series(self, main_tail, signal_tail):
+        return ([-0.5] * 17 + main_tail, [-0.6] * 17 + signal_tail)
+
+    def test_parallel_macd_rising_with_visible_stable_gap(self):
+        main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
+        result = detect_conditions(main, [42, 44, 46], signal)
+        self.assertTrue(result["parallel_bullish"])
+        self.assertFalse(result["parallel_bearish"])
+
+    def test_parallel_macd_falling_with_visible_stable_gap(self):
+        main, signal = self._series([0.4, 0.2, 0.0], [0.6, 0.4, 0.2])
+        result = detect_conditions(main, [65, 63, 61], signal)
+        self.assertTrue(result["parallel_bearish"])
+        self.assertFalse(result["parallel_bullish"])
+
+    def test_parallel_rule_rejects_gap_too_small(self):
+        main, signal = self._series([-0.4, -0.2, 0.0], [-0.401, -0.201, -0.001])
+        result = detect_conditions(main, [42, 44, 46], signal)
+        self.assertFalse(result["parallel_bullish"])
+
+    def test_parallel_rule_rejects_closing_gap(self):
+        main, signal = self._series([-0.4, -0.2, 0.0], [-0.7, -0.45, -0.2])
+        result = detect_conditions(main, [42, 44, 46], signal)
+        self.assertFalse(result["parallel_bullish"])
+
+    def test_parallel_rule_rejects_rsi_outside_30_70(self):
+        main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
+        result = detect_conditions(main, [72, 73, 74], signal)
+        self.assertFalse(result["parallel_bullish"])
+
+    def test_parallel_rule_rejects_different_slopes(self):
+        main, signal = self._series([-0.4, -0.2, 0.0], [-0.8, -0.4, 0.0])
+        result = detect_conditions(main, [42, 44, 46], signal)
+        self.assertFalse(result["parallel_bullish"])
+
     def test_requires_three_values(self):
         with self.assertRaises(ValueError):
             detect_conditions([1, 2], [20, 25])
