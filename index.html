@@ -31,7 +31,7 @@
   </section>
   <section class="panel detection-history-panel">
     <div class="section-head"><div><p class="eyebrow">JOURNAL DES SIGNAUX</p><h3>Historique des détections</h3></div><button id="clear-detection-history" class="secondary" type="button">Effacer</button></div>
-    <p class="history-note">Chaque signal est évalué sur les bougies suivantes : stop à 1,5 ATR, objectif à 3 ATR, sur 48 bougies M5 maximum. Les résultats non terminés ne sont pas comptés.</p>
+    <p class="history-note">Chaque signal conserve un schéma OHLC des 5 bougies M5 au moment de la détection, les valeurs RSI/MACD et un score de conformité sur 100. L'évolution après 5 nouvelles bougies est affichée séparément. Le suivi stop (1,5 ATR) / objectif (3 ATR) continue sur 48 bougies maximum. Le score mesure les règles observées, pas une probabilité de gain.</p>
     <div id="reliability-summary" class="reliability-summary" aria-live="polite"></div>
     <div class="evaluation-chart-panel"><div class="evaluation-chart-heading"><b>Diagramme d’évaluation</b><small>Résultats des signaux enregistrés sur le téléphone</small></div><div id="evaluation-chart" class="evaluation-chart" role="img" aria-label="Diagramme des signaux gagnés, perdus, en cours et expirés"></div></div>
     <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
