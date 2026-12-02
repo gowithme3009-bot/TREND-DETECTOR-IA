@@ -37,8 +37,10 @@ const DETECTION_HISTORY_KEY='trend-detector-detection-history-v1';
 let detectionHistory=[],historyNeedsNormalization=false;
 try{const saved=JSON.parse(localStorage.getItem(DETECTION_HISTORY_KEY)||'[]');if(Array.isArray(saved)){const normalized=normalizeDetectionHistory(saved);detectionHistory=normalized.items.slice(0,100);historyNeedsNormalization=normalized.changed;}}catch(e){}
 function detectionIdentity(item){
- const stamp=new Date(item.candleTime||item.time).getTime();
- return [item.pair,Number.isFinite(stamp)?stamp:(item.candleTime||item.time),item.direction].join('|');
+ const raw=item.candleTime??item.time,stamp=new Date(raw).getTime();
+ // Regroupe les timestamps différents appartenant à la même bougie M5.
+ const candleBucket=Number.isFinite(stamp)?Math.floor(stamp/300000):String(raw).trim();
+ return [String(item.pair||'').trim().toUpperCase(),candleBucket,String(item.direction||'').trim().toUpperCase()].join('|');
 }
 function detectionRules(item){
  const values=[...(Array.isArray(item.rules)?item.rules:[])];
@@ -138,7 +140,7 @@ function evaluateDetectionHistory(pair,bars){
 }
 function saveDetection(pair,rule,direction,rsiValue,candleTime,entry,risk,snapshot){
  const stamp=new Date(candleTime).getTime();if(!Number.isFinite(stamp))return;
- const key=[pair,stamp,direction].join('|'),existing=detectionHistory.find(x=>detectionIdentity(x)===key);
+ const key=[String(pair).trim().toUpperCase(),Math.floor(stamp/300000),String(direction).trim().toUpperCase()].join('|'),existing=detectionHistory.find(x=>detectionIdentity(x)===key);
  const side=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0,hasRisk=!!side&&Number.isFinite(entry)&&Number.isFinite(risk)&&risk>0;
  if(existing){
   const rules=[...new Set([...detectionRules(existing),String(rule).trim()].filter(Boolean))];
