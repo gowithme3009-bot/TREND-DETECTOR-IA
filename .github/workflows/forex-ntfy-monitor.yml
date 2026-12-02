@@ -25,25 +25,6 @@ jobs:
       - name: Tester les règles MACD + RSI, y compris les courbes parallèles
         run: python3 -m unittest discover -s tests -v
 
-      - name: Simuler une règle MACD + RSI et tester l'alerte ntfy (manuel uniquement)
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          python3 - <<'PY'
-          from scripts.forex_alerts import detect_conditions, send_ntfy
-
-          # Valeurs fictives : MACD et RSI baissent deux fois, RSI reste > 70.
-          result = detect_conditions([3, 2, 1], [82, 78, 74])
-          assert result["bearish_start"], "La règle baissière 1 n'a pas été reconnue."
-
-          send_ntfy(
-              "SIMULATION règle 1 — EUR/USD M5",
-              "SIMULATION TECHNIQUE — données fictives MACD [3, 2, 1] et RSI [82, 78, 74]. "
-              "La règle 1 est reconnue et l'envoi ntfy est testé. Ce n'est PAS un signal du marché. "
-              "Aucun ordre n'est envoyé."
-          )
-          print("Règle 1 reconnue et notification ntfy envoyée.")
-          PY
-
       - name: Lancer la surveillance des 7 paires Forex M5
         run: python3 scripts/forex_alerts.py
 
