@@ -126,11 +126,11 @@ def detect_conditions(macd, rsi_values, macd_signal=None):
             rsi_rising = recent_rsi[0] < recent_rsi[1] < recent_rsi[2]
             rsi_falling = recent_rsi[0] > recent_rsi[1] > recent_rsi[2]
             result["parallel_bullish"] = (
-                recent_rsi[2] < 70 and rsi_rising and same_up and parallel
+                30 <= recent_rsi[2] <= 70 and rsi_rising and same_up and parallel
                 and no_touch_or_cross and visible_gap and gap_not_closing
             )
             result["parallel_bearish"] = (
-                recent_rsi[2] > 30 and rsi_falling and same_down and parallel
+                30 <= recent_rsi[2] <= 70 and rsi_falling and same_down and parallel
                 and no_touch_or_cross and visible_gap and gap_not_closing
             )
 
@@ -172,92 +172,110 @@ def format_alert_message(label, direction, current_rsi, rule, macd_state, bar_ti
     )
 
 
-def confirmation_status(direction, macd, rsi_values, start_index, macd_signal=None, require_parallel=False):
-    """Attend trois bougies M5 supplémentaires et vérifie la continuité directionnelle."""
-    end_index = start_index + 3
-    if end_index >= len(macd) or end_index >= len(rsi_values):
-        return "WAIT"
-    if require_parallel and (macd_signal is None or end_index >= len(macd_signal)):
-        return "WAIT"
-
+def _parallel_pair(main_prev, main_now, signal_prev, signal_now, direction):
+    main_slope = main_now - main_prev
+    signal_slope = signal_now - signal_prev
     sign = 1 if direction == "HAUSSIÈRE" else -1
-    for index in range(start_index + 1, end_index + 1):
-        previous_macd, current_macd = macd[index - 1], macd[index]
-        previous_rsi, current_rsi = rsi_values[index - 1], rsi_values[index]
-        if any(value is None for value in (previous_macd, current_macd, previous_rsi, current_rsi)):
-            return "INVALID"
-        if sign * (current_macd - previous_macd) <= 0 or sign * (current_rsi - previous_rsi) <= 0:
-            return "INVALID"
-        if require_parallel and direction == "HAUSSIÈRE" and current_rsi >= 70:
-            return "INVALID"
-        if require_parallel and direction == "BAISSIÈRE" and current_rsi <= 30:
-            return "INVALID"
-
-        if require_parallel:
-            previous_signal, current_signal = macd_signal[index - 1], macd_signal[index]
-            if previous_signal is None or current_signal is None:
-                return "INVALID"
-            main_slope = current_macd - previous_macd
-            signal_slope = current_signal - previous_signal
-            if sign * signal_slope <= 0:
-                return "INVALID"
-            if abs(main_slope - signal_slope) > 0.25 * max(abs(main_slope), abs(signal_slope)):
-                return "INVALID"
-            previous_gap = previous_macd - previous_signal
-            current_gap = current_macd - current_signal
-            if previous_gap == 0 or current_gap == 0 or previous_gap * current_gap <= 0:
-                return "INVALID"
-            if abs(current_gap) < abs(previous_gap):
-                return "INVALID"
-    return "CONFIRMED"
+    if sign * main_slope <= 0 or sign * signal_slope <= 0:
+        return False
+    if abs(main_slope - signal_slope) > 0.25 * max(abs(main_slope), abs(signal_slope)):
+        return False
+    previous_gap = main_prev - signal_prev
+    current_gap = main_now - signal_now
+    return (
+        previous_gap != 0 and current_gap != 0
+        and previous_gap * current_gap > 0
+        and abs(current_gap) >= abs(previous_gap)
+    )
 
 
-def stage_candidate(state, key, label, direction, rule, macd_state, bar_time, rsi_value, require_parallel=False):
-    """Mémorise un signal provisoire sans envoyer immédiatement de notification."""
+def candidate_result(candidate, bars, macd, rsi_values, macd_signal):
+    """Évalue un signal uniquement à la clôture de sa troisième bougie après l'entrée."""
+    start = candidate.get("start_index")
+    if not isinstance(start, int) or start < 1:
+        return "INVALID", None
+    result_index = start + 3
+    if result_index >= len(bars):
+        return "WAIT", None
+
+    direction = candidate["direction"]
+    sign = 1 if direction == "HAUSSIÈRE" else -1
+    if candidate.get("strategy") == "principale":
+        first = bars[start + 1]
+        second = bars[start + 2]
+        previous = bars[start]
+        first_body = first["close"] - first["open"]
+        previous_body = previous["close"] - previous["open"]
+        second_body = second["close"] - second["open"]
+        if sign * first_body <= 0 or abs(first_body) <= abs(previous_body):
+            return "INVALID", None
+        if sign * second_body <= 0:
+            return "INVALID", None
+        if not _parallel_pair(
+            macd[start + 1], macd[start + 2],
+            macd_signal[start + 1], macd_signal[start + 2], direction,
+        ):
+            return "INVALID", None
+
+    entry = float(candidate["entry_price"])
+    final_close = float(bars[result_index]["close"])
+    movement = sign * (final_close - entry)
+    if movement > 0:
+        return "GAGNÉE", final_close
+    if movement < 0:
+        return "PERDUE", final_close
+    return "NEUTRE", final_close
+
+
+def stage_candidate(state, key, label, direction, strategy, rule, bar_index, bars):
+    """Enregistre un signal à la clôture, avec le prix de clôture comme entrée de référence."""
     candidates = state.setdefault("pending_candidates", [])
-    last = state.setdefault("last_candidate_bars", {})
-    if last.get(key) == bar_time or any(item.get("key") == key for item in candidates):
+    if any(item.get("key") == key and item.get("start_time") == bars[bar_index]["openTime"] for item in candidates):
         return
     candidates.append({
-        "key": key, "label": label, "direction": direction, "rule": rule,
-        "macd_state": macd_state, "bar_time": bar_time,
-        "rsi": format(rsi_value, ".1f"), "require_parallel": require_parallel,
+        "key": key, "label": label, "direction": direction, "strategy": strategy,
+        "rule": rule, "start_index": bar_index,
+        "start_time": bars[bar_index]["openTime"],
+        "entry_price": float(bars[bar_index]["close"]),
     })
-    state["last_candidate_bars"][key] = bar_time
-    print(label + " : signal provisoire " + direction + ", confirmation en attente de 3 bougies M5.")
+    print(label + " : signal " + direction + " provisoire (" + strategy + "), entrée de référence " + str(bars[bar_index]["close"]))
 
 
 def evaluate_pending_candidates(state, bars, macd, rsi_values, macd_signal):
-    """Confirme ou invalide les signaux après trois bougies M5 clôturées supplémentaires."""
-    pending = state.setdefault("pending_candidates", [])
+    """Attend trois bougies M5 clôturées, puis classe le résultat et arrête le suivi."""
     remaining = []
-    bar_indexes = {bar["openTime"]: index for index, bar in enumerate(bars)}
-    for candidate in pending:
-        start_index = bar_indexes.get(candidate.get("bar_time"))
+    for candidate in state.setdefault("pending_candidates", []):
+        # Les indices sont recalculés à partir de l'horodatage pour rester valides entre les scans.
+        index_by_time = {bar["openTime"]: index for index, bar in enumerate(bars)}
+        start_index = index_by_time.get(candidate.get("start_time"))
         if start_index is None:
             continue
-        result = confirmation_status(
-            candidate["direction"], macd, rsi_values, start_index,
-            macd_signal, candidate.get("require_parallel", False),
-        )
-        if result == "WAIT":
+        candidate["start_index"] = start_index
+        status, final_close = candidate_result(candidate, bars, macd, rsi_values, macd_signal)
+        if status == "WAIT":
             remaining.append(candidate)
-        elif result == "CONFIRMED":
-            current_rsi = format(rsi_values[start_index + 3], ".1f")
-            message = format_alert_message(
-                candidate["label"], candidate["direction"], current_rsi,
-                candidate["rule"] + " — confirmé après 3 bougies M5 supplémentaires",
-                candidate["macd_state"] + " ; confirmation maintenue",
-                bars[start_index + 3]["openTime"],
-            )
-            send_ntfy(
-                candidate["label"] + " M5 — " + candidate["direction"] + " CONFIRMÉE",
-                message,
-                tags="chart_with_upwards_trend,white_check_mark" if candidate["direction"] == "HAUSSIÈRE" else "chart_with_downwards_trend,warning",
-            )
-            print(candidate["label"] + " : signal " + candidate["direction"] + " confirmé après 3 bougies M5.")
-        else:
-            print(candidate.get("label", "Paire") + " : signal provisoire invalidé, confirmation non maintenue.")
+            continue
+        if status == "INVALID":
+            print(candidate["label"] + " : signal " + candidate["direction"] + " invalidé avant la troisième bougie.")
+            continue
+
+        entry = float(candidate["entry_price"])
+        result_index = start_index + 3
+        result_time = bars[result_index]["openTime"]
+        message = (
+            candidate["label"] + " — " + candidate["direction"] + "\n"
+            "Stratégie : " + candidate["strategy"] + "\n"
+            "Entrée de référence : " + format(entry, ".6f") + "\n"
+            "Clôture de la 3e bougie : " + format(final_close, ".6f") + "\n"
+            "Résultat : " + status + "\n"
+            "Évaluation terminée après 3 bougies M5. Suivi arrêté.\n"
+            "Surveillance technique uniquement. Aucun ordre envoyé."
+        )
+        tags = "white_check_mark,chart_with_upwards_trend" if status == "GAGNÉE" else (
+            "warning,chart_with_downwards_trend" if status == "PERDUE" else "hourglass"
+        )
+        send_ntfy(candidate["label"] + " — " + status, message, tags=tags)
+        print(candidate["label"] + " : résultat " + status + " sur la troisième bougie, suivi terminé.")
     state["pending_candidates"] = remaining
 
 
@@ -409,46 +427,25 @@ def inspect_pair(symbol, label, state):
     # Évaluer d'abord les signaux provisoires issus de bougies antérieures.
     evaluate_pending_candidates(state, bars, macd, values_rsi, macd_signal)
 
-    # Les détections deviennent provisoires : aucune alerte active avant 3 bougies M5 supplémentaires.
-    if two_steps_down and values_rsi[i] > 70 and not state.get("first_alert_active", False):
-        stage_candidate(state, "bearish_start", label, "BAISSIÈRE",
-            "MACD + RSI baissent sur deux comparaisons, RSI > 70", "en baisse", bar_time, values_rsi[i])
-        state["first_alert_active"] = True
-    elif not (two_steps_down and values_rsi[i] > 70):
-        state["first_alert_active"] = False
+    # STRATÉGIE PRINCIPALE : franchissement RSI 30/70, puis deux bougies de validation.
+    if conditions["bullish_cross"]:
+        stage_candidate(state, "main_bullish", label, "HAUSSIÈRE", "principale",
+            "RSI franchit 30 vers le haut ; bougie 1 plus grand corps vert ; bougie 2 verte + MACD parallèle",
+            i, bars)
+    if conditions["bearish_cross"]:
+        stage_candidate(state, "main_bearish", label, "BAISSIÈRE", "principale",
+            "RSI franchit 70 vers le bas ; bougie 1 plus grand corps rouge ; bougie 2 rouge + MACD parallèle",
+            i, bars)
 
-    if values_rsi[i - 1] >= 70 and values_rsi[i] < 70 and macd_down:
-        stage_candidate(state, "bearish_cross", label, "BAISSIÈRE",
-            "Franchissement RSI 70 vers le bas avec MACD en baisse", "en baisse", bar_time, values_rsi[i])
-
-    if two_steps_up and values_rsi[i] < 30 and not state.get("first_bull_alert_active", False):
-        stage_candidate(state, "bullish_start", label, "HAUSSIÈRE",
-            "MACD + RSI montent sur deux comparaisons, RSI < 30", "en hausse", bar_time, values_rsi[i])
-        state["first_bull_alert_active"] = True
-    elif not (two_steps_up and values_rsi[i] < 30):
-        state["first_bull_alert_active"] = False
-
-    if values_rsi[i - 1] <= 30 and values_rsi[i] > 30 and macd_up:
-        stage_candidate(state, "bullish_cross", label, "HAUSSIÈRE",
-            "Franchissement RSI 30 vers le haut avec MACD en hausse", "en hausse", bar_time, values_rsi[i])
-
+    # STRATÉGIE SECONDAIRE : MACD presque parallèle avec RSI dans la zone 30-70.
     if conditions["parallel_bullish"]:
-        if not state.get("last_parallel_bullish"):
-            stage_candidate(state, "parallel_bullish", label, "HAUSSIÈRE",
-                "MACD bleu et signal rouge montent presque parallèlement, écart visible",
-                "en hausse et presque parallèle", bar_time, values_rsi[i], require_parallel=True)
-            state["last_parallel_bullish"] = bar_time
-    else:
-        state["last_parallel_bullish"] = ""
-
+        stage_candidate(state, "secondary_bullish", label, "HAUSSIÈRE", "secondaire",
+            "RSI entre 30 et 70 ; MACD bleu et signal rouge montent presque parallèlement",
+            i, bars)
     if conditions["parallel_bearish"]:
-        if not state.get("last_parallel_bearish"):
-            stage_candidate(state, "parallel_bearish", label, "BAISSIÈRE",
-                "MACD bleu et signal rouge descendent presque parallèlement, écart visible",
-                "en baisse et presque parallèle", bar_time, values_rsi[i], require_parallel=True)
-            state["last_parallel_bearish"] = bar_time
-    else:
-        state["last_parallel_bearish"] = ""
+        stage_candidate(state, "secondary_bearish", label, "BAISSIÈRE", "secondaire",
+            "RSI entre 30 et 70 ; MACD bleu et signal rouge descendent presque parallèlement",
+            i, bars)
 
     print("Contrôle terminé : " + label + " M5, bougie clôturée " + bar_time + ", RSI " + current_rsi + ".")
 
