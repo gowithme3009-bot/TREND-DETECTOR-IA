@@ -1,6 +1,12 @@
 name: Surveillance Forex 7 paires M5 — ntfy
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/forex_alerts.py"
+      - "tests/**"
+      - ".github/workflows/forex-ntfy-monitor.yml"
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
