@@ -6,14 +6,17 @@
 @keyframes flashBullish{0%,100%{background:#075b3b;box-shadow:0 0 0 2px #27ff9a,0 0 22px #16e58a;border-color:#6dffc0}50%{background:#12a968;box-shadow:0 0 0 4px #b5ffda,0 0 38px #20ff9d;border-color:#e0fff0}}
 @keyframes flashBearish{0%,100%{background:#710d25;box-shadow:0 0 0 2px #ff365d,0 0 22px #ff174d;border-color:#ff91a5}50%{background:#d3133d;box-shadow:0 0 0 4px #ffd0da,0 0 38px #ff174d;border-color:#fff0f3}}
 @keyframes flashMixed{0%,100%{background:#684000;box-shadow:0 0 0 2px #ffbd36,0 0 18px #ffad0a;border-color:#ffe09a}50%{background:#bd7100;box-shadow:0 0 0 4px #fff0bd,0 0 32px #ffc247;border-color:#fff8df}}
-.detection-row.bullish{color:#fff;background:#075b3b;border:2px solid #6dffc0;animation:flashBullish 1s steps(2,end) infinite}
+.detection-row.bullish{color:#fff;background:#075b3b;border:2px solid #6dffc0}
+.detection-row.bullish.flash-active{animation:flashBullish 1s steps(2,end) infinite}
 .detection-row.bullish .detection-detail,.detection-row.bullish .detection-top strong{color:#fff}
-.detection-row.bearish{color:#fff;background:#710d25;border:2px solid #ff91a5;animation:flashBearish 1s steps(2,end) infinite}
+.detection-row.bearish{color:#fff;background:#710d25;border:2px solid #ff91a5}
+.detection-row.bearish.flash-active{animation:flashBearish 1s steps(2,end) infinite}
 .detection-row.bearish .detection-detail,.detection-row.bearish .detection-top strong{color:#fff}
-.detection-row.mixed{color:#fff;background:#684000;border:2px solid #ffe09a;animation:flashMixed 1.1s steps(2,end) infinite}
+.detection-row.mixed{color:#fff;background:#684000;border:2px solid #ffe09a}
+.detection-row.mixed.flash-active{animation:flashMixed 1.1s steps(2,end) infinite}
 .detection-row.mixed .detection-detail,.detection-row.mixed .detection-top strong{color:#fff}
 .detection-row.bullish .detection-top strong,.detection-row.bearish .detection-top strong,.detection-row.mixed .detection-top strong{font-size:13px;font-weight:900;text-shadow:0 1px 3px #000}
-@media(prefers-reduced-motion:reduce){.detection-row.bullish,.detection-row.bearish,.detection-row.mixed{animation:none}}
+@media(prefers-reduced-motion:reduce){.detection-row.flash-active{animation:none}}
 
 
 /* Thèmes clair/sombre avec accent bleu ciel */
