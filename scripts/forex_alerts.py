@@ -3,6 +3,7 @@
 import json
 import math
 import sys
+from datetime import datetime, timezone
 import urllib.error
 import urllib.request
 import unicodedata
@@ -20,6 +21,8 @@ SYMBOLS = {
 API_BASE = "https://biquote.io/api/{symbol}/ohlc?interval=5m&limit=100"
 NTFY_TOPIC = "trend-detector-eurusd-a3719549093ab95ffe114547e230a247"
 STATE_PATH = Path("data/ntfy-alert-state.json")
+MAX_CLOSED_BAR_AGE_SECONDS = 15 * 60
+MAX_FUTURE_BAR_SECONDS = 2 * 60
 
 
 def get_json(url):
@@ -215,6 +218,34 @@ def prepare_closed_bars(raw):
     return bars
 
 
+def validate_latest_bar_freshness(bars, now=None):
+    """Refuse les bougies M5 trop anciennes ou datées dans le futur."""
+    if not bars:
+        raise RuntimeError("aucune bougie clôturée disponible")
+    raw_time = bars[-1].get("openTime")
+    if not isinstance(raw_time, str):
+        raise RuntimeError("horodatage de la dernière bougie non ISO 8601")
+    try:
+        parsed_time = datetime.fromisoformat(raw_time.replace("Z", "+00:00"))
+    except ValueError:
+        raise RuntimeError("horodatage de la dernière bougie illisible")
+    if parsed_time.tzinfo is None:
+        raise RuntimeError("horodatage de la dernière bougie sans fuseau horaire")
+    parsed_time = parsed_time.astimezone(timezone.utc)
+    current_time = now or datetime.now(timezone.utc)
+    if current_time.tzinfo is None:
+        raise ValueError("now doit inclure un fuseau horaire")
+    age_seconds = (current_time.astimezone(timezone.utc) - parsed_time).total_seconds()
+    if age_seconds < -MAX_FUTURE_BAR_SECONDS:
+        raise RuntimeError("dernière bougie datée dans le futur")
+    if age_seconds > MAX_CLOSED_BAR_AGE_SECONDS:
+        raise RuntimeError(
+            "dernière bougie trop ancienne : " + str(int(age_seconds // 60))
+            + " min (limite " + str(MAX_CLOSED_BAR_AGE_SECONDS // 60) + " min)"
+        )
+    return age_seconds
+
+
 def inspect_pair(symbol, label, state):
     data = get_json(API_BASE.format(symbol=symbol))
     if not isinstance(data, dict):
@@ -222,6 +253,7 @@ def inspect_pair(symbol, label, state):
     bars = prepare_closed_bars(data.get("bars"))
     if len(bars) < 40:
         raise RuntimeError("historique M5 insuffisant : " + str(len(bars)) + " bougies clôturées")
+    validate_latest_bar_freshness(bars)
 
     closes = [bar["close"] for bar in bars]
     fast, slow = ema(closes, 12), ema(closes, 26)
