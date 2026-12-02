@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 
-from scripts.forex_alerts import detect_conditions, prepare_closed_bars, validate_latest_bar_freshness
+from scripts.forex_alerts import confirmation_status, detect_conditions, prepare_closed_bars, validate_latest_bar_freshness
 
 
 
@@ -208,6 +208,45 @@ class TestForexAlertConditions(unittest.TestCase):
     def test_requires_three_values(self):
         with self.assertRaises(ValueError):
             detect_conditions([1, 2], [20, 25])
+
+
+class TestThreeCandleConfirmation(unittest.TestCase):
+    def test_waits_until_three_additional_closed_candles(self):
+        self.assertEqual(confirmation_status("HAUSSIÈRE", [1, 2, 3], [40, 41, 42], 0), "WAIT")
+
+    def test_confirms_bullish_after_three_rising_candles(self):
+        self.assertEqual(
+            confirmation_status("HAUSSIÈRE", [1, 2, 3, 4], [40, 41, 42, 43], 0),
+            "CONFIRMED",
+        )
+
+    def test_invalidates_bullish_when_macd_or_rsi_turns_down(self):
+        self.assertEqual(
+            confirmation_status("HAUSSIÈRE", [1, 2, 1.5, 2, 3], [40, 41, 42, 43, 44], 0),
+            "INVALID",
+        )
+
+    def test_confirms_bearish_after_three_falling_candles(self):
+        self.assertEqual(
+            confirmation_status("BAISSIÈRE", [5, 4, 3, 2], [60, 59, 58, 57], 0),
+            "CONFIRMED",
+        )
+
+    def test_parallel_confirmation_requires_both_macd_lines_to_rise_together(self):
+        self.assertEqual(
+            confirmation_status(
+                "HAUSSIÈRE", [1, 2, 3, 4], [40, 41, 42, 43], 0,
+                [0, 1, 2, 3], require_parallel=True,
+            ),
+            "CONFIRMED",
+        )
+        self.assertEqual(
+            confirmation_status(
+                "HAUSSIÈRE", [1, 2, 3, 4], [40, 41, 42, 43], 0,
+                [0, 1, 0.5, 1.5], require_parallel=True,
+            ),
+            "INVALID",
+        )
 
 
 if __name__ == "__main__":
