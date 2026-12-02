@@ -1,6 +1,49 @@
 import unittest
 
-from scripts.forex_alerts import detect_conditions
+from scripts.forex_alerts import detect_conditions, prepare_closed_bars
+
+
+
+class TestClosedBarValidation(unittest.TestCase):
+    def test_keeps_only_closed_bars_and_sorts_them(self):
+        bars = [
+            {"openTime": "2026-12-02T01:10:00Z", "close": "1.2", "isOpen": False},
+            {"openTime": "2026-12-02T01:15:00Z", "close": 1.3, "isOpen": True},
+            {"openTime": "2026-12-02T01:05:00Z", "close": 1.1, "isOpen": False},
+        ]
+        result = prepare_closed_bars(bars)
+        self.assertEqual([bar["close"] for bar in result], [1.1, 1.2])
+        self.assertEqual(len(result), 2)
+
+    def test_rejects_missing_bars_list(self):
+        with self.assertRaises(RuntimeError):
+            prepare_closed_bars(None)
+
+    def test_rejects_closed_bar_missing_required_fields(self):
+        with self.assertRaises(RuntimeError):
+            prepare_closed_bars([{"isOpen": False, "close": 1.2}])
+
+    def test_rejects_non_numeric_or_invalid_close(self):
+        for close in ("bad", 0, -1, float("nan"), float("inf")):
+            with self.subTest(close=close):
+                with self.assertRaises(RuntimeError):
+                    prepare_closed_bars([{"openTime": "t1", "close": close, "isOpen": False}])
+
+    def test_rejects_duplicate_timestamps(self):
+        bars = [
+            {"openTime": "t1", "close": 1.2, "isOpen": False},
+            {"openTime": "t1", "close": 1.3, "isOpen": False},
+        ]
+        with self.assertRaises(RuntimeError):
+            prepare_closed_bars(bars)
+
+    def test_rejects_mixed_timestamp_types(self):
+        bars = [
+            {"openTime": "t1", "close": 1.2, "isOpen": False},
+            {"openTime": 123, "close": 1.3, "isOpen": False},
+        ]
+        with self.assertRaises(RuntimeError):
+            prepare_closed_bars(bars)
 
 
 class TestForexAlertConditions(unittest.TestCase):
