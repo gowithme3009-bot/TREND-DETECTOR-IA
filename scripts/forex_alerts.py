@@ -188,6 +188,10 @@ def confirmation_status(direction, macd, rsi_values, start_index, macd_signal=No
             return "INVALID"
         if sign * (current_macd - previous_macd) <= 0 or sign * (current_rsi - previous_rsi) <= 0:
             return "INVALID"
+        if require_parallel and direction == "HAUSSIÈRE" and current_rsi >= 70:
+            return "INVALID"
+        if require_parallel and direction == "BAISSIÈRE" and current_rsi <= 30:
+            return "INVALID"
 
         if require_parallel:
             previous_signal, current_signal = macd_signal[index - 1], macd_signal[index]
@@ -212,7 +216,7 @@ def stage_candidate(state, key, label, direction, rule, macd_state, bar_time, rs
     """Mémorise un signal provisoire sans envoyer immédiatement de notification."""
     candidates = state.setdefault("pending_candidates", [])
     last = state.setdefault("last_candidate_bars", {})
-    if last.get(key) == bar_time:
+    if last.get(key) == bar_time or any(item.get("key") == key for item in candidates):
         return
     candidates.append({
         "key": key, "label": label, "direction": direction, "rule": rule,
@@ -429,14 +433,22 @@ def inspect_pair(symbol, label, state):
             "Franchissement RSI 30 vers le haut avec MACD en hausse", "en hausse", bar_time, values_rsi[i])
 
     if conditions["parallel_bullish"]:
-        stage_candidate(state, "parallel_bullish", label, "HAUSSIÈRE",
-            "MACD bleu et signal rouge montent presque parallèlement, écart visible",
-            "en hausse et presque parallèle", bar_time, values_rsi[i], require_parallel=True)
+        if not state.get("last_parallel_bullish"):
+            stage_candidate(state, "parallel_bullish", label, "HAUSSIÈRE",
+                "MACD bleu et signal rouge montent presque parallèlement, écart visible",
+                "en hausse et presque parallèle", bar_time, values_rsi[i], require_parallel=True)
+            state["last_parallel_bullish"] = bar_time
+    else:
+        state["last_parallel_bullish"] = ""
 
     if conditions["parallel_bearish"]:
-        stage_candidate(state, "parallel_bearish", label, "BAISSIÈRE",
-            "MACD bleu et signal rouge descendent presque parallèlement, écart visible",
-            "en baisse et presque parallèle", bar_time, values_rsi[i], require_parallel=True)
+        if not state.get("last_parallel_bearish"):
+            stage_candidate(state, "parallel_bearish", label, "BAISSIÈRE",
+                "MACD bleu et signal rouge descendent presque parallèlement, écart visible",
+                "en baisse et presque parallèle", bar_time, values_rsi[i], require_parallel=True)
+            state["last_parallel_bearish"] = bar_time
+    else:
+        state["last_parallel_bearish"] = ""
 
     print("Contrôle terminé : " + label + " M5, bougie clôturée " + bar_time + ", RSI " + current_rsi + ".")
 
