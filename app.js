@@ -107,3 +107,25 @@ function stopMonitor(){
 }
 $('monitor-start').addEventListener('click',startMonitor);
 $('monitor-stop').addEventListener('click',stopMonitor);
+
+
+// --- Thème clair / sombre, mémorisé sur cet appareil ---
+(function(){
+  const button=$('theme-toggle');
+  if(!button)return;
+  let theme='dark';
+  try{theme=localStorage.getItem('trend-detector-theme')==='light'?'light':'dark';}catch(e){}
+  function applyTheme(){
+    document.body.dataset.theme=theme;
+    button.textContent=theme==='dark'?'☀ Mode clair':'☾ Mode sombre';
+    button.setAttribute('aria-label',theme==='dark'?'Passer en mode clair':'Passer en mode sombre');
+    const meta=document.querySelector('meta[name="theme-color"]');
+    if(meta)meta.content=theme==='dark'?'#101827':'#eaf7ff';
+  }
+  button.addEventListener('click',()=>{
+    theme=theme==='dark'?'light':'dark';
+    try{localStorage.setItem('trend-detector-theme',theme);}catch(e){}
+    applyTheme();
+  });
+  applyTheme();
+})();
