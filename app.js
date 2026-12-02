@@ -17,7 +17,7 @@ function test(b,x,pair,cost){let start=Math.floor(b.length*.7),ts=[],i=Math.max(
 function price(v,p){return Number(v).toFixed(p.includes('JPY')?3:5);}
 function displayTest(t){$('trades').textContent=t.n;$('sample').textContent=t.n<30?'Échantillon trop faible':'Échantillon historique uniquement';$('winrate').textContent=t.n?(t.win*100).toFixed(1)+' %':'—';$('expectancy').textContent=t.n?t.avg.toFixed(2)+' R':'—';$('confidence').textContent=t.ci?(t.ci[0]*100).toFixed(1)+'–'+(t.ci[1]*100).toFixed(1)+' %':'—';$('pf').textContent=t.pf===Infinity?'∞':t.pf===null?'—':t.pf.toFixed(2);$('netr').textContent=t.n?t.net.toFixed(2)+' R':'—';$('backtest-note').textContent=t.n<30?'Moins de 30 trades : taux de gain trop instable pour être interprété.':'Intervalle de Wilson à 95 % sur cet échantillon uniquement ; il ne prédit pas les performances futures.';}
 async function analyze(manual=false){if(analysisBusy){if(manual){manualScanQueued=true;$('status').textContent='Analyse en cours · nouvelle analyse complète demandée, elle démarrera juste après.';}return;}analysisBusy=true;let completedPairs=0;const cost=Number($('cost').value),btn=$('analyze');if(!Number.isFinite(cost)||cost<0||cost>10){$('status').textContent='Coût invalide : valeur attendue entre 0 et 10 pips.';analysisBusy=false;return;}btn.disabled=false;$('status').textContent='Analyse des 7 paires M5…';try{const scans=await Promise.all(Object.entries(pairs).map(async([pair,symbol])=>{try{const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval=5m&limit=500',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.bars))throw Error('Format OHLC invalide');const b=data.bars.filter(q=>!q.isOpen&&isValidOHLCBar(q)).map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close})).sort((a,c)=>new Date(a.time)-new Date(c.time));const uniqueTimes=new Set(b.map(q=>new Date(q.time).getTime()));if(uniqueTimes.size!==b.length)throw Error('Bougies M5 dupliquées · analyse refusée');if(b.length<230)throw Error('Historique insuffisant');const latestCloseTime=new Date(b[b.length-1].time).getTime()+5*60*1000;if(!Number.isFinite(latestCloseTime))throw Error('Horodatage de bougie M5 invalide');if(latestCloseTime-Date.now()>2*60*1000)throw Error('Horodatage M5 dans le futur · analyse refusée');if(Date.now()-latestCloseTime>15*60*1000)throw Error('Données M5 trop anciennes · dernier cours clôturé indisponible');const x=calc(b),i=b.length-1,last=b[i],rules=monitorConditions(x.line,x.sig,x.r),bull=rules.bullish_start||rules.bullish_cross||rules.parallel_bullish,bear=rules.bearish_start||rules.bearish_cross||rules.parallel_bearish,s=bull&&!bear?1:bear&&!bull?-1:0;const labels=[rules.bearish_start?'Règle 1 · baisse RSI > 70':'',rules.bearish_cross?'Règle 2 · RSI sous 70':'',rules.bullish_start?'Règle 3 · hausse RSI < 30':'',rules.bullish_cross?'Règle 4 · RSI au-dessus de 30':'',rules.parallel_bullish?'Règle 5 · MACD parallèle haussier':'',rules.parallel_bearish?'Règle 5 · MACD parallèle baissier':''].filter(Boolean);return {pair,b,x,i,last,rules,s,labels,xatr:x.a[i],error:null};}catch(e){return {pair,error:e.message};}finally{completedPairs++;$('status').textContent='Analyse complète des 7 paires · '+completedPairs+'/7 terminée(s)…';}}));const valid=scans.filter(x=>!x.error),signals=valid.filter(x=>x.labels.length),errors=scans.filter(x=>x.error);
-for(const x of signals){for(const rule of x.labels){saveDetection(x.pair,rule,x.s===1?'HAUSSIÈRE':x.s===-1?'BAISSIÈRE':'MIXTE',x.x.r[x.i],x.last.time,x.last.close,1.5*x.x.a[x.i]);}}
+for(const x of signals){const direction=x.s===1?'HAUSSIÈRE':x.s===-1?'BAISSIÈRE':'MIXTE',snapshot=makeDetectionSnapshot(x,direction);for(const rule of x.labels){saveDetection(x.pair,rule,direction,x.x.r[x.i],x.last.time,x.last.close,1.5*x.x.a[x.i],snapshot);}}
 for(const x of valid)evaluateDetectionHistory(x.pair,x.b);
 $('auto-results').innerHTML=scans.map(x=>{const hasSignal=!x.error&&x.labels.length>0;const cls=x.error?'unavailable':!hasSignal?'neutral':x.s===1?'bullish':x.s===-1?'bearish':'mixed';const status=x.error?'DONNÉES INDISPONIBLES':!hasSignal?'AUCUNE DÉTECTION':x.s===1?'SIGNAL HAUSSIER':x.s===-1?'SIGNAL BAISSIER':'CONDITIONS MIXTES';const candleClose=!x.error?new Date(x.last.time).getTime()+5*60*1000:0;const signalClose=hasSignal?candleClose:0;const candleAge=!x.error?Math.max(0,Math.floor((Date.now()-candleClose)/60000)):null;const rsiValue=hasSignal?x.x.r[x.i].toFixed(1):(!x.error&&x.x.r[x.i]!==null?x.x.r[x.i].toFixed(1):"—");const quality=x.error?"Contrôle impossible":hasSignal?"Clôture M5 confirmée · "+x.labels.length+" règle(s) validée(s)":"Clôture M5 confirmée · aucune règle complète";return '<article class="detection-row '+cls+(hasSignal?' flash-active':'')+'"'+(hasSignal?' data-signal-close="'+signalClose+'"':'')+'><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):' · Aucune des 6 règles active'))+'</div><small class="detection-quality">'+quality+(!x.error?' · Bougie clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small>'+(hasSignal?'<small class="detection-timer">Détecté depuis 0 min · clignotement pendant 2 bougies M5</small>':'')+'</article>';}).join('');renderDetectorTimers();$('bars').textContent=valid.length+'/7';$('updated').textContent='Scan : '+new Date().toLocaleTimeString('fr-FR');$('source').textContent='Source : biquote.io · M5';$('pair-label').textContent=signals.length+' paire(s) avec condition détectée(s)';$('signal-note').textContent=signals.length?signals.length+' signal(aux) technique(s) détecté(s)':'Aucune des 6 règles déclenchée';$('direction').textContent=signals.length?(signals.length===1?(signals[0].s===1?'HAUSSIÈRE':signals[0].s===-1?'BAISSIÈRE':'MIXTE'):'VOIR LES RÉSULTATS'):'NEUTRE';$('direction').style.color=signals.some(x=>x.s===1)?'var(--green)':signals.some(x=>x.s===-1)?'var(--red)':'var(--amber)';const chosen=signals[0]||valid[0];if(chosen){const {pair,b,x,i,last,s}=chosen;$('price').textContent=price(last.close,pair);$('ema').textContent=x.e50[i]>x.e200[i]?'EMA50 au-dessus EMA200':x.e50[i]<x.e200[i]?'EMA50 sous EMA200':'Neutre';$('rsi').textContent=x.r[i].toFixed(1);$('macd').textContent='Bleu '+x.line[i].toFixed(6)+' · Rouge '+x.sig[i].toFixed(6)+' · Hist. '+x.hist[i].toFixed(6);$('atr').textContent=price(x.a[i],pair);$('explanation').textContent='Paire affichée automatiquement : '+pair+'. Indicateurs calculés sur '+b.length+' bougies M5 clôturées.';$('entry').textContent=price(last.close,pair);$('sl').textContent=s?price(last.close-s*1.5*x.a[i],pair):'—';$('tp').textContent=s?price(last.close+s*3*x.a[i],pair):'—';displayTest(test(b,x,pair,cost));history.unshift({pair,tf:'M5',label:s===1?'HAUSSIÈRE':s===-1?'BAISSIÈRE':'NEUTRE',win:null,n:0,time:new Date().toLocaleTimeString('fr-FR')});render();}else{$('price').textContent='—';$('ema').textContent=$('rsi').textContent=$('macd').textContent=$('atr').textContent='—';$('explanation').textContent='Aucune donnée exploitable pour afficher les indicateurs.';}if(errors.length===7)throw Error('Aucune paire n’a pu être analysée.');$('status').textContent='Scan terminé : '+valid.length+'/7 paires analysées, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');}catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}finally{btn.disabled=false;analysisBusy=false;if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else if(autoRefreshEnabled&&autoRefreshTimer===null){autoRefreshTimer=scheduleM5(()=>{autoRefreshTimer=null;analyze();});$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}if(autoRefreshEnabled)nextScanAt=nextM5CheckAt();}}
 
@@ -36,6 +36,40 @@ function render(){$('history').innerHTML=history.length?history.slice(0,8).map(x
 const DETECTION_HISTORY_KEY='trend-detector-detection-history-v1';
 let detectionHistory=[];
 try{const saved=JSON.parse(localStorage.getItem(DETECTION_HISTORY_KEY)||'[]');if(Array.isArray(saved))detectionHistory=saved.slice(0,100);}catch(e){}
+function makeDetectionSnapshot(x,direction){
+ const side=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0,i=x.i,bars=x.b.slice(Math.max(0,i-4),i+1);
+ const rsiValues=x.x.r.slice(Math.max(0,i-2),i+1),main=x.x.line.slice(Math.max(0,i-2),i+1),signal=x.x.sig.slice(Math.max(0,i-2),i+1);
+ const valid=[...rsiValues,...main,...signal].every(Number.isFinite);
+ const rising=rsiValues.length===3&&rsiValues[0]<rsiValues[1]&&rsiValues[1]<rsiValues[2],falling=rsiValues.length===3&&rsiValues[0]>rsiValues[1]&&rsiValues[1]>rsiValues[2];
+ const rsiOk=side===1?rising&&rsiValues[2]<70:side===-1?falling&&rsiValues[2]>30:false;
+ const ms=[main[1]-main[0],main[2]-main[1]],ss=[signal[1]-signal[0],signal[2]-signal[1]];
+ const sameDirection=side===1?ms.every((v,j)=>v>0&&ss[j]>0):side===-1?ms.every((v,j)=>v<0&&ss[j]<0):false;
+ const similarSlopes=ms.every((v,j)=>Math.max(Math.abs(v),Math.abs(ss[j]))>0&&Math.abs(v-ss[j])<=.25*Math.max(Math.abs(v),Math.abs(ss[j])));
+ const gaps=main.map((v,j)=>v-signal[j]),noCross=gaps.every(v=>v>0)||gaps.every(v=>v<0);
+ const gapStable=Math.abs(gaps[2])>=Math.abs(gaps[1])&&Math.abs(gaps[1])>=Math.abs(gaps[0]);
+ const parallelOk=valid&&sameDirection&&similarSlopes&&noCross&&gapStable;
+ const lastTwo=bars.slice(-2),twoCandles=lastTwo.length===2&&lastTwo.every(c=>side===1?c.close>c.open:side===-1?c.close<c.open:false);
+ const checks=[['RSI orienté et dans la zone',rsiOk],['MACD bleu/rouge parallèles',parallelOk],['Deux bougies dans le sens du signal',twoCandles],['MACD sans croisement',noCross]];
+ const score=side&&valid?checks.filter(c=>c[1]).length*25:null;
+ return {score,checks,bars,rsi:rsiValues,macdMain:main,macdSignal:signal,atr:x.x.a[i],time:x.last.time,source:'biquote.io OHLC M5 clôturé'};
+}
+function appendHistorySchematic(row,item){
+ const snap=item.snapshot;if(!snap||!Array.isArray(snap.bars)||!snap.bars.length)return;
+ const wrap=document.createElement('div');wrap.className='history-schematic';
+ const heading=document.createElement('b');heading.textContent='Schéma OHLC réel · 5 dernières bougies M5';wrap.append(heading);
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 320 132');svg.setAttribute('role','img');svg.setAttribute('aria-label','Schéma en chandeliers calculé à partir des cours OHLC enregistrés au moment du signal');
+ const lows=snap.bars.map(c=>c.low),highs=snap.bars.map(c=>c.high),lo=Math.min(...lows),hi=Math.max(...highs),span=Math.max(hi-lo,Number.EPSILON);
+ snap.bars.forEach((c,j)=>{const x=34+j*58,cY=v=>112-(v-lo)/span*92,up=c.close>=c.open,color=up?'#35d49a':'#ff7185';
+  const wick=document.createElementNS(svg.namespaceURI,'line');wick.setAttribute('x1',x+12);wick.setAttribute('x2',x+12);wick.setAttribute('y1',cY(c.high));wick.setAttribute('y2',cY(c.low));wick.setAttribute('stroke',color);wick.setAttribute('stroke-width','2');svg.append(wick);
+  const body=document.createElementNS(svg.namespaceURI,'rect');body.setAttribute('x',x+5);body.setAttribute('y',Math.min(cY(c.open),cY(c.close)));body.setAttribute('width','14');body.setAttribute('height',Math.max(2,Math.abs(cY(c.open)-cY(c.close))));body.setAttribute('rx','2');body.setAttribute('fill',color);svg.append(body);
+  const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x',x+12);label.setAttribute('y','127');label.setAttribute('text-anchor','middle');label.setAttribute('class','history-candle-label');label.textContent=String(j+1);svg.append(label);
+ });
+ wrap.append(svg);
+ const score=document.createElement('p');score.className='history-score';score.textContent='Conformité de la stratégie : '+(Number.isFinite(snap.score)?snap.score+'/100':'non calculable')+' · ce score vérifie les règles, ce n’est pas une probabilité de gain.';wrap.append(score);
+ const checks=document.createElement('p');checks.className='history-checks';checks.textContent=(snap.checks||[]).map(c=>(c[1]?'✓ ':'○ ')+c[0]).join(' · ');wrap.append(checks);
+ const result=document.createElement('p');result.className='history-five-result';result.textContent=item.fiveCandle?'Après 5 bougies : '+item.fiveCandle.label+' ('+item.fiveCandle.r+' R)':'Après 5 bougies : en attente de 5 nouvelles clôtures M5';wrap.append(result);
+ row.append(wrap);
+}
 function renderDetectionHistory(){
  const root=$('detection-history-list');if(!root)return;
  root.replaceChildren();
@@ -53,21 +87,30 @@ function renderDetectionHistory(){
   chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed?('Taux observé : '+rate.toFixed(1)+' % · '+closed+' résultat(s) gagnés/perdus comptabilisés. Les expirés et signaux en cours sont exclus du taux.'):'Le taux sera calculé après les premiers résultats gagnés ou perdus.';chart.append(note);
  }
  if(!detectionHistory.length){root.textContent='Aucune détection enregistrée.';return;}
- detectionHistory.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'ANCIENNE');top.append(pair,direction);const detail=document.createElement('p');detail.textContent=item.rule+' · RSI '+item.rsi+(Number.isFinite(item.entry)?' · Entrée '+item.entry:'');const time=document.createElement('small');time.textContent=new Date(item.time).toLocaleString('fr-FR');row.append(top,detail,time);root.append(row);});
+ detectionHistory.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'ANCIENNE');top.append(pair,direction);const detail=document.createElement('p');detail.textContent=item.rule+' · RSI '+item.rsi+(Number.isFinite(item.entry)?' · Entrée '+item.entry:'');const time=document.createElement('small');time.textContent=new Date(item.time).toLocaleString('fr-FR');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
 }
 function persistDetectionHistory(){try{localStorage.setItem(DETECTION_HISTORY_KEY,JSON.stringify(detectionHistory));}catch(e){}}
 function evaluateDetectionHistory(pair,bars){
  let changed=false;
- for(const item of detectionHistory){if(item.pair!==pair||item.status!=='EN COURS'||!Number.isFinite(item.entry)||!Number.isFinite(item.stop)||!Number.isFinite(item.target))continue;const at=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());if(at<0)continue;const later=bars.slice(at+1,at+49);
+ for(const item of detectionHistory){
+  if(item.pair!==pair||!Number.isFinite(item.entry))continue;
+  const at=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());if(at<0)continue;
+  const later=bars.slice(at+1,at+49),side=item.direction==='HAUSSIÈRE'?1:item.direction==='BAISSIÈRE'?-1:0;
+  if(!item.fiveCandle&&side&&Number.isFinite(item.risk)&&later.length>=5){
+   const fifth=later[4],r=side*(fifth.close-item.entry)/item.risk;
+   item.fiveCandle={time:fifth.time,close:fifth.close,r:Number(r.toFixed(2)),label:r>0.05?'ÉVOLUTION FAVORABLE':r< -0.05?'ÉVOLUTION DÉFAVORABLE':'ÉVOLUTION NEUTRE'};
+   changed=true;
+  }
+  if(item.status!=='EN COURS'||!Number.isFinite(item.stop)||!Number.isFinite(item.target))continue;
   for(const bar of later){const stop=item.direction==='HAUSSIÈRE'?bar.low<=item.stop:bar.high>=item.stop;const target=item.direction==='HAUSSIÈRE'?bar.high>=item.target:bar.low<=item.target;if(stop){item.status='PERDUE';item.closedAt=bar.time;changed=true;break;}if(target){item.status='GAGNÉE';item.closedAt=bar.time;changed=true;break;}}
   if(item.status==='EN COURS'&&later.length>=48){item.status='EXPIRÉE';item.closedAt=later[47].time;changed=true;}
  }
  if(changed){persistDetectionHistory();renderDetectionHistory();}
 }
-function saveDetection(pair,rule,direction,rsiValue,candleTime,entry,risk){
+function saveDetection(pair,rule,direction,rsiValue,candleTime,entry,risk,snapshot){
  const key=[pair,rule,candleTime].join('|');if(detectionHistory.some(x=>x.key===key))return;
- const side=direction==='HAUSSIÈRE'?1:-1,hasRisk=(direction==='HAUSSIÈRE'||direction==='BAISSIÈRE')&&Number.isFinite(entry)&&Number.isFinite(risk)&&risk>0;
- detectionHistory.unshift({key,pair,rule,direction,rsi:Number(rsiValue).toFixed(1),time:new Date(candleTime).toISOString(),candleTime,status:hasRisk?'EN COURS':'NON ÉVALUABLE',...(hasRisk?{entry,stop:entry-side*risk,target:entry+side*2*risk}:{})});
+ const side=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0,hasRisk=!!side&&Number.isFinite(entry)&&Number.isFinite(risk)&&risk>0;
+ detectionHistory.unshift({key,pair,rule,direction,rsi:Number(rsiValue).toFixed(1),time:new Date(candleTime).toISOString(),candleTime,status:hasRisk?'EN COURS':'NON ÉVALUABLE',...(snapshot?{snapshot}:{}),...(hasRisk?{entry,risk,stop:entry-side*risk,target:entry+side*2*risk}:{})});
  detectionHistory=detectionHistory.slice(0,100);persistDetectionHistory();renderDetectionHistory();
 }
 $('clear-detection-history')?.addEventListener('click',()=>{
@@ -75,8 +118,8 @@ $('clear-detection-history')?.addEventListener('click',()=>{
 });
 renderDetectionHistory();
 $('export-history')?.addEventListener('click',()=>{
- const rows=[['Date UTC','Paire','Règle','Direction','RSI','Statut','Entrée','Stop','Objectif']];
- detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.rule,x.direction,x.rsi,x.status||'ANCIENNE',x.entry??'',x.stop??'',x.target??'']));
+ const rows=[['Date UTC','Paire','Règle','Direction','RSI','Score conformité','Résultat après 5 bougies','Statut 48 bougies','Entrée','Stop','Objectif']];
+ detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.rule,x.direction,x.rsi,x.snapshot?.score??'',x.fiveCandle?.label??'En attente',x.status||'ANCIENNE',x.entry??'',x.stop??'',x.target??'']));
  const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='trend-detector-historique.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
