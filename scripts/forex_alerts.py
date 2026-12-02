@@ -84,7 +84,7 @@ def detect_conditions(macd, rsi_values, macd_signal=None):
         and recent_rsi[1] > recent_rsi[0]
     )
 
-    return {
+    result = {
         "bearish_start": two_steps_down and recent_rsi[2] > 70,
         "bearish_cross": recent_rsi[1] >= 70 and recent_rsi[2] < 70 and macd_down,
         "bullish_start": two_steps_up and recent_rsi[2] < 30,
