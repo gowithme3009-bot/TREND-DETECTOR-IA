@@ -155,12 +155,12 @@ def format_alert_message(label, direction, current_rsi, rule, macd_state, bar_ti
     except (ValueError, TypeError):
         candle_time = str(bar_time)
     return (
-        "Nouvelle détection " + direction + " — " + label + "\\n"
-        "Timeframe : M5\\n"
-        "RSI(14) : " + current_rsi + "\\n"
-        "MACD : " + macd_state + "\\n"
-        "Règle : " + rule + "\\n"
-        "Bougie clôturée : " + candle_time + "\\n\\n"
+        "Nouvelle détection " + direction + " — " + label + "\n"
+        "Timeframe : M5\n"
+        "RSI(14) : " + current_rsi + "\n"
+        "MACD : " + macd_state + "\n"
+        "Règle : " + rule + "\n"
+        "Bougie clôturée : " + candle_time + "\n\n"
         "Surveillance technique uniquement. Aucun ordre envoyé."
     )
 
