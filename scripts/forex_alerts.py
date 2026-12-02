@@ -3,7 +3,7 @@
 import json
 import math
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import urllib.error
 import urllib.request
 import unicodedata
@@ -255,11 +255,12 @@ def validate_latest_bar_freshness(bars, now=None):
         raise RuntimeError("horodatage de la dernière bougie illisible")
     if parsed_time.tzinfo is None:
         raise RuntimeError("horodatage de la dernière bougie sans fuseau horaire")
-    parsed_time = parsed_time.astimezone(timezone.utc)
+    # openTime désigne le début de la bougie : une M5 clôture cinq minutes plus tard.
+    closed_time = parsed_time.astimezone(timezone.utc) + timedelta(minutes=5)
     current_time = now or datetime.now(timezone.utc)
     if current_time.tzinfo is None:
         raise ValueError("now doit inclure un fuseau horaire")
-    age_seconds = (current_time.astimezone(timezone.utc) - parsed_time).total_seconds()
+    age_seconds = (current_time.astimezone(timezone.utc) - closed_time).total_seconds()
     if age_seconds < -MAX_FUTURE_BAR_SECONDS:
         raise RuntimeError("dernière bougie datée dans le futur")
     if age_seconds > MAX_CLOSED_BAR_AGE_SECONDS:
