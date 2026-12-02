@@ -58,6 +58,7 @@ function normalizeDetectionHistory(items){
   const rules=[...new Set([...detectionRules(existing),...detectionRules(item)])];
   existing.rules=rules;existing.rule=rules.join(' + ');
   if(!existing.snapshot&&item.snapshot)existing.snapshot=item.snapshot;
+  if(!existing.twoCandle&&item.twoCandle)existing.twoCandle=item.twoCandle;
   if(!existing.fiveCandle&&item.fiveCandle)existing.fiveCandle=item.fiveCandle;
   if(!Number.isFinite(existing.entry)&&Number.isFinite(item.entry))Object.assign(existing,{entry:item.entry,risk:item.risk,stop:item.stop,target:item.target});
   if((rank[item.status]??0)>(rank[existing.status]??0)){existing.status=item.status;existing.closedAt=item.closedAt;}
@@ -97,7 +98,8 @@ function appendHistorySchematic(row,item){
  const score=document.createElement('p');score.className='history-score';score.textContent='Conformité de la stratégie : '+(Number.isFinite(snap.score)?snap.score+'/100':'non calculable')+' · ce score vérifie les règles, ce n’est pas une probabilité de gain.';wrap.append(score);
  const values=document.createElement('p');values.className='history-indicators';values.textContent='RSI 14 : '+(snap.rsi?.length?snap.rsi[snap.rsi.length-1].toFixed(1):'—')+' · MACD bleu : '+(snap.macdMain?.length?snap.macdMain[snap.macdMain.length-1].toFixed(6):'—')+' · Signal rouge : '+(snap.macdSignal?.length?snap.macdSignal[snap.macdSignal.length-1].toFixed(6):'—');wrap.append(values);
  const checks=document.createElement('p');checks.className='history-checks';checks.textContent=(snap.checks||[]).map(c=>(c[1]?'✓ ':'○ ')+c[0]).join(' · ');wrap.append(checks);
- const result=document.createElement('p');result.className='history-five-result';result.textContent=item.fiveCandle?'Après 5 bougies : '+item.fiveCandle.label+' ('+item.fiveCandle.r+' R)':'Après 5 bougies : en attente de 5 nouvelles clôtures M5';wrap.append(result);
+ const early=document.createElement('p');early.className='history-two-result';early.textContent=item.twoCandle?'Après 2 bougies (10 min) : '+item.twoCandle.label+' ('+item.twoCandle.r+' R)':'Après 2 bougies (10 min) : en attente de 2 clôtures M5';wrap.append(early);
+ const result=document.createElement('p');result.className='history-five-result';result.textContent=item.fiveCandle?'Après 5 bougies (25 min) : '+item.fiveCandle.label+' ('+item.fiveCandle.r+' R)':'Après 5 bougies (25 min) : en attente de 5 clôtures M5';wrap.append(result);
  row.append(wrap);
 }
 function renderPredictionHistory(){
@@ -152,6 +154,11 @@ function evaluateDetectionHistory(pair,bars){
   if(item.pair!==pair||!Number.isFinite(item.entry))continue;
   const at=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());if(at<0)continue;
   const later=bars.slice(at+1,at+49),side=item.direction==='HAUSSIÈRE'?1:item.direction==='BAISSIÈRE'?-1:0;
+  if(!item.twoCandle&&side&&Number.isFinite(item.risk)&&later.length>=2){
+   const second=later[1],r=side*(second.close-item.entry)/item.risk;
+   item.twoCandle={time:second.time,close:second.close,r:Number(r.toFixed(2)),label:r>0.05?'ÉVOLUTION FAVORABLE':r< -0.05?'ÉVOLUTION DÉFAVORABLE':'ÉVOLUTION NEUTRE'};
+   changed=true;
+  }
   if(!item.fiveCandle&&side&&Number.isFinite(item.risk)&&later.length>=5){
    const fifth=later[4],r=side*(fifth.close-item.entry)/item.risk;
    item.fiveCandle={time:fifth.time,close:fifth.close,r:Number(r.toFixed(2)),label:r>0.05?'ÉVOLUTION FAVORABLE':r< -0.05?'ÉVOLUTION DÉFAVORABLE':'ÉVOLUTION NEUTRE'};
@@ -185,8 +192,8 @@ $('predictions-tab')?.addEventListener('click',()=>renderSignalTabs('predictions
 $('history-tab')?.addEventListener('click',()=>renderSignalTabs('history'));
 renderSignalTabs('predictions');renderPredictionHistory();renderDetectionHistory();
 $('export-history')?.addEventListener('click',()=>{
- const rows=[['Date UTC','Paire','Règle','Direction','RSI','Score conformité','Résultat après 5 bougies','Statut 48 bougies','Entrée','Stop','Objectif']];
- detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.rule,x.direction,x.rsi,x.snapshot?.score??'',x.fiveCandle?.label??'En attente',x.status||'ANCIENNE',x.entry??'',x.stop??'',x.target??'']));
+ const rows=[['Date UTC','Paire','Règle','Direction','RSI','Score conformité','Bilan après 2 bougies','Résultat après 5 bougies','Statut final 48 bougies','Entrée','Stop','Objectif']];
+ detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.rule,x.direction,x.rsi,x.snapshot?.score??'',x.twoCandle?.label??'En attente',x.fiveCandle?.label??'En attente',x.status||'ANCIENNE',x.entry??'',x.stop??'',x.target??'']));
  const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='trend-detector-historique.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
