@@ -172,6 +172,91 @@ def format_alert_message(label, direction, current_rsi, rule, macd_state, bar_ti
     )
 
 
+def confirmation_status(direction, macd, rsi_values, start_index, macd_signal=None, require_parallel=False):
+    """Attend trois bougies M5 supplémentaires et vérifie la continuité directionnelle."""
+    end_index = start_index + 3
+    if end_index >= len(macd) or end_index >= len(rsi_values):
+        return "WAIT"
+    if require_parallel and (macd_signal is None or end_index >= len(macd_signal)):
+        return "WAIT"
+
+    sign = 1 if direction == "HAUSSIÈRE" else -1
+    for index in range(start_index + 1, end_index + 1):
+        previous_macd, current_macd = macd[index - 1], macd[index]
+        previous_rsi, current_rsi = rsi_values[index - 1], rsi_values[index]
+        if any(value is None for value in (previous_macd, current_macd, previous_rsi, current_rsi)):
+            return "INVALID"
+        if sign * (current_macd - previous_macd) <= 0 or sign * (current_rsi - previous_rsi) <= 0:
+            return "INVALID"
+
+        if require_parallel:
+            previous_signal, current_signal = macd_signal[index - 1], macd_signal[index]
+            if previous_signal is None or current_signal is None:
+                return "INVALID"
+            main_slope = current_macd - previous_macd
+            signal_slope = current_signal - previous_signal
+            if sign * signal_slope <= 0:
+                return "INVALID"
+            if abs(main_slope - signal_slope) > 0.25 * max(abs(main_slope), abs(signal_slope)):
+                return "INVALID"
+            previous_gap = previous_macd - previous_signal
+            current_gap = current_macd - current_signal
+            if previous_gap == 0 or current_gap == 0 or previous_gap * current_gap <= 0:
+                return "INVALID"
+            if abs(current_gap) < abs(previous_gap):
+                return "INVALID"
+    return "CONFIRMED"
+
+
+def stage_candidate(state, key, label, direction, rule, macd_state, bar_time, rsi_value, require_parallel=False):
+    """Mémorise un signal provisoire sans envoyer immédiatement de notification."""
+    candidates = state.setdefault("pending_candidates", [])
+    last = state.setdefault("last_candidate_bars", {})
+    if last.get(key) == bar_time:
+        return
+    candidates.append({
+        "key": key, "label": label, "direction": direction, "rule": rule,
+        "macd_state": macd_state, "bar_time": bar_time,
+        "rsi": format(rsi_value, ".1f"), "require_parallel": require_parallel,
+    })
+    state["last_candidate_bars"][key] = bar_time
+    print(label + " : signal provisoire " + direction + ", confirmation en attente de 3 bougies M5.")
+
+
+def evaluate_pending_candidates(state, bars, macd, rsi_values, macd_signal):
+    """Confirme ou invalide les signaux après trois bougies M5 clôturées supplémentaires."""
+    pending = state.setdefault("pending_candidates", [])
+    remaining = []
+    bar_indexes = {bar["openTime"]: index for index, bar in enumerate(bars)}
+    for candidate in pending:
+        start_index = bar_indexes.get(candidate.get("bar_time"))
+        if start_index is None:
+            continue
+        result = confirmation_status(
+            candidate["direction"], macd, rsi_values, start_index,
+            macd_signal, candidate.get("require_parallel", False),
+        )
+        if result == "WAIT":
+            remaining.append(candidate)
+        elif result == "CONFIRMED":
+            current_rsi = format(rsi_values[start_index + 3], ".1f")
+            message = format_alert_message(
+                candidate["label"], candidate["direction"], current_rsi,
+                candidate["rule"] + " — confirmé après 3 bougies M5 supplémentaires",
+                candidate["macd_state"] + " ; confirmation maintenue",
+                bars[start_index + 3]["openTime"],
+            )
+            send_ntfy(
+                candidate["label"] + " M5 — " + candidate["direction"] + " CONFIRMÉE",
+                message,
+                tags="chart_with_upwards_trend,white_check_mark" if candidate["direction"] == "HAUSSIÈRE" else "chart_with_downwards_trend,warning",
+            )
+            print(candidate["label"] + " : signal " + candidate["direction"] + " confirmé après 3 bougies M5.")
+        else:
+            print(candidate.get("label", "Paire") + " : signal provisoire invalidé, confirmation non maintenue.")
+    state["pending_candidates"] = remaining
+
+
 def default_pair_state():
     return {
         "first_alert_active": False,
@@ -317,67 +402,41 @@ def inspect_pair(symbol, label, state):
     state.setdefault("last_parallel_bearish", "")
     current_rsi = format(values_rsi[i], ".1f")
 
-    # Alerte 1 : MACD et RSI baissent ensemble pendant deux comparaisons, RSI > 70.
-    if two_steps_down and values_rsi[i] > 70 and not state["first_alert_active"]:
-        send_ntfy(
-            label + " M5 — Début de baisse",
-            format_alert_message(label, "BAISSIÈRE", current_rsi, "MACD + RSI baissent sur deux comparaisons, RSI > 70", "en baisse", bar_time),
-        )
+    # Évaluer d'abord les signaux provisoires issus de bougies antérieures.
+    evaluate_pending_candidates(state, bars, macd, values_rsi, macd_signal)
+
+    # Les détections deviennent provisoires : aucune alerte active avant 3 bougies M5 supplémentaires.
+    if two_steps_down and values_rsi[i] > 70 and not state.get("first_alert_active", False):
+        stage_candidate(state, "bearish_start", label, "BAISSIÈRE",
+            "MACD + RSI baissent sur deux comparaisons, RSI > 70", "en baisse", bar_time, values_rsi[i])
         state["first_alert_active"] = True
-        state["first_alert_bar"] = bar_time
-        print(label + " : alerte 1 envoyée.")
     elif not (two_steps_down and values_rsi[i] > 70):
         state["first_alert_active"] = False
 
-    # Alerte 2 : RSI franchit 70 vers le bas pendant que le MACD baisse.
-    if values_rsi[i - 1] >= 70 and values_rsi[i] < 70 and macd_down and state["last_cross_below_70"] != bar_time:
-        send_ntfy(
-            label + " M5 — RSI sous 70",
-            format_alert_message(label, "BAISSIÈRE", current_rsi, "Franchissement RSI 70 vers le bas avec MACD en baisse", "en baisse", bar_time),
-        )
-        state["last_cross_below_70"] = bar_time
-        print(label + " : alerte 2 envoyée.")
+    if values_rsi[i - 1] >= 70 and values_rsi[i] < 70 and macd_down:
+        stage_candidate(state, "bearish_cross", label, "BAISSIÈRE",
+            "Franchissement RSI 70 vers le bas avec MACD en baisse", "en baisse", bar_time, values_rsi[i])
 
-    # Alerte 3 : MACD et RSI montent ensemble pendant deux comparaisons, RSI < 30.
-    if two_steps_up and values_rsi[i] < 30 and not state["first_bull_alert_active"]:
-        send_ntfy(
-            label + " M5 — Début de hausse",
-            format_alert_message(label, "HAUSSIÈRE", current_rsi, "MACD + RSI montent sur deux comparaisons, RSI < 30", "en hausse", bar_time),
-            tags="chart_with_upwards_trend,white_check_mark",
-        )
+    if two_steps_up and values_rsi[i] < 30 and not state.get("first_bull_alert_active", False):
+        stage_candidate(state, "bullish_start", label, "HAUSSIÈRE",
+            "MACD + RSI montent sur deux comparaisons, RSI < 30", "en hausse", bar_time, values_rsi[i])
         state["first_bull_alert_active"] = True
-        state["first_bull_alert_bar"] = bar_time
-        print(label + " : alerte 3 envoyée.")
     elif not (two_steps_up and values_rsi[i] < 30):
         state["first_bull_alert_active"] = False
 
-    # Alerte 4 : RSI franchit 30 vers le haut pendant que le MACD monte.
-    if values_rsi[i - 1] <= 30 and values_rsi[i] > 30 and macd_up and state["last_cross_above_30"] != bar_time:
-        send_ntfy(
-            label + " M5 — RSI au-dessus de 30",
-            format_alert_message(label, "HAUSSIÈRE", current_rsi, "Franchissement RSI 30 vers le haut avec MACD en hausse", "en hausse", bar_time),
-            tags="chart_with_upwards_trend,white_check_mark",
-        )
-        state["last_cross_above_30"] = bar_time
-        print(label + " : alerte 4 envoyée.")
+    if values_rsi[i - 1] <= 30 and values_rsi[i] > 30 and macd_up:
+        stage_candidate(state, "bullish_cross", label, "HAUSSIÈRE",
+            "Franchissement RSI 30 vers le haut avec MACD en hausse", "en hausse", bar_time, values_rsi[i])
 
-    # Alertes complémentaires sur le parallélisme des deux courbes MACD.
-    if conditions["parallel_bullish"] and state["last_parallel_bullish"] != bar_time:
-        send_ntfy(
-            label + " M5 — MACD parallèle haussier",
-            format_alert_message(label, "HAUSSIÈRE", current_rsi, "MACD bleu et signal rouge montent presque parallèlement, écart visible", "en hausse et presque parallèle", bar_time),
-            tags="chart_with_upwards_trend,white_check_mark",
-        )
-        state["last_parallel_bullish"] = bar_time
-        print(label + " : alerte MACD parallèle haussière envoyée.")
+    if conditions["parallel_bullish"]:
+        stage_candidate(state, "parallel_bullish", label, "HAUSSIÈRE",
+            "MACD bleu et signal rouge montent presque parallèlement, écart visible",
+            "en hausse et presque parallèle", bar_time, values_rsi[i], require_parallel=True)
 
-    if conditions["parallel_bearish"] and state["last_parallel_bearish"] != bar_time:
-        send_ntfy(
-            label + " M5 — MACD parallèle baissier",
-            format_alert_message(label, "BAISSIÈRE", current_rsi, "MACD bleu et signal rouge descendent presque parallèlement, écart visible", "en baisse et presque parallèle", bar_time),
-        )
-        state["last_parallel_bearish"] = bar_time
-        print(label + " : alerte MACD parallèle baissière envoyée.")
+    if conditions["parallel_bearish"]:
+        stage_candidate(state, "parallel_bearish", label, "BAISSIÈRE",
+            "MACD bleu et signal rouge descendent presque parallèlement, écart visible",
+            "en baisse et presque parallèle", bar_time, values_rsi[i], require_parallel=True)
 
     print("Contrôle terminé : " + label + " M5, bougie clôturée " + bar_time + ", RSI " + current_rsi + ".")
 
