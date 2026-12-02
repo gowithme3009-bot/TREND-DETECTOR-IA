@@ -190,7 +190,7 @@ def prepare_closed_bars(raw):
             raise RuntimeError("bougie OHLC invalide à l'index " + str(index))
         if bar.get("isOpen") is not False:
             continue
-        if "openTime" not in bar or "close" not in bar:
+        if any(key not in bar for key in ("openTime", "open", "high", "low", "close")):
             raise RuntimeError("bougie clôturée incomplète à l'index " + str(index))
 
         open_time = bar["openTime"]
@@ -200,16 +200,22 @@ def prepare_closed_bars(raw):
             raise RuntimeError("horodatage OHLC vide à l'index " + str(index))
         if isinstance(open_time, float) and not math.isfinite(open_time):
             raise RuntimeError("horodatage OHLC non fini à l'index " + str(index))
-        try:
-            close = float(bar["close"])
-        except (TypeError, ValueError):
-            raise RuntimeError("prix de clôture non numérique à l'index " + str(index))
-        if not math.isfinite(close) or close <= 0:
-            raise RuntimeError("prix de clôture invalide à l'index " + str(index))
+        prices = {}
+        for field in ("open", "high", "low", "close"):
+            try:
+                prices[field] = float(bar[field])
+            except (TypeError, ValueError):
+                raise RuntimeError("prix OHLC non numérique (" + field + ") à l'index " + str(index))
+            if not math.isfinite(prices[field]) or prices[field] <= 0:
+                raise RuntimeError("prix OHLC invalide (" + field + ") à l'index " + str(index))
+        if prices["high"] < max(prices["open"], prices["close"], prices["low"]):
+            raise RuntimeError("plus haut OHLC incohérent à l'index " + str(index))
+        if prices["low"] > min(prices["open"], prices["close"], prices["high"]):
+            raise RuntimeError("plus bas OHLC incohérent à l'index " + str(index))
         if open_time in seen_times:
             raise RuntimeError("horodatage OHLC dupliqué : " + str(open_time))
         seen_times.add(open_time)
-        bars.append({**bar, "close": close})
+        bars.append({**bar, **prices})
 
     try:
         bars.sort(key=lambda bar: bar["openTime"])
