@@ -217,10 +217,10 @@ class TestForexAlertConditions(unittest.TestCase):
 class TestThirdCandleOutcome(unittest.TestCase):
     def setUp(self):
         self.bars = [
-            {"open": 1.1000, "close": 1.1010},
-            {"open": 1.1010, "close": 1.1025},  # 1re bougie verte, corps plus grand
-            {"open": 1.1025, "close": 1.1035},  # 2e bougie verte
-            {"open": 1.1035, "close": 1.1040},  # 3e bougie : résultat
+            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
+            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1025},  # 1re : même bas, haut supérieur
+            {"open": 1.1025, "high": 1.1037, "low": 1.1023, "close": 1.1035},  # 2e bougie verte
+            {"open": 1.1035, "high": 1.1042, "low": 1.1033, "close": 1.1040},  # 3e bougie : résultat
         ]
         self.macd = [0.001, 0.002, 0.003, 0.004]
         self.signal = [0.000, 0.001, 0.002, 0.003]
@@ -250,10 +250,10 @@ class TestThirdCandleOutcome(unittest.TestCase):
 
     def test_bearish_main_strategy_wins_if_third_close_is_below_entry(self):
         bars = [
-            {"open": 1.1000, "close": 1.1010},
-            {"open": 1.1010, "close": 1.0990},
-            {"open": 1.0990, "close": 1.0980},
-            {"open": 1.0980, "close": 1.0970},
+            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
+            {"open": 1.1010, "high": 1.1015, "low": 1.0985, "close": 1.0990},  # même haut, bas inférieur
+            {"open": 1.0990, "high": 1.0992, "low": 1.0978, "close": 1.0980},
+            {"open": 1.0980, "high": 1.0982, "low": 1.0968, "close": 1.0970},
         ]
         candidate = {
             "direction": "BAISSIÈRE", "strategy": "principale",
@@ -286,7 +286,7 @@ class TestThirdCandleOutcome(unittest.TestCase):
 
     def test_invalidates_if_first_candle_body_is_not_larger(self):
         bars = [dict(bar) for bar in self.bars]
-        bars[1] = {"open": 1.1010, "close": 1.1015}
+        bars[1] = {"open": 1.1010, "high": 1.1018, "low": 1.0990, "close": 1.1015}
         candidate = {
             "direction": "HAUSSIÈRE", "strategy": "principale",
             "start_index": 0, "entry_price": 1.1010,
