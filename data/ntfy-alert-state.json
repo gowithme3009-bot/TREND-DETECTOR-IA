@@ -3,42 +3,56 @@
     "first_alert_active": false,
     "last_cross_below_70": "",
     "first_bull_alert_active": false,
-    "last_cross_above_30": ""
+    "last_cross_above_30": "",
+    "last_parallel_bullish": "",
+    "last_parallel_bearish": ""
   },
   "AUDUSD": {
     "first_alert_active": false,
     "last_cross_below_70": "",
     "first_bull_alert_active": false,
-    "last_cross_above_30": ""
+    "last_cross_above_30": "",
+    "last_parallel_bullish": "",
+    "last_parallel_bearish": ""
   },
   "GBPUSD": {
     "first_alert_active": false,
     "last_cross_below_70": "",
     "first_bull_alert_active": false,
-    "last_cross_above_30": ""
+    "last_cross_above_30": "",
+    "last_parallel_bullish": "",
+    "last_parallel_bearish": ""
   },
   "USDJPY": {
     "first_alert_active": false,
     "last_cross_below_70": "",
     "first_bull_alert_active": false,
-    "last_cross_above_30": ""
+    "last_cross_above_30": "",
+    "last_parallel_bullish": "",
+    "last_parallel_bearish": ""
   },
   "USDCHF": {
     "first_alert_active": false,
     "last_cross_below_70": "",
     "first_bull_alert_active": false,
-    "last_cross_above_30": ""
+    "last_cross_above_30": "",
+    "last_parallel_bullish": "",
+    "last_parallel_bearish": ""
   },
   "USDCAD": {
     "first_alert_active": false,
     "last_cross_below_70": "",
     "first_bull_alert_active": false,
-    "last_cross_above_30": ""
+    "last_cross_above_30": "",
+    "last_parallel_bullish": "",
+    "last_parallel_bearish": ""
   },
   "NZDUSD": {
     "first_alert_active": false,
     "last_cross_below_70": "",
     "first_bull_alert_active": false,
-    "last_cross_above_30": ""
+    "last_cross_above_30": "",
+    "last_parallel_bullish": "",
+    "last_parallel_bearish": ""
   }
 }
