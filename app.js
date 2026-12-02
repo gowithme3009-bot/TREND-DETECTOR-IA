@@ -34,8 +34,35 @@ setInterval(renderDetectorTimers,15000);
 
 function render(){$('history').innerHTML=history.length?history.slice(0,8).map(x=>'<p><b>'+x.pair+'</b> · '+x.tf+' · '+x.label+' · test '+(x.win===null?'—':(x.win*100).toFixed(1)+'%')+' ('+x.n+' trades) <small>'+x.time+'</small></p>').join(''):'Aucune analyse enregistrée.';}
 const DETECTION_HISTORY_KEY='trend-detector-detection-history-v1';
-let detectionHistory=[];
-try{const saved=JSON.parse(localStorage.getItem(DETECTION_HISTORY_KEY)||'[]');if(Array.isArray(saved))detectionHistory=saved.slice(0,100);}catch(e){}
+let detectionHistory=[],historyNeedsNormalization=false;
+try{const saved=JSON.parse(localStorage.getItem(DETECTION_HISTORY_KEY)||'[]');if(Array.isArray(saved)){const normalized=normalizeDetectionHistory(saved);detectionHistory=normalized.items.slice(0,100);historyNeedsNormalization=normalized.changed;}}catch(e){}
+function detectionIdentity(item){
+ const stamp=new Date(item.candleTime||item.time).getTime();
+ return [item.pair,Number.isFinite(stamp)?stamp:(item.candleTime||item.time),item.direction].join('|');
+}
+function detectionRules(item){
+ const values=[...(Array.isArray(item.rules)?item.rules:[])];
+ if(item.rule)values.push(...String(item.rule).split(' + '));
+ return [...new Set(values.map(x=>String(x).trim()).filter(Boolean))];
+}
+function normalizeDetectionHistory(items){
+ const byKey=new Map();let changed=false;
+ const rank={'NON ÉVALUABLE':0,'EN COURS':1,'EXPIRÉE':2,'PERDUE':3,'GAGNÉE':3};
+ for(const source of items){
+  if(!source||!source.pair||!source.direction)continue;
+  const item={...source},key=detectionIdentity(item),existing=byKey.get(key);
+  if(!existing){item.key=key;item.rules=detectionRules(item);item.rule=item.rules.join(' + ');byKey.set(key,item);if(source.key!==key||!Array.isArray(source.rules))changed=true;continue;}
+  changed=true;
+  const rules=[...new Set([...detectionRules(existing),...detectionRules(item)])];
+  existing.rules=rules;existing.rule=rules.join(' + ');
+  if(!existing.snapshot&&item.snapshot)existing.snapshot=item.snapshot;
+  if(!existing.fiveCandle&&item.fiveCandle)existing.fiveCandle=item.fiveCandle;
+  if(!Number.isFinite(existing.entry)&&Number.isFinite(item.entry))Object.assign(existing,{entry:item.entry,risk:item.risk,stop:item.stop,target:item.target});
+  if((rank[item.status]??0)>(rank[existing.status]??0)){existing.status=item.status;existing.closedAt=item.closedAt;}
+  if(!existing.closedAt&&item.closedAt)existing.closedAt=item.closedAt;
+ }
+ return {items:[...byKey.values()].sort((a,b)=>new Date(b.time)-new Date(a.time)),changed};
+}
 function makeDetectionSnapshot(x,direction){
  const side=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0,i=x.i,bars=x.b.slice(Math.max(0,i-4),i+1);
  const rsiValues=x.x.r.slice(Math.max(0,i-2),i+1),main=x.x.line.slice(Math.max(0,i-2),i+1),signal=x.x.sig.slice(Math.max(0,i-2),i+1);
@@ -76,7 +103,7 @@ function renderDetectionHistory(){
  root.replaceChildren();
  const wins=detectionHistory.filter(x=>x.status==='GAGNÉE').length,losses=detectionHistory.filter(x=>x.status==='PERDUE').length,pending=detectionHistory.filter(x=>x.status==='EN COURS').length,closed=wins+losses,rate=closed?100*wins/closed:null;
  const summary=$('reliability-summary');
- if(summary){summary.replaceChildren();[['FIABILITÉ OBSERVÉE',rate===null?'—':rate.toFixed(1)+' %'],['GAGNÉES / PERDUES',wins+' / '+losses],['EN COURS',String(pending)],['CAS TERMINÉS',String(closed)]].forEach(([label,value])=>{const card=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('b');small.textContent=label;strong.textContent=value;card.append(small,strong);summary.append(card);});}
+ if(summary){summary.replaceChildren();[['FIABILITÉ OBSERVÉE',closed<30?'Données insuffisantes ('+closed+'/30)':rate.toFixed(1)+' %'],['GAGNÉES / PERDUES',wins+' / '+losses],['EN COURS',String(pending)],['CAS TERMINÉS',String(closed)]].forEach(([label,value])=>{const card=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('b');small.textContent=label;strong.textContent=value;card.append(small,strong);summary.append(card);});}
  const chart=$('evaluation-chart');
  if(chart){
   const expired=detectionHistory.filter(x=>x.status==='EXPIRÉE').length;
@@ -85,12 +112,13 @@ function renderDetectionHistory(){
   chart.replaceChildren();
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 600 184');svg.setAttribute('role','presentation');
   values.forEach((v,i)=>{const y=8+i*44;const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x','0');label.setAttribute('y',String(y+14));label.setAttribute('class','chart-label');label.textContent=v[0];svg.append(label);const bg=document.createElementNS(svg.namespaceURI,'rect');bg.setAttribute('x','105');bg.setAttribute('y',String(y));bg.setAttribute('width','430');bg.setAttribute('height','22');bg.setAttribute('rx','6');bg.setAttribute('class','chart-track');svg.append(bg);const bar=document.createElementNS(svg.namespaceURI,'rect');bar.setAttribute('x','105');bar.setAttribute('y',String(y));bar.setAttribute('width',String(430*v[1]/max));bar.setAttribute('height','22');bar.setAttribute('rx','6');bar.setAttribute('fill',v[2]);svg.append(bar);const count=document.createElementNS(svg.namespaceURI,'text');count.setAttribute('x','550');count.setAttribute('y',String(y+16));count.setAttribute('class','chart-count');count.textContent=String(v[1]);svg.append(count);});
-  chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed?('Taux observé : '+rate.toFixed(1)+' % · '+closed+' résultat(s) gagnés/perdus comptabilisés. Les expirés et signaux en cours sont exclus du taux.'):'Le taux sera calculé après les premiers résultats gagnés ou perdus.';chart.append(note);
+  chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed?('Résultat brut : '+rate.toFixed(1)+' % sur '+closed+' cas terminés. '+(closed<30?'Données insuffisantes : le pourcentage reste masqué comme indicateur de fiabilité jusqu’à 30 cas terminés.':'Repère descriptif sur cet échantillon uniquement, sans garantie de performance future.')+' Les expirés et signaux en cours sont exclus.'):'Aucun cas terminé : données insuffisantes pour calculer un taux.';chart.append(note);
  }
  if(!detectionHistory.length){root.textContent='Aucune détection enregistrée.';return;}
  detectionHistory.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'ANCIENNE');top.append(pair,direction);const detail=document.createElement('p');detail.textContent=item.rule+' · RSI '+item.rsi+(Number.isFinite(item.entry)?' · Entrée '+item.entry:'');const time=document.createElement('small');time.textContent=new Date(item.time).toLocaleString('fr-FR');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
 }
 function persistDetectionHistory(){try{localStorage.setItem(DETECTION_HISTORY_KEY,JSON.stringify(detectionHistory));}catch(e){}}
+if(historyNeedsNormalization){persistDetectionHistory();historyNeedsNormalization=false;}
 function evaluateDetectionHistory(pair,bars){
  let changed=false;
  for(const item of detectionHistory){
@@ -109,9 +137,17 @@ function evaluateDetectionHistory(pair,bars){
  if(changed){persistDetectionHistory();renderDetectionHistory();}
 }
 function saveDetection(pair,rule,direction,rsiValue,candleTime,entry,risk,snapshot){
- const key=[pair,rule,candleTime].join('|');if(detectionHistory.some(x=>x.key===key))return;
+ const stamp=new Date(candleTime).getTime();if(!Number.isFinite(stamp))return;
+ const key=[pair,stamp,direction].join('|'),existing=detectionHistory.find(x=>detectionIdentity(x)===key);
  const side=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0,hasRisk=!!side&&Number.isFinite(entry)&&Number.isFinite(risk)&&risk>0;
- detectionHistory.unshift({key,pair,rule,direction,rsi:Number(rsiValue).toFixed(1),time:new Date(candleTime).toISOString(),candleTime,status:hasRisk?'EN COURS':'NON ÉVALUABLE',...(snapshot?{snapshot}:{}),...(hasRisk?{entry,risk,stop:entry-side*risk,target:entry+side*2*risk}:{})});
+ if(existing){
+  const rules=[...new Set([...detectionRules(existing),String(rule).trim()].filter(Boolean))];
+  existing.rules=rules;existing.rule=rules.join(' + ');
+  if(!existing.snapshot&&snapshot)existing.snapshot=snapshot;
+  if(!Number.isFinite(existing.entry)&&hasRisk)Object.assign(existing,{entry,risk,stop:entry-side*risk,target:entry+side*2*risk,status:'EN COURS'});
+  persistDetectionHistory();renderDetectionHistory();return;
+ }
+ detectionHistory.unshift({key,pair,rule,rules:[String(rule).trim()],direction,rsi:Number(rsiValue).toFixed(1),time:new Date(stamp).toISOString(),candleTime,status:hasRisk?'EN COURS':'NON ÉVALUABLE',...(snapshot?{snapshot}:{}),...(hasRisk?{entry,risk,stop:entry-side*risk,target:entry+side*2*risk}:{})});
  detectionHistory=detectionHistory.slice(0,100);persistDetectionHistory();renderDetectionHistory();
 }
 $('clear-detection-history')?.addEventListener('click',()=>{
