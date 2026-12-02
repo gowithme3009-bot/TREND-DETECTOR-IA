@@ -40,9 +40,9 @@
   </section>
   <section id="history-panel" class="panel detection-history-panel signal-panel" hidden>
     <div class="section-head"><div><p class="eyebrow">RÉSULTATS ÉVALUÉS</p><h3>Historique des détections</h3></div><button id="clear-detection-history" class="secondary" type="button">Effacer les résultats terminés</button></div>
-    <p class="history-note">Chaque signal conserve un schéma OHLC des 5 bougies M5 au moment de la détection, les valeurs RSI/MACD et un score de conformité sur 100. L'évolution après 5 nouvelles bougies est affichée séparément. Le suivi stop (1,5 ATR) / objectif (3 ATR) continue sur 48 bougies maximum. Le score mesure les règles observées, pas une probabilité de gain. Les signaux d'une même paire, direction et bougie M5 sont regroupés pour éviter les doublons. Le taux de fiabilité reste masqué comme indicateur jusqu'à 30 cas terminés.</p>
+    <p class="history-note">L’historique contient uniquement les prédictions terminées à la clôture de leur troisième bougie M5 : GAGNÉE, PERDUE ou NEUTRE. Le résultat compare cette clôture au prix d’entrée de référence. Les prédictions encore en cours restent dans l’onglet Prédictions ; les confirmations principales invalides sont écartées. Aucun stop-loss, take-profit ni suivi après la troisième bougie n’intervient dans le résultat. Le pourcentage de réussite exclut les résultats neutres et reste masqué avant 30 cas gagnés ou perdus.</p>
     <div id="reliability-summary" class="reliability-summary" aria-live="polite"></div>
-    <div class="evaluation-chart-panel"><div class="evaluation-chart-heading"><b>Diagramme d’évaluation</b><small>Résultats des signaux enregistrés sur le téléphone</small></div><div id="evaluation-chart" class="evaluation-chart" role="img" aria-label="Diagramme des signaux gagnés, perdus, en cours et expirés"></div></div>
+    <div class="evaluation-chart-panel"><div class="evaluation-chart-heading"><b>Diagramme d’évaluation</b><small>Résultats des signaux enregistrés sur le téléphone</small></div><div id="evaluation-chart" class="evaluation-chart" role="img" aria-label="Diagramme des signaux gagnés, perdus et neutres"></div></div>
     <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
   </section>
   <section class="panel alert-panel">
