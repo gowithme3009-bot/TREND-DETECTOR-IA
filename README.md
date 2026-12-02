@@ -42,3 +42,10 @@ Lien du canal : https://ntfy.sh/trend-detector-eurusd-a3719549093ab95ffe114547e2
 ### Limites opérationnelles
 
 GitHub Actions n'est pas un serveur temps réel : le cron de 5 minutes peut être retardé, particulièrement en période de forte charge. Le marché Forex ferme le week-end. Le fournisseur biquote.io peut être indisponible et ses prix peuvent différer de ceux de Deriv. Le système est un outil d'alerte éducatif, pas un conseil ni un signal garanti. Aucun ordre n'est exécuté.
+
+
+## Historique enrichi
+- Chaque signal conserve un schéma en chandeliers construit à partir des 5 dernières bougies OHLC M5 réellement reçues au moment de la détection.
+- Les indicateurs RSI et MACD sont archivés avec un score de conformité de stratégie sur 100 (quatre contrôles de 25 points : RSI orienté dans sa zone, lignes MACD parallèles, deux bougies dans le sens du signal, MACD sans croisement).
+- L'évolution après cinq nouvelles bougies clôturées est affichée séparément du résultat stop/objectif suivi jusqu'à 48 bougies. Les deux mesures ne sont pas confondues.
+- Le score décrit le respect des critères techniques, pas une probabilité de gain. Les schémas ne sont pas des captures d'écran du terminal MT5.
