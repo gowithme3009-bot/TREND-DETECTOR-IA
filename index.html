@@ -30,7 +30,8 @@
   </section>
   <section class="panel detection-history-panel">
     <div class="section-head"><div><p class="eyebrow">JOURNAL DES SIGNAUX</p><h3>Historique des détections</h3></div><button id="clear-detection-history" class="secondary" type="button">Effacer</button></div>
-    <p class="history-note">Chaque détection est enregistrée avec la paire, la règle et l'heure de la bougie M5. Historique conservé sur cet appareil.</p>
+    <p class="history-note">Chaque signal est évalué sur les bougies suivantes : stop à 1,5 ATR, objectif à 3 ATR, sur 48 bougies M5 maximum. Les résultats non terminés ne sont pas comptés.</p>
+    <div id="reliability-summary" class="reliability-summary" aria-live="polite"></div>
     <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
   </section>
   <section class="panel alert-panel">
