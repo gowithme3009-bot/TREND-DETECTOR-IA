@@ -101,9 +101,10 @@ def detect_conditions(macd, rsi_values, macd_signal=None):
         "parallel_bearish": False,
     }
 
-    # Nouvelle règle : MACD principal bleu et signal EMA9 rouge.
-    # Pentes de même sens, écart de pente <= 25 %, écart visible et non décroissant.
-    if macd_signal is not None and len(macd_signal) >= 20 and 30 < recent_rsi[2] < 70:
+    # Stratégie utilisateur : les deux courbes MACD sont parallèles et le RSI
+    # monte dans les zones <30, 30-50 ou 50-70 pour ACHAT, ou baisse dans
+    # les zones >70, 70-50 ou 50-30 pour VENTE.
+    if macd_signal is not None and len(macd_signal) >= 20:
         recent_signal = macd_signal[-3:]
         if all(value is not None for value in recent_signal):
             main_slopes = [recent_macd[1] - recent_macd[0], recent_macd[2] - recent_macd[1]]
@@ -117,15 +118,21 @@ def detect_conditions(macd, rsi_values, macd_signal=None):
             )
             signed_gaps = [a - b for a, b in zip(recent_macd, recent_signal)]
             gaps = [abs(gap) for gap in signed_gaps]
-            # Les courbes doivent rester du même côté : aucun contact ni croisement
-            # sur les trois bougies utilisées pour confirmer le parallélisme.
             no_touch_or_cross = all(gap > 0 for gap in signed_gaps) or all(gap < 0 for gap in signed_gaps)
             scale_values = [value for value in macd[-20:] if value is not None]
             scale = max(scale_values) - min(scale_values) if scale_values else 0.0
             visible_gap = scale > 0 and gaps[2] >= 0.10 * scale
             gap_not_closing = gaps[2] >= gaps[1] >= gaps[0]
-            result["parallel_bullish"] = same_up and parallel and no_touch_or_cross and visible_gap and gap_not_closing
-            result["parallel_bearish"] = same_down and parallel and no_touch_or_cross and visible_gap and gap_not_closing
+            rsi_rising = recent_rsi[0] < recent_rsi[1] < recent_rsi[2]
+            rsi_falling = recent_rsi[0] > recent_rsi[1] > recent_rsi[2]
+            result["parallel_bullish"] = (
+                recent_rsi[2] < 70 and rsi_rising and same_up and parallel
+                and no_touch_or_cross and visible_gap and gap_not_closing
+            )
+            result["parallel_bearish"] = (
+                recent_rsi[2] > 30 and rsi_falling and same_down and parallel
+                and no_touch_or_cross and visible_gap and gap_not_closing
+            )
 
     return result
 
