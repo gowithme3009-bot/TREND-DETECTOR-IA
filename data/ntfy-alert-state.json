@@ -4,7 +4,7 @@
     "last_cross_below_70": "",
     "first_bull_alert_active": false,
     "last_cross_above_30": "",
-    "last_parallel_bullish": "",
+    "last_parallel_bullish": "2026-12-02T18:30:00Z",
     "last_parallel_bearish": ""
   },
   "AUDUSD": {
@@ -37,7 +37,7 @@
     "first_bull_alert_active": false,
     "last_cross_above_30": "",
     "last_parallel_bullish": "",
-    "last_parallel_bearish": ""
+    "last_parallel_bearish": "2026-12-02T18:30:00Z"
   },
   "USDCAD": {
     "first_alert_active": false,
