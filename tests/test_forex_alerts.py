@@ -135,9 +135,13 @@ class TestForexAlertConditions(unittest.TestCase):
         self.assertFalse(result["bullish_start"])
         self.assertFalse(result["bullish_cross"])
 
-    def test_no_bearish_cross_when_macd_rises(self):
+    def test_bearish_cross_is_detected_even_before_macd_confirmation(self):
         result = detect_conditions([1, 2, 3], [74, 71, 69])
-        self.assertFalse(result["bearish_cross"])
+        self.assertTrue(result["bearish_cross"])
+
+    def test_bullish_cross_is_detected_even_before_macd_confirmation(self):
+        result = detect_conditions([3, 2, 1], [26, 29, 31])
+        self.assertTrue(result["bullish_cross"])
 
 
     def _series(self, main_tail, signal_tail):
