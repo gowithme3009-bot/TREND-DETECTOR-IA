@@ -104,3 +104,5 @@ body[data-theme="dark"] .panel{background:linear-gradient(145deg,#16243a,#111b2c
 
 /* Diagramme dynamique d'évaluation des signaux */
 .evaluation-chart-panel{margin:10px 0 16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0d1829}.evaluation-chart-heading{display:flex;flex-direction:column;gap:3px}.evaluation-chart-heading b{font-size:14px}.evaluation-chart-heading small,.chart-caption{font-size:11px;color:var(--muted)}.evaluation-chart svg{display:block;width:100%;height:auto;margin-top:12px;overflow:visible}.chart-label,.chart-count{font:12px system-ui,sans-serif;fill:var(--text)}.chart-count{font-weight:800}.chart-track{fill:#263650}.chart-caption{margin:9px 0 0;line-height:1.45}body[data-theme="light"] .evaluation-chart-panel{background:#f2faff;border-color:#c6e4f5}body[data-theme="light"] .chart-track{fill:#d8eaf5}
+
+.detection-timer{display:block;margin-top:8px;font-size:11px;font-weight:800;letter-spacing:.2px;color:inherit;opacity:.9}
