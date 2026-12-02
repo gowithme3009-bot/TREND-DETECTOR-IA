@@ -166,7 +166,7 @@ function evaluateDetectionHistory(pair,bars){
   }
   if(item.status!=='EN COURS'||!Number.isFinite(item.stop)||!Number.isFinite(item.target))continue;
   for(const bar of later){const stop=item.direction==='HAUSSIÈRE'?bar.low<=item.stop:bar.high>=item.stop;const target=item.direction==='HAUSSIÈRE'?bar.high>=item.target:bar.low<=item.target;if(stop){item.status='PERDUE';item.closedAt=bar.time;changed=true;break;}if(target){item.status='GAGNÉE';item.closedAt=bar.time;changed=true;break;}}
-  if(item.status==='EN COURS'&&later.length>=48){item.status='EXPIRÉE';item.closedAt=later[47].time;changed=true;}
+  if(item.status==='EN COURS'&&later.length>=2){item.status='EXPIRÉE';item.closedAt=later[1].time;changed=true;}
  }
  if(changed){persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();}
 }
@@ -192,7 +192,7 @@ $('predictions-tab')?.addEventListener('click',()=>renderSignalTabs('predictions
 $('history-tab')?.addEventListener('click',()=>renderSignalTabs('history'));
 renderSignalTabs('predictions');renderPredictionHistory();renderDetectionHistory();
 $('export-history')?.addEventListener('click',()=>{
- const rows=[['Date UTC','Paire','Règle','Direction','RSI','Score conformité','Bilan après 2 bougies','Résultat après 5 bougies','Statut final 48 bougies','Entrée','Stop','Objectif']];
+ const rows=[['Date UTC','Paire','Règle','Direction','RSI','Score conformité','Bilan après 2 bougies','Résultat après 5 bougies','Statut final après 2 bougies','Entrée','Stop','Objectif']];
  detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.rule,x.direction,x.rsi,x.snapshot?.score??'',x.twoCandle?.label??'En attente',x.fiveCandle?.label??'En attente',x.status||'ANCIENNE',x.entry??'',x.stop??'',x.target??'']));
  const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
