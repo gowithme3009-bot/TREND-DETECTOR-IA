@@ -192,7 +192,7 @@ def _parallel_pair(main_prev, main_now, signal_prev, signal_now, direction):
 def candidate_result(candidate, bars, macd, rsi_values, macd_signal):
     """Évalue un signal uniquement à la clôture de sa troisième bougie après l'entrée."""
     start = candidate.get("start_index")
-    if not isinstance(start, int) or start < 1:
+    if not isinstance(start, int) or start < 0:
         return "INVALID", None
     result_index = start + 3
     if result_index >= len(bars):
