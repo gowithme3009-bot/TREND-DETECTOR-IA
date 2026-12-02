@@ -189,46 +189,57 @@ def _parallel_pair(main_prev, main_now, signal_prev, signal_now, direction):
     )
 
 
+def candidate_confirmation_status(candidate, bars, macd, macd_signal):
+    """Valide le signal après clôture des deux bougies de confirmation."""
+    start = candidate.get("start_index")
+    if not isinstance(start, int) or start < 0:
+        return "INVALID"
+    confirmation_index = start + 2
+    if confirmation_index >= len(bars):
+        return "WAIT"
+
+    if candidate.get("strategy") != "principale":
+        return "VALID"
+
+    direction = candidate["direction"]
+    sign = 1 if direction == "HAUSSIÈRE" else -1
+    previous, first, second = bars[start], bars[start + 1], bars[start + 2]
+    first_body = float(first["close"]) - float(first["open"])
+    second_body = float(second["close"]) - float(second["open"])
+    tolerance = max(abs(float(previous["close"])) * 1e-8, 1e-10)
+    if direction == "HAUSSIÈRE":
+        first_extremes_valid = (
+            abs(float(first["low"]) - float(previous["low"])) <= tolerance
+            and float(first["high"]) > float(previous["high"])
+        )
+    else:
+        first_extremes_valid = (
+            abs(float(first["high"]) - float(previous["high"])) <= tolerance
+            and float(first["low"]) < float(previous["low"])
+        )
+    if not first_extremes_valid or sign * first_body <= 0 or sign * second_body <= 0:
+        return "INVALID"
+    if not _parallel_pair(
+        macd[start + 1], macd[start + 2],
+        macd_signal[start + 1], macd_signal[start + 2], direction,
+    ):
+        return "INVALID"
+    return "VALID"
+
+
 def candidate_result(candidate, bars, macd, rsi_values, macd_signal):
-    """Évalue un signal uniquement à la clôture de sa troisième bougie après l'entrée."""
+    """Évalue le résultat uniquement à la clôture de la troisième bougie après l'entrée."""
     start = candidate.get("start_index")
     if not isinstance(start, int) or start < 0:
         return "INVALID", None
     result_index = start + 3
     if result_index >= len(bars):
         return "WAIT", None
+    if candidate_confirmation_status(candidate, bars, macd, macd_signal) != "VALID":
+        return "INVALID", None
 
     direction = candidate["direction"]
     sign = 1 if direction == "HAUSSIÈRE" else -1
-    if candidate.get("strategy") == "principale":
-        first = bars[start + 1]
-        second = bars[start + 2]
-        previous = bars[start]
-        first_body = first["close"] - first["open"]
-        second_body = second["close"] - second["open"]
-        # Première bougie : même extrémité de départ que la précédente,
-        # et dépassement de l'autre extrémité dans le sens du signal.
-        tolerance = max(abs(float(previous["close"])) * 1e-8, 1e-10)
-        if direction == "HAUSSIÈRE":
-            first_extremes_valid = (
-                abs(float(first["low"]) - float(previous["low"])) <= tolerance
-                and float(first["high"]) > float(previous["high"])
-            )
-        else:
-            first_extremes_valid = (
-                abs(float(first["high"]) - float(previous["high"])) <= tolerance
-                and float(first["low"]) < float(previous["low"])
-            )
-        if not first_extremes_valid or sign * first_body <= 0:
-            return "INVALID", None
-        if sign * second_body <= 0:
-            return "INVALID", None
-        if not _parallel_pair(
-            macd[start + 1], macd[start + 2],
-            macd_signal[start + 1], macd_signal[start + 2], direction,
-        ):
-            return "INVALID", None
-
     entry = float(candidate["entry_price"])
     final_close = float(bars[result_index]["close"])
     movement = sign * (final_close - entry)
@@ -263,12 +274,40 @@ def evaluate_pending_candidates(state, bars, macd, rsi_values, macd_signal):
         if start_index is None:
             continue
         candidate["start_index"] = start_index
+        confirmation = candidate_confirmation_status(candidate, bars, macd, macd_signal)
+        if confirmation == "WAIT":
+            remaining.append(candidate)
+            continue
+        if confirmation == "INVALID":
+            print(candidate["label"] + " : signal " + candidate["direction"] + " invalidé pendant les confirmations.")
+            continue
+        if not candidate.get("prediction_sent", False):
+            confirmation_bar = bars[start_index + 2]
+            confirmation_time = confirmation_bar["openTime"]
+            try:
+                confirmation_utc = datetime.fromisoformat(confirmation_time.replace("Z", "+00:00")).astimezone(timezone.utc)
+                confirmation_label = confirmation_utc.strftime("%d/%m/%Y à %H:%M UTC")
+            except (ValueError, TypeError):
+                confirmation_label = str(confirmation_time)
+            prediction_message = (
+                candidate["label"] + " — " + candidate["direction"] + "\\n"
+                "Stratégie : " + candidate["strategy"] + "\\n"
+                "Entrée de référence : " + format(float(candidate["entry_price"]), ".6f") + "\\n"
+                "Deux bougies de confirmation clôturées.\\n"
+                "Clôture de confirmation : " + confirmation_label + "\\n"
+                "Résultat final attendu après la troisième bougie M5.\\n"
+                "Surveillance technique uniquement. Aucun ordre envoyé."
+            )
+            send_ntfy(candidate["label"] + " — PRÉDICTION " + candidate["direction"], prediction_message,
+                      tags="chart_with_upwards_trend,warning" if candidate["direction"] == "HAUSSIÈRE" else "chart_with_downwards_trend,warning")
+            candidate["prediction_sent"] = True
+            print(candidate["label"] + " : notification de prédiction envoyée après deux confirmations.")
         status, final_close = candidate_result(candidate, bars, macd, rsi_values, macd_signal)
         if status == "WAIT":
             remaining.append(candidate)
             continue
         if status == "INVALID":
-            print(candidate["label"] + " : signal " + candidate["direction"] + " invalidé avant la troisième bougie.")
+            print(candidate["label"] + " : signal " + candidate["direction"] + " invalidé avant le résultat.")
             continue
 
         entry = float(candidate["entry_price"])
