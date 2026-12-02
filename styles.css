@@ -233,3 +233,16 @@ footer{letter-spacing:.12em;text-transform:uppercase}
 body[data-theme="light"]{background:linear-gradient(145deg,#eaf6ff,#f7fbff)!important}
 body[data-theme="light"] .strategy-visual{background:#eaf6ff;border-color:#8dc9e9;box-shadow:0 12px 30px #0b47701a}
 body[data-theme="light"] .simple-controls{border-color:#b7d8e9}
+
+
+/* Historique enrichi : schéma issu des véritables chandeliers OHLC archivés */
+.history-schematic{margin-top:12px;padding:12px;border:1px solid rgba(120,207,255,.20);border-radius:12px;background:rgba(5,14,27,.34)}
+.history-schematic>b{display:block;font-size:11px;letter-spacing:.04em;color:var(--ice);margin-bottom:7px}
+.history-schematic svg{display:block;width:100%;max-width:360px;height:auto;overflow:visible}
+.history-candle-label{font:10px system-ui,sans-serif;fill:var(--muted)}
+.history-score,.history-checks,.history-five-result{font-size:11px;line-height:1.55;margin:8px 0 0;color:var(--muted)}
+.history-score{color:var(--gold);font-weight:750}
+.history-five-result{color:var(--ice);font-weight:750}
+body[data-theme="light"] .history-schematic{background:#f3faff;border-color:#c4e5f6}
+body[data-theme="light"] .history-schematic>b{color:#0369a1}
+@media(max-width:650px){.history-schematic{padding:10px}.history-score,.history-checks,.history-five-result{font-size:10px}}
