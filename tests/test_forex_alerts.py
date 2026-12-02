@@ -143,6 +143,23 @@ class TestForexAlertConditions(unittest.TestCase):
     def _series(self, main_tail, signal_tail):
         return ([-0.5] * 17 + main_tail, [-0.6] * 17 + signal_tail)
 
+    def test_parallel_bullish_in_all_three_rsi_zones(self):
+        main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
+        for values in ([18, 22, 26], [32, 40, 48], [52, 60, 68]):
+            with self.subTest(rsi=values):
+                self.assertTrue(detect_conditions(main, values, signal)["parallel_bullish"])
+
+    def test_parallel_bearish_in_all_three_rsi_zones(self):
+        main, signal = self._series([0.4, 0.2, 0.0], [0.6, 0.4, 0.2])
+        for values in ([82, 78, 74], [68, 60, 52], [48, 40, 32]):
+            with self.subTest(rsi=values):
+                self.assertTrue(detect_conditions(main, values, signal)["parallel_bearish"])
+
+    def test_parallel_rule_requires_rsi_to_move_in_macd_direction(self):
+        main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
+        self.assertFalse(detect_conditions(main, [48, 44, 46], signal)["parallel_bullish"])
+        self.assertFalse(detect_conditions(main, [68, 64, 66], signal)["parallel_bearish"])
+
     def test_parallel_macd_rising_with_visible_stable_gap(self):
         main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
         result = detect_conditions(main, [42, 44, 46], signal)
