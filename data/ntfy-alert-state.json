@@ -5,7 +5,8 @@
     "first_bull_alert_active": false,
     "last_cross_above_30": "",
     "last_parallel_bullish": "2026-12-02T18:30:00Z",
-    "last_parallel_bearish": ""
+    "last_parallel_bearish": "",
+    "pending_candidates": []
   },
   "AUDUSD": {
     "first_alert_active": false,
@@ -13,7 +14,8 @@
     "first_bull_alert_active": false,
     "last_cross_above_30": "",
     "last_parallel_bullish": "",
-    "last_parallel_bearish": ""
+    "last_parallel_bearish": "",
+    "pending_candidates": []
   },
   "GBPUSD": {
     "first_alert_active": false,
@@ -21,7 +23,8 @@
     "first_bull_alert_active": false,
     "last_cross_above_30": "",
     "last_parallel_bullish": "",
-    "last_parallel_bearish": ""
+    "last_parallel_bearish": "",
+    "pending_candidates": []
   },
   "USDJPY": {
     "first_alert_active": false,
@@ -29,7 +32,8 @@
     "first_bull_alert_active": false,
     "last_cross_above_30": "",
     "last_parallel_bullish": "",
-    "last_parallel_bearish": ""
+    "last_parallel_bearish": "",
+    "pending_candidates": []
   },
   "USDCHF": {
     "first_alert_active": false,
@@ -37,7 +41,8 @@
     "first_bull_alert_active": false,
     "last_cross_above_30": "",
     "last_parallel_bullish": "",
-    "last_parallel_bearish": "2026-12-02T18:30:00Z"
+    "last_parallel_bearish": "2026-12-02T18:30:00Z",
+    "pending_candidates": []
   },
   "USDCAD": {
     "first_alert_active": false,
@@ -45,7 +50,8 @@
     "first_bull_alert_active": false,
     "last_cross_above_30": "",
     "last_parallel_bullish": "",
-    "last_parallel_bearish": ""
+    "last_parallel_bearish": "",
+    "pending_candidates": []
   },
   "NZDUSD": {
     "first_alert_active": false,
@@ -53,6 +59,7 @@
     "first_bull_alert_active": false,
     "last_cross_above_30": "2026-12-02T14:10:00Z",
     "last_parallel_bullish": "",
-    "last_parallel_bearish": ""
+    "last_parallel_bearish": "",
+    "pending_candidates": []
   }
 }
