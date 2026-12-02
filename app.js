@@ -107,7 +107,23 @@ function renderDetectionHistory(){
  const wins=completed.filter(x=>x.status==='GAGNÉE').length,losses=completed.filter(x=>x.status==='PERDUE').length,neutral=completed.filter(x=>x.status==='NEUTRE').length,closed=wins+losses,rate=closed?100*wins/closed:null;
  const count=$('completed-count');if(count)count.textContent=String(completed.length);
  const summary=$('reliability-summary');
- if(summary){summary.replaceChildren();[['FIABILITÉ OBSERVÉE',closed<30?'Données insuffisantes ('+closed+'/30)':rate.toFixed(1)+' %'],['GAGNÉES',String(wins)],['PERDUES',String(losses)],['NEUTRES',String(neutral)]].forEach(([label,value])=>{const card=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('b');small.textContent=label;strong.textContent=value;card.append(small,strong);summary.append(card);});}
+ if(summary){
+  summary.replaceChildren();
+  const strategies=[['principale','PLUS SÛRE'],['secondaire','MOINS SÛRE']];
+  strategies.forEach(([strategy,label])=>{
+   const sample=completed.filter(x=>x.strategy===strategy);
+   const strategyWins=sample.filter(x=>x.status==='GAGNÉE').length;
+   const strategyLosses=sample.filter(x=>x.status==='PERDUE').length;
+   const strategyNeutral=sample.filter(x=>x.status==='NEUTRE').length;
+   const evaluated=strategyWins+strategyLosses;
+   const percentage=evaluated?100*strategyWins/evaluated:null;
+   const card=document.createElement('div');card.className='reliability-card';
+   const small=document.createElement('small');small.textContent=label;
+   const strong=document.createElement('b');strong.textContent=percentage===null?'—':percentage.toFixed(1)+' %';
+   const detail=document.createElement('small');detail.textContent=evaluated+' résultat(s) comptabilisé(s) · '+strategyWins+' gagnée(s) · '+strategyLosses+' perdue(s) · '+strategyNeutral+' neutre(s) exclue(s)';
+   card.append(small,strong,detail);summary.append(card);
+  });
+ }
  const chart=$('evaluation-chart');
  if(chart){
   const values=[['Gagnées',wins,'#22c55e'],['Perdues',losses,'#ef4444'],['Neutres',neutral,'#f59e0b']];
