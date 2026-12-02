@@ -72,7 +72,7 @@ renderDetectionHistory();
 $('export-history')?.addEventListener('click',()=>{
  const rows=[['Date UTC','Paire','Règle','Direction','RSI','Statut','Entrée','Stop','Objectif']];
  detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.rule,x.direction,x.rsi,x.status||'ANCIENNE',x.entry??'',x.stop??'',x.target??'']));
- const csv='\\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\\r\\n');
+ const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='trend-detector-historique.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
 });
