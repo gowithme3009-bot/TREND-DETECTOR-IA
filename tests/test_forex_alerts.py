@@ -51,6 +51,19 @@ class TestForexAlertConditions(unittest.TestCase):
         self.assertTrue(result["parallel_bearish"])
         self.assertFalse(result["parallel_bullish"])
 
+    def test_parallel_rule_rejects_curve_touch_or_crossover(self):
+        # Les courbes se croisent entre les trois points : aucune alerte parallèle.
+        main, signal = self._series([-0.4, -0.2, 0.0], [-0.2, -0.4, -0.6])
+        result = detect_conditions(main, [42, 44, 46], signal)
+        self.assertFalse(result["parallel_bullish"])
+        self.assertFalse(result["parallel_bearish"])
+
+    def test_parallel_rule_rejects_curves_touching(self):
+        main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.2, 0.2])
+        result = detect_conditions(main, [42, 44, 46], signal)
+        self.assertFalse(result["parallel_bullish"])
+        self.assertFalse(result["parallel_bearish"])
+
     def test_parallel_rule_rejects_gap_too_small(self):
         main, signal = self._series([-0.4, -0.2, 0.0], [-0.401, -0.201, -0.001])
         result = detect_conditions(main, [42, 44, 46], signal)
