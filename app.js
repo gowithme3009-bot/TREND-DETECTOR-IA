@@ -163,22 +163,14 @@ async function monitorTick(){
 }
 async function startMonitor(){
   if(monitorState.active)return;
-  if('Notification' in window&&Notification.permission!=='granted'){
-    const permission=await Notification.requestPermission();
-    if(permission!=='granted')monitorStatus('Autorisation refusée : les contrôles continuent, mais les notifications système sont désactivées.');
-  }
-  monitorState.active=true;$('monitor-start').disabled=true;$('monitor-stop').disabled=false;
-  monitorStatus('Démarrage de la surveillance des 7 paires M5…');
-  await monitorTick();monitorState.timer=setInterval(monitorTick,REFRESH_MS);
+  monitorState.active=true;
+  monitorStatus('Surveillance automatique démarrée · contrôle des 7 paires toutes les 5 minutes.');
+  await monitorTick();
+  monitorState.timer=setInterval(()=>{if(!document.hidden)monitorTick();},REFRESH_MS);
 }
-function stopMonitor(){
-  if(monitorState.timer)clearInterval(monitorState.timer);
-  monitorState.timer=null;monitorState.active=false;
-  $('monitor-start').disabled=false;$('monitor-stop').disabled=true;
-  monitorStatus('Surveillance du navigateur arrêtée. GitHub Actions continue indépendamment.');
-}
-$('monitor-start').addEventListener('click',startMonitor);
-$('monitor-stop').addEventListener('click',stopMonitor);
+// La surveillance démarre sans clic. Aucune demande d'autorisation intrusive.
+// Si les notifications système ont déjà été autorisées sur Android, elles s'affichent.
+window.addEventListener('load',()=>startMonitor(),{once:true});
 
 
 // --- Thème clair / sombre robuste ---
