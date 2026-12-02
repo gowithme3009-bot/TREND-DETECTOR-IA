@@ -290,12 +290,12 @@ def evaluate_pending_candidates(state, bars, macd, rsi_values, macd_signal):
             except (ValueError, TypeError):
                 confirmation_label = str(confirmation_time)
             prediction_message = (
-                candidate["label"] + " — " + candidate["direction"] + "\\n"
-                "Stratégie : " + candidate["strategy"] + "\\n"
-                "Entrée de référence : " + format(float(candidate["entry_price"]), ".6f") + "\\n"
-                "Deux bougies de confirmation clôturées.\\n"
-                "Clôture de confirmation : " + confirmation_label + "\\n"
-                "Résultat final attendu après la troisième bougie M5.\\n"
+                candidate["label"] + " — " + candidate["direction"] + "\n"
+                "Stratégie : " + candidate["strategy"] + "\n"
+                "Entrée de référence : " + format(float(candidate["entry_price"]), ".6f") + "\n"
+                "Deux bougies de confirmation clôturées.\n"
+                "Clôture de confirmation : " + confirmation_label + "\n"
+                "Résultat final attendu après la troisième bougie M5.\n"
                 "Surveillance technique uniquement. Aucun ordre envoyé."
             )
             send_ntfy(candidate["label"] + " — PRÉDICTION " + candidate["direction"], prediction_message,
