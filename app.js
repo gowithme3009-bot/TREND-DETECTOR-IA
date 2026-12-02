@@ -117,7 +117,10 @@ function monitorConditions(main,signal,r){
   const twoDown=down&&rDown&&m[1]<m[0]&&rr[1]<rr[0];
   const twoUp=up&&rUp&&m[1]>m[0]&&rr[1]>rr[0];
   const result={bearish_start:twoDown&&rr[2]>70,bearish_cross:rr[1]>=70&&rr[2]<70&&down,bullish_start:twoUp&&rr[2]<30,bullish_cross:rr[1]<=30&&rr[2]>30&&up,parallel_bullish:false,parallel_bearish:false};
-  if(n>=20&&rr[2]>30&&rr[2]<70&&ss.every(v=>v!==null)){
+  // Stratégie utilisateur : MACD bleu/rouge parallèles + RSI orienté dans le même sens.
+  // ACHAT : RSI monte dans les zones <30, 30-50 ou 50-70 (donc RSI actuel <70).
+  // VENTE : RSI baisse dans les zones >70, 70-50 ou 50-30 (donc RSI actuel >30).
+  if(n>=20&&ss.every(v=>v!==null)){
     const mainSlopes=[m[1]-m[0],m[2]-m[1]],signalSlopes=[ss[1]-ss[0],ss[2]-ss[1]];
     const sameUp=mainSlopes.every((v,i)=>v>0&&signalSlopes[i]>0),sameDown=mainSlopes.every((v,i)=>v<0&&signalSlopes[i]<0);
     const parallel=mainSlopes.every((v,i)=>Math.max(Math.abs(v),Math.abs(signalSlopes[i]))>0&&Math.abs(v-signalSlopes[i])<=.25*Math.max(Math.abs(v),Math.abs(signalSlopes[i])));
@@ -125,8 +128,9 @@ function monitorConditions(main,signal,r){
     const noTouchOrCross=signedGaps.every(v=>v>0)||signedGaps.every(v=>v<0);
     const scaleValues=main.slice(-20).filter(v=>v!==null),scale=scaleValues.length?Math.max(...scaleValues)-Math.min(...scaleValues):0;
     const visibleGap=scale>0&&gaps[2]>=.10*scale,gapNotClosing=gaps[2]>=gaps[1]&&gaps[1]>=gaps[0];
-    result.parallel_bullish=sameUp&&parallel&&noTouchOrCross&&visibleGap&&gapNotClosing;
-    result.parallel_bearish=sameDown&&parallel&&noTouchOrCross&&visibleGap&&gapNotClosing;
+    const rsiRising=rr[0]<rr[1]&&rr[1]<rr[2],rsiFalling=rr[0]>rr[1]&&rr[1]>rr[2];
+    result.parallel_bullish=rr[2]<70&&rsiRising&&sameUp&&parallel&&noTouchOrCross&&visibleGap&&gapNotClosing;
+    result.parallel_bearish=rr[2]>30&&rsiFalling&&sameDown&&parallel&&noTouchOrCross&&visibleGap&&gapNotClosing;
   }
   return result;
 }
