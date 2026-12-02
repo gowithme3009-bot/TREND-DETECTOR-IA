@@ -64,23 +64,6 @@ function normalizeDetectionHistory(items){
  }
  return {items:[...byKey.values()].sort((a,b)=>new Date(b.time)-new Date(a.time)),changed};
 }
-function makeDetectionSnapshot(x,direction){
- const side=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0,i=x.i,bars=x.b.slice(Math.max(0,i-4),i+1);
- const rsiValues=x.x.r.slice(Math.max(0,i-2),i+1),main=x.x.line.slice(Math.max(0,i-2),i+1),signal=x.x.sig.slice(Math.max(0,i-2),i+1);
- const valid=[...rsiValues,...main,...signal].every(Number.isFinite);
- const rising=rsiValues.length===3&&rsiValues[0]<rsiValues[1]&&rsiValues[1]<rsiValues[2],falling=rsiValues.length===3&&rsiValues[0]>rsiValues[1]&&rsiValues[1]>rsiValues[2];
- const rsiOk=side===1?rising&&rsiValues[2]<70:side===-1?falling&&rsiValues[2]>30:false;
- const ms=[main[1]-main[0],main[2]-main[1]],ss=[signal[1]-signal[0],signal[2]-signal[1]];
- const sameDirection=side===1?ms.every((v,j)=>v>0&&ss[j]>0):side===-1?ms.every((v,j)=>v<0&&ss[j]<0):false;
- const similarSlopes=ms.every((v,j)=>Math.max(Math.abs(v),Math.abs(ss[j]))>0&&Math.abs(v-ss[j])<=.25*Math.max(Math.abs(v),Math.abs(ss[j])));
- const gaps=main.map((v,j)=>v-signal[j]),noCross=gaps.every(v=>v>0)||gaps.every(v=>v<0);
- const gapStable=Math.abs(gaps[2])>=Math.abs(gaps[1])&&Math.abs(gaps[1])>=Math.abs(gaps[0]);
- const parallelOk=valid&&sameDirection&&similarSlopes&&noCross&&gapStable;
- const lastTwo=bars.slice(-2),twoCandles=lastTwo.length===2&&lastTwo.every(c=>side===1?c.close>c.open:side===-1?c.close<c.open:false);
- const checks=[['RSI orienté et dans la zone',rsiOk],['MACD bleu/rouge parallèles',parallelOk],['Deux bougies dans le sens du signal',twoCandles],['MACD sans croisement',noCross]];
- const score=side&&valid?checks.filter(c=>c[1]).length*25:null;
- return {score,checks,bars,rsi:rsiValues,macdMain:main,macdSignal:signal,atr:x.x.a[i],time:x.last.time,source:'biquote.io OHLC M5 clôturé'};
-}
 function appendHistorySchematic(row,item){
  const snap=item.snapshot;if(!snap||!Array.isArray(snap.bars)||!snap.bars.length)return;
  const wrap=document.createElement('div');wrap.className='history-schematic';
