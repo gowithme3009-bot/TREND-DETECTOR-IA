@@ -100,25 +100,50 @@ function appendHistorySchematic(row,item){
  const result=document.createElement('p');result.className='history-five-result';result.textContent=item.fiveCandle?'Après 5 bougies : '+item.fiveCandle.label+' ('+item.fiveCandle.r+' R)':'Après 5 bougies : en attente de 5 nouvelles clôtures M5';wrap.append(result);
  row.append(wrap);
 }
+function renderPredictionHistory(){
+ const root=$('predictions-list');if(!root)return;
+ root.replaceChildren();
+ const active=detectionHistory.filter(x=>x.status==='EN COURS');
+ const nonEvaluable=detectionHistory.filter(x=>x.status==='NON ÉVALUABLE');
+ const count=$('predictions-count');if(count)count.textContent=String(active.length);
+ if(!active.length&&!nonEvaluable.length){root.textContent='Aucune prédiction en cours. Les nouveaux signaux confirmés apparaîtront ici.';return;}
+ [...active,...nonEvaluable].slice(0,50).forEach(item=>{
+  const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');
+  const top=document.createElement('div');top.className='history-entry-top';
+  const pair=document.createElement('b');pair.textContent=item.pair;
+  const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'EN COURS');top.append(pair,direction);
+  const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+(Number.isFinite(item.entry)?' · Entrée '+item.entry:'');
+  const levels=document.createElement('p');levels.textContent=Number.isFinite(item.stop)&&Number.isFinite(item.target)?'Stop-loss : '+item.stop+' · Take-profit : '+item.target:(item.status==='NON ÉVALUABLE'?'Niveaux non disponibles · signal non évaluable':'Niveaux en attente');
+  const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR');
+  row.append(top,detail,levels,time);appendHistorySchematic(row,item);root.append(row);
+ });
+}
 function renderDetectionHistory(){
  const root=$('detection-history-list');if(!root)return;
  root.replaceChildren();
- const wins=detectionHistory.filter(x=>x.status==='GAGNÉE').length,losses=detectionHistory.filter(x=>x.status==='PERDUE').length,pending=detectionHistory.filter(x=>x.status==='EN COURS').length,closed=wins+losses,rate=closed?100*wins/closed:null;
+ const completed=detectionHistory.filter(x=>['GAGNÉE','PERDUE','EXPIRÉE'].includes(x.status));
+ const wins=completed.filter(x=>x.status==='GAGNÉE').length,losses=completed.filter(x=>x.status==='PERDUE').length,expired=completed.filter(x=>x.status==='EXPIRÉE').length,closed=wins+losses,rate=closed?100*wins/closed:null;
+ const count=$('completed-count');if(count)count.textContent=String(completed.length);
  const summary=$('reliability-summary');
- if(summary){summary.replaceChildren();[['FIABILITÉ OBSERVÉE',closed<30?'Données insuffisantes ('+closed+'/30)':rate.toFixed(1)+' %'],['GAGNÉES / PERDUES',wins+' / '+losses],['EN COURS',String(pending)],['CAS TERMINÉS',String(closed)]].forEach(([label,value])=>{const card=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('b');small.textContent=label;strong.textContent=value;card.append(small,strong);summary.append(card);});}
+ if(summary){summary.replaceChildren();[['FIABILITÉ OBSERVÉE',closed<30?'Données insuffisantes ('+closed+'/30)':rate.toFixed(1)+' %'],['GAGNÉES',String(wins)],['PERDUES',String(losses)],['EXPIRÉES',String(expired)]].forEach(([label,value])=>{const card=document.createElement('div'),small=document.createElement('small'),strong=document.createElement('b');small.textContent=label;strong.textContent=value;card.append(small,strong);summary.append(card);});}
  const chart=$('evaluation-chart');
  if(chart){
-  const expired=detectionHistory.filter(x=>x.status==='EXPIRÉE').length;
-  const values=[['Gagnées',wins,'#22c55e'],['Perdues',losses,'#ef4444'],['En cours',pending,'#38bdf8'],['Expirées',expired,'#f59e0b']];
-  const max=Math.max(1,...values.map(x=>x[1]));
-  chart.replaceChildren();
-  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 600 184');svg.setAttribute('role','presentation');
-  values.forEach((v,i)=>{const y=8+i*44;const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x','0');label.setAttribute('y',String(y+14));label.setAttribute('class','chart-label');label.textContent=v[0];svg.append(label);const bg=document.createElementNS(svg.namespaceURI,'rect');bg.setAttribute('x','105');bg.setAttribute('y',String(y));bg.setAttribute('width','430');bg.setAttribute('height','22');bg.setAttribute('rx','6');bg.setAttribute('class','chart-track');svg.append(bg);const bar=document.createElementNS(svg.namespaceURI,'rect');bar.setAttribute('x','105');bar.setAttribute('y',String(y));bar.setAttribute('width',String(430*v[1]/max));bar.setAttribute('height','22');bar.setAttribute('rx','6');bar.setAttribute('fill',v[2]);svg.append(bar);const count=document.createElementNS(svg.namespaceURI,'text');count.setAttribute('x','550');count.setAttribute('y',String(y+16));count.setAttribute('class','chart-count');count.textContent=String(v[1]);svg.append(count);});
-  chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed?('Résultat brut : '+rate.toFixed(1)+' % sur '+closed+' cas terminés. '+(closed<30?'Données insuffisantes : le pourcentage reste masqué comme indicateur de fiabilité jusqu’à 30 cas terminés.':'Repère descriptif sur cet échantillon uniquement, sans garantie de performance future.')+' Les expirés et signaux en cours sont exclus.'):'Aucun cas terminé : données insuffisantes pour calculer un taux.';chart.append(note);
+  const values=[['Gagnées',wins,'#22c55e'],['Perdues',losses,'#ef4444'],['Expirées',expired,'#f59e0b']];
+  const max=Math.max(1,...values.map(x=>x[1]));chart.replaceChildren();
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 600 140');svg.setAttribute('role','presentation');
+  values.forEach((v,i)=>{const y=8+i*44;const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x','0');label.setAttribute('y',String(y+14));label.setAttribute('class','chart-label');label.textContent=v[0];svg.append(label);const bg=document.createElementNS(svg.namespaceURI,'rect');bg.setAttribute('x','105');bg.setAttribute('y',String(y));bg.setAttribute('width','430');bg.setAttribute('height','22');bg.setAttribute('rx','6');bg.setAttribute('class','chart-track');svg.append(bg);const bar=document.createElementNS(svg.namespaceURI,'rect');bar.setAttribute('x','105');bar.setAttribute('y',String(y));bar.setAttribute('width',String(430*v[1]/max));bar.setAttribute('height','22');bar.setAttribute('rx','6');bar.setAttribute('fill',v[2]);svg.append(bar);const value=document.createElementNS(svg.namespaceURI,'text');value.setAttribute('x','550');value.setAttribute('y',String(y+16));value.setAttribute('class','chart-count');value.textContent=String(v[1]);svg.append(value);});
+  chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed?('Résultat brut : '+rate.toFixed(1)+' % sur '+closed+' cas terminés. '+(closed<30?'Données insuffisantes : le pourcentage reste masqué comme indicateur de fiabilité jusqu’à 30 cas terminés.':'Repère descriptif sur cet échantillon uniquement, sans garantie de performance future.')+' Les expirés sont exclus du taux de réussite.'):'Aucun cas gagné ou perdu : données insuffisantes pour calculer un taux.';chart.append(note);
  }
- if(!detectionHistory.length){root.textContent='Aucune détection enregistrée.';return;}
- detectionHistory.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'ANCIENNE');top.append(pair,direction);const detail=document.createElement('p');detail.textContent=item.rule+' · RSI '+item.rsi+(Number.isFinite(item.entry)?' · Entrée '+item.entry:'');const time=document.createElement('small');time.textContent=new Date(item.time).toLocaleString('fr-FR');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
+ if(!completed.length){root.textContent='Aucun résultat terminé pour le moment. Les signaux en cours sont affichés dans Prédictions.';return;}
+ completed.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+item.status;top.append(pair,direction);const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+(Number.isFinite(item.entry)?' · Entrée '+item.entry:'');const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR')+(item.closedAt?' · Terminé : '+new Date(item.closedAt).toLocaleString('fr-FR'):'');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
 }
+function renderSignalTabs(show='predictions'){
+ const predictions=show==='predictions',p=$('predictions-panel'),h=$('history-panel'),pt=$('predictions-tab'),ht=$('history-tab');
+ if(p)p.hidden=!predictions;if(h)h.hidden=predictions;
+ if(pt){pt.classList.toggle('active',predictions);pt.setAttribute('aria-selected',String(predictions));}
+ if(ht){ht.classList.toggle('active',!predictions);ht.setAttribute('aria-selected',String(!predictions));}
+}
+
 function persistDetectionHistory(){try{localStorage.setItem(DETECTION_HISTORY_KEY,JSON.stringify(detectionHistory));}catch(e){}}
 if(historyNeedsNormalization){persistDetectionHistory();historyNeedsNormalization=false;}
 function evaluateDetectionHistory(pair,bars){
@@ -136,7 +161,7 @@ function evaluateDetectionHistory(pair,bars){
   for(const bar of later){const stop=item.direction==='HAUSSIÈRE'?bar.low<=item.stop:bar.high>=item.stop;const target=item.direction==='HAUSSIÈRE'?bar.high>=item.target:bar.low<=item.target;if(stop){item.status='PERDUE';item.closedAt=bar.time;changed=true;break;}if(target){item.status='GAGNÉE';item.closedAt=bar.time;changed=true;break;}}
   if(item.status==='EN COURS'&&later.length>=48){item.status='EXPIRÉE';item.closedAt=later[47].time;changed=true;}
  }
- if(changed){persistDetectionHistory();renderDetectionHistory();}
+ if(changed){persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();}
 }
 function saveDetection(pair,rule,direction,rsiValue,candleTime,entry,risk,snapshot){
  const stamp=new Date(candleTime).getTime();if(!Number.isFinite(stamp))return;
@@ -147,15 +172,18 @@ function saveDetection(pair,rule,direction,rsiValue,candleTime,entry,risk,snapsh
   existing.rules=rules;existing.rule=rules.join(' + ');
   if(!existing.snapshot&&snapshot)existing.snapshot=snapshot;
   if(!Number.isFinite(existing.entry)&&hasRisk)Object.assign(existing,{entry,risk,stop:entry-side*risk,target:entry+side*2*risk,status:'EN COURS'});
-  persistDetectionHistory();renderDetectionHistory();return;
+  persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();return;
  }
  detectionHistory.unshift({key,pair,rule,rules:[String(rule).trim()],direction,rsi:Number(rsiValue).toFixed(1),time:new Date(stamp).toISOString(),candleTime,status:hasRisk?'EN COURS':'NON ÉVALUABLE',...(snapshot?{snapshot}:{}),...(hasRisk?{entry,risk,stop:entry-side*risk,target:entry+side*2*risk}:{})});
- detectionHistory=detectionHistory.slice(0,100);persistDetectionHistory();renderDetectionHistory();
+ detectionHistory=detectionHistory.slice(0,100);persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();
 }
 $('clear-detection-history')?.addEventListener('click',()=>{
- detectionHistory=[];try{localStorage.removeItem(DETECTION_HISTORY_KEY);}catch(e){}renderDetectionHistory();
+ detectionHistory=detectionHistory.filter(x=>!['GAGNÉE','PERDUE','EXPIRÉE'].includes(x.status));
+ persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();
 });
-renderDetectionHistory();
+$('predictions-tab')?.addEventListener('click',()=>renderSignalTabs('predictions'));
+$('history-tab')?.addEventListener('click',()=>renderSignalTabs('history'));
+renderSignalTabs('predictions');renderPredictionHistory();renderDetectionHistory();
 $('export-history')?.addEventListener('click',()=>{
  const rows=[['Date UTC','Paire','Règle','Direction','RSI','Score conformité','Résultat après 5 bougies','Statut 48 bougies','Entrée','Stop','Objectif']];
  detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.rule,x.direction,x.rsi,x.snapshot?.score??'',x.fiveCandle?.label??'En attente',x.status||'ANCIENNE',x.entry??'',x.stop??'',x.target??'']));
