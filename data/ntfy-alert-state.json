@@ -72,18 +72,7 @@
     "last_cross_above_30": "2026-12-02T14:10:00Z",
     "last_parallel_bullish": "",
     "last_parallel_bearish": "",
-    "pending_candidates": [
-      {
-        "key": "main_bullish",
-        "label": "NZD/USD",
-        "direction": "HAUSSIÈRE",
-        "strategy": "principale",
-        "rule": "RSI franchit 30 vers le haut ; bougie 1 plus grand corps vert ; bougie 2 verte + MACD parallèle",
-        "start_index": 99,
-        "start_time": "2026-12-02T23:10:00Z",
-        "entry_price": 0.54275
-      }
-    ],
+    "pending_candidates": [],
     "secondary_bullish_active": false,
     "secondary_bearish_active": false
   }
