@@ -111,13 +111,17 @@ def detect_conditions(macd, rsi_values, macd_signal=None):
                 and abs(a - b) <= 0.25 * max(abs(a), abs(b))
                 for a, b in zip(main_slopes, signal_slopes)
             )
-            gaps = [abs(a - b) for a, b in zip(recent_macd, recent_signal)]
+            signed_gaps = [a - b for a, b in zip(recent_macd, recent_signal)]
+            gaps = [abs(gap) for gap in signed_gaps]
+            # Les courbes doivent rester du même côté : aucun contact ni croisement
+            # sur les trois bougies utilisées pour confirmer le parallélisme.
+            no_touch_or_cross = all(gap > 0 for gap in signed_gaps) or all(gap < 0 for gap in signed_gaps)
             scale_values = [value for value in macd[-20:] if value is not None]
             scale = max(scale_values) - min(scale_values) if scale_values else 0.0
             visible_gap = scale > 0 and gaps[2] >= 0.10 * scale
             gap_not_closing = gaps[2] >= gaps[1] >= gaps[0]
-            result["parallel_bullish"] = same_up and parallel and visible_gap and gap_not_closing
-            result["parallel_bearish"] = same_down and parallel and visible_gap and gap_not_closing
+            result["parallel_bullish"] = same_up and parallel and no_touch_or_cross and visible_gap and gap_not_closing
+            result["parallel_bearish"] = same_down and parallel and no_touch_or_cross and visible_gap and gap_not_closing
 
     return result
 
