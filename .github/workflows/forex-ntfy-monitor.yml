@@ -22,7 +22,7 @@ jobs:
         with:
           ref: main
 
-      - name: Tester les 4 règles MACD + RSI avec des données fictives
+      - name: Tester les règles MACD + RSI, y compris les courbes parallèles
         run: python3 -m unittest discover -s tests -v
 
       - name: Simuler une règle MACD + RSI et tester l'alerte ntfy (manuel uniquement)
