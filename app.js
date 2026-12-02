@@ -16,6 +16,8 @@ function render(){$('history').innerHTML=history.length?history.slice(0,8).map(x
 $('analyze').addEventListener('click',analyze);$('clear').addEventListener('click',()=>{history.length=0;render();});
 // Après le premier chargement manuel, réactualiser les données et recalculer les indicateurs toutes les 5 minutes.
 autoRefreshEnabled=true;
+// Le premier scan des 7 paires démarre automatiquement à l'ouverture du laboratoire.
+window.addEventListener('load',()=>analyze(),{once:true});
 
 // --- Stratégie MACD + RSI synchronisée avec le détecteur GitHub ---
 const monitorPairs = {
