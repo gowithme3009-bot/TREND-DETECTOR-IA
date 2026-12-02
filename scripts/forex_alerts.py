@@ -176,7 +176,7 @@ def inspect_pair(symbol, label, state):
     if not isinstance(raw, list):
         raise RuntimeError("réponse OHLC invalide (champ bars absent)")
     bars = sorted(
-        [bar for bar in raw if not bar.get("isOpen") and all(key in bar for key in ("openTime", "close"))],
+        [bar for bar in raw if bar.get("isOpen") is False and all(key in bar for key in ("openTime", "close"))],
         key=lambda bar: bar["openTime"],
     )
     if len(bars) < 40:
