@@ -112,3 +112,103 @@ body[data-theme="dark"] .panel{background:linear-gradient(145deg,#16243a,#111b2c
 
 /* Outils de suivi du scan, qualité et export CSV */
 .scan-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:0 12px 12px;color:var(--cyan);font-size:12px;font-weight:700}.scan-tools button{font-size:12px}.detection-quality{display:block;margin-top:7px;font-size:10px;color:inherit;opacity:.82}body[data-theme="light"] .scan-tools{color:#0369a1}
+
+
+/* ===== Refonte visuelle professionnelle · décembre 2026 ===== */
+:root{
+ --radius-card:18px;
+ --shadow-card:0 16px 42px rgba(0,0,0,.20);
+ --sky-glow:0 0 28px rgba(56,189,248,.10);
+}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.01em}
+.topbar{padding:20px 0 18px;position:relative}
+.topbar:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);opacity:.45}
+h1{font-size:clamp(21px,3vw,28px);font-weight:850;letter-spacing:-.8px}
+h1 span{background:linear-gradient(110deg,#38bdf8,#7dd3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+main{padding-top:4px;padding-bottom:22px}
+.panel{border-radius:var(--radius-card);box-shadow:var(--shadow-card);backdrop-filter:blur(12px);transition:border-color .2s,transform .2s,box-shadow .2s}
+.eyebrow{font-size:9px;letter-spacing:1.8px}
+.strategy-visual{padding:8px;background:linear-gradient(135deg,rgba(56,189,248,.12),rgba(15,23,42,.35));box-shadow:var(--sky-glow)}
+.simple-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,170px) auto;gap:16px;align-items:center}
+.simple-controls h3{font-size:18px;letter-spacing:-.3px}
+.simple-controls label{font-size:10px;font-weight:750;letter-spacing:.8px;text-transform:uppercase}
+input,select{min-height:44px;border-radius:12px;padding:10px 13px}
+button{min-height:44px;border-radius:12px;padding:11px 17px;letter-spacing:.1px;box-shadow:0 5px 16px rgba(14,165,233,.18);transition:transform .16s,filter .16s,box-shadow .16s}
+button:hover:not(:disabled){filter:brightness(1.09);transform:translateY(-1px);box-shadow:0 8px 22px rgba(14,165,233,.24)}
+button:active:not(:disabled){transform:translateY(0)}
+button:focus-visible,input:focus-visible{outline:3px solid rgba(56,189,248,.5);outline-offset:2px}
+.secondary{box-shadow:none;border:1px solid var(--line)}
+.statusline.main-status{margin:8px 0 5px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(56,189,248,.055)}
+.scan-tools{padding:5px 3px 13px}
+.main-metrics{gap:12px}
+.main-metrics .panel{position:relative;overflow:hidden;padding:17px 18px}
+.main-metrics .panel:after{content:"";position:absolute;right:-24px;top:-35px;width:90px;height:90px;border-radius:50%;background:var(--cyan);opacity:.055;filter:blur(3px)}
+.main-metrics .eyebrow{display:flex;align-items:center;gap:7px}
+.main-metrics strong{font-size:clamp(21px,3vw,28px);font-weight:850;letter-spacing:-.8px}
+.main-metrics small{font-size:11px}
+.results-panel,.detection-history-panel{border-color:rgba(56,189,248,.38);box-shadow:var(--shadow-card),var(--sky-glow)}
+.section-head{margin-bottom:12px}
+.section-head h3,.alert-panel h3{font-size:18px;letter-spacing:-.35px}
+.tag{background:rgba(56,189,248,.08);font-weight:800;letter-spacing:.7px}
+#auto-results{gap:10px}
+.detection-row{border-radius:14px;padding:15px 16px;box-shadow:0 5px 15px rgba(0,0,0,.10)}
+.detection-top{gap:12px}
+.detection-top b{font-size:14px;letter-spacing:.3px}
+.detection-top strong{font-size:11px;letter-spacing:.6px}
+.detection-detail{font-size:12px;line-height:1.55}
+.detection-quality{font-size:10px;line-height:1.5}
+.detection-timer{font-size:11px}
+.detection-history-panel{padding:20px}
+.history-note{line-height:1.6}
+.reliability-summary>div{border-radius:13px;padding:13px;background:rgba(9,20,36,.72)}
+.reliability-summary small{letter-spacing:.55px;font-weight:750}
+.reliability-summary b{font-size:22px;letter-spacing:-.5px}
+.evaluation-chart-panel{border-radius:14px;padding:16px}
+.history-entry{border-radius:12px;padding:13px 14px}
+.alert-panel{border-color:rgba(77,212,154,.30);background:linear-gradient(145deg,rgba(20,52,49,.75),rgba(17,27,44,.96))}
+.alert-panel .statusline{border-radius:10px;background:rgba(77,212,154,.07)}
+footer{border-top:1px solid var(--line);margin-top:12px;padding-top:22px;letter-spacing:.35px}
+body[data-theme="light"] .panel{box-shadow:0 12px 30px rgba(7,89,133,.075)}
+body[data-theme="light"] .strategy-visual{background:linear-gradient(135deg,#e0f5ff,#fff);box-shadow:0 8px 25px rgba(7,89,133,.08)}
+body[data-theme="light"] .statusline.main-status{background:#e8f7ff;border-color:#c6e4f5}
+body[data-theme="light"] .main-metrics .panel:after{opacity:.10}
+body[data-theme="light"] .reliability-summary>div{background:#f4faff}
+body[data-theme="light"] .evaluation-chart-panel{background:#f5fbff}
+body[data-theme="light"] .alert-panel{background:linear-gradient(145deg,#effcf6,#fff);border-color:#b8e8d2}
+body[data-theme="light"] .alert-panel .statusline{background:#e9faf2}
+@media(min-width:900px){
+ main{padding-top:12px}
+ .strategy-visual{margin-top:20px}
+ .results-panel,.detection-history-panel,.alert-panel{padding:22px}
+ #auto-results{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:650px){
+ .topbar,main,footer{width:calc(100% - 22px)}
+ .topbar{padding:15px 0 13px}
+ h1{font-size:21px}
+ .header-actions{gap:7px}
+ .status{padding:6px 9px}
+ .strategy-visual{margin-top:12px;padding:5px}
+ .simple-controls{display:flex;align-items:stretch;gap:11px;padding:15px}
+ .simple-controls>div{padding-bottom:2px}
+ .simple-controls h3{font-size:17px}
+ .simple-controls label{max-width:none}
+ .simple-controls button{min-height:47px}
+ .main-metrics{gap:9px}
+ .main-metrics .panel{padding:13px 14px;border-radius:15px}
+ .main-metrics strong{font-size:20px}
+ .results-panel,.detection-history-panel,.alert-panel{padding:14px}
+ .section-head h3,.alert-panel h3{font-size:16px}
+ .detection-row{padding:13px;border-radius:12px}
+ .detection-top b{font-size:13px}
+ .reliability-summary{gap:7px}
+ .reliability-summary>div{padding:10px;border-radius:11px}
+ .reliability-summary b{font-size:19px}
+ .evaluation-chart-panel{padding:11px}
+ .alert-actions{display:grid;grid-template-columns:1fr 1fr}
+ .alert-actions button{width:100%;padding:10px 8px;font-size:12px}
+ footer{padding:20px 8px 30px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{scroll-behavior:auto!important;transition:none!important}
+}
