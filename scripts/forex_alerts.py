@@ -205,9 +205,21 @@ def candidate_result(candidate, bars, macd, rsi_values, macd_signal):
         second = bars[start + 2]
         previous = bars[start]
         first_body = first["close"] - first["open"]
-        previous_body = previous["close"] - previous["open"]
         second_body = second["close"] - second["open"]
-        if sign * first_body <= 0 or abs(first_body) <= abs(previous_body):
+        # Première bougie : même extrémité de départ que la précédente,
+        # et dépassement de l'autre extrémité dans le sens du signal.
+        tolerance = max(abs(float(previous["close"])) * 1e-8, 1e-10)
+        if direction == "HAUSSIÈRE":
+            first_extremes_valid = (
+                abs(float(first["low"]) - float(previous["low"])) <= tolerance
+                and float(first["high"]) > float(previous["high"])
+            )
+        else:
+            first_extremes_valid = (
+                abs(float(first["high"]) - float(previous["high"])) <= tolerance
+                and float(first["low"]) < float(previous["low"])
+            )
+        if not first_extremes_valid or sign * first_body <= 0:
             return "INVALID", None
         if sign * second_body <= 0:
             return "INVALID", None
