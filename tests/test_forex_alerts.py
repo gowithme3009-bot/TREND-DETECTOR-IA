@@ -32,7 +32,8 @@ class TestClosedBarFreshness(unittest.TestCase):
     def test_accepts_close_time_within_two_minute_future_tolerance(self):
         bars = [{"openTime": "2026-12-02T11:57:00Z"}]
         self.assertEqual(validate_latest_bar_freshness(bars, self.now), -120)
-\n    def test_rejects_timestamp_without_timezone(self):
+
+    def test_rejects_timestamp_without_timezone(self):
         bars = [{"openTime": "2026-12-02T11:59:00"}]
         with self.assertRaisesRegex(RuntimeError, "sans fuseau"):
             validate_latest_bar_freshness(bars, self.now)
