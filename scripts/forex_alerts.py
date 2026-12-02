@@ -147,6 +147,24 @@ def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
             raise RuntimeError("ntfy a répondu HTTP " + str(response.status))
 
 
+def format_alert_message(label, direction, current_rsi, rule, macd_state, bar_time):
+    """Construit un message ntfy complet, lisible comme une notification."""
+    try:
+        parsed = datetime.fromisoformat(bar_time.replace("Z", "+00:00"))
+        candle_time = parsed.astimezone(timezone.utc).strftime("%d/%m/%Y à %H:%M UTC")
+    except (ValueError, TypeError):
+        candle_time = str(bar_time)
+    return (
+        "Nouvelle détection " + direction + " — " + label + "\\n"
+        "Timeframe : M5\\n"
+        "RSI(14) : " + current_rsi + "\\n"
+        "MACD : " + macd_state + "\\n"
+        "Règle : " + rule + "\\n"
+        "Bougie clôturée : " + candle_time + "\\n\\n"
+        "Surveillance technique uniquement. Aucun ordre envoyé."
+    )
+
+
 def default_pair_state():
     return {
         "first_alert_active": False,
@@ -295,8 +313,7 @@ def inspect_pair(symbol, label, state):
     if two_steps_down and values_rsi[i] > 70 and not state["first_alert_active"]:
         send_ntfy(
             label + " M5 — Début de baisse",
-            "MACD et RSI baissent ensemble sur deux comparaisons de bougies clôturées. RSI : "
-            + current_rsi + ". Surveillance technique uniquement, aucun ordre.",
+            format_alert_message(label, "BAISSIÈRE", current_rsi, "MACD + RSI baissent sur deux comparaisons, RSI > 70", "en baisse", bar_time),
         )
         state["first_alert_active"] = True
         state["first_alert_bar"] = bar_time
@@ -308,8 +325,7 @@ def inspect_pair(symbol, label, state):
     if values_rsi[i - 1] >= 70 and values_rsi[i] < 70 and macd_down and state["last_cross_below_70"] != bar_time:
         send_ntfy(
             label + " M5 — RSI sous 70",
-            "Le RSI franchit 70 vers le bas tandis que le MACD baisse. RSI : "
-            + current_rsi + ". Surveillance technique uniquement, aucun ordre.",
+            format_alert_message(label, "BAISSIÈRE", current_rsi, "Franchissement RSI 70 vers le bas avec MACD en baisse", "en baisse", bar_time),
         )
         state["last_cross_below_70"] = bar_time
         print(label + " : alerte 2 envoyée.")
@@ -318,8 +334,7 @@ def inspect_pair(symbol, label, state):
     if two_steps_up and values_rsi[i] < 30 and not state["first_bull_alert_active"]:
         send_ntfy(
             label + " M5 — Début de hausse",
-            "MACD et RSI montent ensemble sur deux comparaisons de bougies clôturées. RSI : "
-            + current_rsi + ". Surveillance technique uniquement, aucun ordre.",
+            format_alert_message(label, "HAUSSIÈRE", current_rsi, "MACD + RSI montent sur deux comparaisons, RSI < 30", "en hausse", bar_time),
             tags="chart_with_upwards_trend,white_check_mark",
         )
         state["first_bull_alert_active"] = True
@@ -332,8 +347,7 @@ def inspect_pair(symbol, label, state):
     if values_rsi[i - 1] <= 30 and values_rsi[i] > 30 and macd_up and state["last_cross_above_30"] != bar_time:
         send_ntfy(
             label + " M5 — RSI au-dessus de 30",
-            "Le RSI franchit 30 vers le haut tandis que le MACD monte. RSI : "
-            + current_rsi + ". Surveillance technique uniquement, aucun ordre.",
+            format_alert_message(label, "HAUSSIÈRE", current_rsi, "Franchissement RSI 30 vers le haut avec MACD en hausse", "en hausse", bar_time),
             tags="chart_with_upwards_trend,white_check_mark",
         )
         state["last_cross_above_30"] = bar_time
@@ -343,8 +357,7 @@ def inspect_pair(symbol, label, state):
     if conditions["parallel_bullish"] and state["last_parallel_bullish"] != bar_time:
         send_ntfy(
             label + " M5 — MACD parallèle haussier",
-            "Les courbes MACD bleue et rouge montent presque parallèlement, avec un écart visible qui ne se resserre pas. RSI : "
-            + current_rsi + ". Alerte technique uniquement, aucun ordre.",
+            format_alert_message(label, "HAUSSIÈRE", current_rsi, "MACD bleu et signal rouge montent presque parallèlement, écart visible", "en hausse et presque parallèle", bar_time),
             tags="chart_with_upwards_trend,white_check_mark",
         )
         state["last_parallel_bullish"] = bar_time
@@ -353,8 +366,7 @@ def inspect_pair(symbol, label, state):
     if conditions["parallel_bearish"] and state["last_parallel_bearish"] != bar_time:
         send_ntfy(
             label + " M5 — MACD parallèle baissier",
-            "Les courbes MACD bleue et rouge descendent presque parallèlement, avec un écart visible qui ne se resserre pas. RSI : "
-            + current_rsi + ". Alerte technique uniquement, aucun ordre.",
+            format_alert_message(label, "BAISSIÈRE", current_rsi, "MACD bleu et signal rouge descendent presque parallèlement, écart visible", "en baisse et presque parallèle", bar_time),
         )
         state["last_parallel_bearish"] = bar_time
         print(label + " : alerte MACD parallèle baissière envoyée.")
