@@ -90,7 +90,7 @@ class TestClosedBarValidation(unittest.TestCase):
 
     def test_rejects_mixed_timestamp_types(self):
         bars = [
-            {"openTime": "t1", "close": 1.2, "isOpen": False},
+            {"openTime": "t1", "open": 1.1, "high": 1.3, "low": 1.0, "close": 1.2, "isOpen": False},
             {"openTime": 123, "open": 1.2, "high": 1.4, "low": 1.1, "close": 1.3, "isOpen": False},
         ]
         with self.assertRaises(RuntimeError):
