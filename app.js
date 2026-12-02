@@ -89,7 +89,10 @@ const monitorPairs = {
   'EUR/USD':'EURUSD','AUD/USD':'AUDUSD','GBP/USD':'GBPUSD',
   'USD/JPY':'USDJPY','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD'
 };
-const monitorState = {timer:null,active:false,pairs:{}};
+const MONITOR_STATE_KEY='trend-detector-monitor-state-v1';
+function loadMonitorPairs(){try{const saved=JSON.parse(localStorage.getItem(MONITOR_STATE_KEY)||'{}');return saved&&saved.pairs&&typeof saved.pairs==='object'?saved.pairs:{ };}catch(e){return {};}}
+function persistMonitorPairs(){try{localStorage.setItem(MONITOR_STATE_KEY,JSON.stringify({pairs:monitorState.pairs}));}catch(e){monitorStatus('Surveillance active · mémoire locale indisponible : les doublons peuvent réapparaître après fermeture.');}}
+const monitorState = {timer:null,active:false,pairs:loadMonitorPairs()};
 function monitorStatus(message){$('monitor-status').textContent=message;}
 function monitorNotify(title,body){
   if('Notification' in window && Notification.permission==='granted'){
@@ -129,13 +132,13 @@ async function monitorOnePair(label,symbol){
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
   if(!Array.isArray(data.bars))throw new Error('format OHLC invalide');
-  const bars=data.bars.filter(q=>q.isOpen===false&&[q.open,q.high,q.low,q.close].every(v=>Number.isFinite(Number(v))))
+  const bars=data.bars.filter(q=>q.isOpen===false&&isValidOHLCBar(q))
     .map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close})).sort((a,b)=>new Date(a.time)-new Date(b.time));
   const uniqueTimes=new Set(bars.map(bar=>new Date(bar.time).getTime()));
   if(uniqueTimes.size!==bars.length)throw new Error('bougies M5 dupliquées');
   if(bars.length<40)throw new Error('historique M5 insuffisant');
-  const stamp=new Date(bars[bars.length-1].time).getTime(),age=(Date.now()-stamp)/1000;
-  if(!Number.isFinite(stamp)||age>900||age< -120)throw new Error('dernière bougie clôturée trop ancienne ou date invalide');
+  const stamp=new Date(bars[bars.length-1].time).getTime(),closeStamp=stamp+5*60*1000,age=(Date.now()-closeStamp)/1000;
+  if(!Number.isFinite(stamp)||closeStamp-Date.now()>120*1000||age>900)throw new Error('dernière bougie clôturée trop ancienne ou date invalide');
   const closes=bars.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=bars.length-1;
   if([mac.main[i],mac.main[i-1],mac.main[i-2],mac.signal[i],mac.signal[i-1],mac.signal[i-2],r[i],r[i-1],r[i-2]].some(v=>v===null||!Number.isFinite(v)))throw new Error('indicateurs indisponibles');
   const c=monitorConditions(mac.main,mac.signal,r),state=monitorState.pairs[label]||(monitorState.pairs[label]={bearishActive:false,bullishActive:false,last:{}});
@@ -149,6 +152,7 @@ async function monitorOnePair(label,symbol){
   if(c.bullish_cross)emit('bullish_cross','RSI au-dessus de 30','Le RSI franchit 30 vers le haut tandis que le MACD monte.');
   if(c.parallel_bullish)emit('parallel_bullish','MACD parallèle haussier','Les courbes MACD bleue et rouge montent presque parallèlement, avec un écart visible qui ne se resserre pas.');
   if(c.parallel_bearish)emit('parallel_bearish','MACD parallèle baissier','Les courbes MACD bleue et rouge descendent presque parallèlement, avec un écart visible qui ne se resserre pas.');
+  persistMonitorPairs();
   evaluateDetectionHistory(label,bars);
   return label+' OK · RSI '+rv+' · '+new Date(stamp).toLocaleTimeString('fr-FR');
 }
