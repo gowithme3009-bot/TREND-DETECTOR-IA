@@ -109,3 +109,6 @@ body[data-theme="dark"] .panel{background:linear-gradient(145deg,#16243a,#111b2c
 .evaluation-chart-panel{margin:10px 0 16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0d1829}.evaluation-chart-heading{display:flex;flex-direction:column;gap:3px}.evaluation-chart-heading b{font-size:14px}.evaluation-chart-heading small,.chart-caption{font-size:11px;color:var(--muted)}.evaluation-chart svg{display:block;width:100%;height:auto;margin-top:12px;overflow:visible}.chart-label,.chart-count{font:12px system-ui,sans-serif;fill:var(--text)}.chart-count{font-weight:800}.chart-track{fill:#263650}.chart-caption{margin:9px 0 0;line-height:1.45}body[data-theme="light"] .evaluation-chart-panel{background:#f2faff;border-color:#c6e4f5}body[data-theme="light"] .chart-track{fill:#d8eaf5}
 
 .detection-timer{display:block;margin-top:8px;font-size:11px;font-weight:800;letter-spacing:.2px;color:inherit;opacity:.9}
+
+/* Outils de suivi du scan, qualité et export CSV */
+.scan-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:0 12px 12px;color:var(--cyan);font-size:12px;font-weight:700}.scan-tools button{font-size:12px}.detection-quality{display:block;margin-top:7px;font-size:10px;color:inherit;opacity:.82}body[data-theme="light"] .scan-tools{color:#0369a1}
