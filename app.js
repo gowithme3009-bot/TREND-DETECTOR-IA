@@ -289,11 +289,15 @@ async function monitorOnePair(label,symbol){
   state.last[key]=entryBar.time;
  };
  // Les croisements RSI seuls ne déclenchent plus de prédiction : seule la configuration PLUS SÛRE complète est admissible.
- if(c.zone_bullish)stage('principale_zone','RSI 30–70 ; MACD parallèle haussier ; rouge puis grande verte puis verte de confirmation','HAUSSIÈRE',bars[i],bars[i-1]);
- if(c.zone_bearish)stage('principale_zone','RSI 30–70 ; MACD parallèle baissier ; verte puis grande rouge puis rouge de confirmation','BAISSIÈRE',bars[i],bars[i-1]);
+ // Le filtre macro bloque les nouvelles prédictions pendant les annonces majeures et si le calendrier est indisponible/ancien.
+ const macroGuard=macroSignalGuard(label);
+ if(!macroGuard.blocked){
+  if(c.zone_bullish)stage('principale_zone','RSI 30–70 ; MACD parallèle haussier ; rouge puis grande verte puis verte de confirmation','HAUSSIÈRE',bars[i],bars[i-1]);
+  if(c.zone_bearish)stage('principale_zone','RSI 30–70 ; MACD parallèle baissier ; verte puis grande rouge puis rouge de confirmation','BAISSIÈRE',bars[i],bars[i-1]);
+ }
  persistMonitorPairs();
  evaluateDetectionHistory(label,bars,mac.main,mac.signal);
- return label+' OK · RSI(14) '+rv+' · clôture UTC '+new Date(closeStamp).toISOString();
+ return label+' OK · RSI(14) '+rv+' · clôture UTC '+new Date(closeStamp).toISOString()+(macroGuard.blocked?' · NOUVELLE PRÉDICTION BLOQUÉE : '+macroGuard.reason:'');
 }
 
 async function monitorTick(){
@@ -351,6 +355,20 @@ const CALENDAR_CURRENCIES=new Set(['USD','EUR','GBP','JPY','CHF','CAD','AUD','NZ
 const CALENDAR_REFRESH_MS=15*60*1000,MARKET_REFRESH_MS=60*1000;
 let calendarCache=[],calendarLoadedAt=0,marketLoadedAt=0,marketBusy=false,calendarBusy=false;
 const marketNames={'EUR/USD':'Euro / Dollar','GBP/USD':'Livre / Dollar','USD/JPY':'Dollar / Yen','AUD/USD':'Dollar australien','USD/CHF':'Dollar / Franc suisse','USD/CAD':'Dollar / Dollar canadien','NZD/USD':'Dollar néo-zélandais','XAU/USD':'Or / Dollar'};
+const PAIR_CURRENCIES={'EUR/USD':['EUR','USD'],'GBP/USD':['GBP','USD'],'USD/JPY':['USD','JPY'],'AUD/USD':['AUD','USD'],'USD/CHF':['USD','CHF'],'USD/CAD':['USD','CAD'],'NZD/USD':['NZD','USD'],'XAU/USD':['USD']};
+const MACRO_BEFORE_MS=60*60*1000,MACRO_AFTER_MS=30*60*1000,MACRO_MAX_AGE_MS=20*60*1000;
+function macroSignalGuard(pair){
+ const now=Date.now();
+ if(!calendarLoadedAt||now-calendarLoadedAt>MACRO_MAX_AGE_MS)return {blocked:true,reason:'calendrier économique non actualisé'};
+ const currencies=PAIR_CURRENCIES[pair]||[];
+ const event=calendarCache.find(item=>{
+  if(String(item.importance||'').toLowerCase()!=='high'||!currencies.includes(String(item.currency||'').toUpperCase()))return false;
+  if(item.timeMode!=='exact')return false;
+  const stamp=Date.parse(item.time||'');
+  return Number.isFinite(stamp)&&stamp>=now-MACRO_AFTER_MS&&stamp<=now+MACRO_BEFORE_MS;
+ });
+ return event?{blocked:true,reason:'annonce majeure '+event.currency+' · '+event.name}: {blocked:false,reason:''};
+}
 function safeText(tag,cls,value){const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=value==null?'':String(value);return el;}
 function formatMarketPrice(value,pair){return Number.isFinite(Number(value))?price(Number(value),pair):'—';}
 function formatPercent(value){return Number.isFinite(Number(value))?(Number(value)>0?'+':'')+Number(value).toFixed(2)+' %':'—';}
@@ -389,13 +407,17 @@ async function loadMarketVariation(){
  try{
   const rows=await Promise.all(MARKET_WATCH.map(async([pair,symbol])=>{
    try{
-    const response=await fetchWithTimeout(API+'/'+symbol+'?allowStale=true',{cache:'no-store'},15000);
-    if(!response.ok)throw new Error('HTTP '+response.status);
+    const response=await fetchWithTimeout(API+'/'+symbol+'?allowStale=false',{cache:'no-store'},15000);
+    if(!response.ok)throw new Error(response.status===404?'Cours indisponible ou âgé de plus de 5 minutes':'HTTP '+response.status);
     const q=await response.json(),stamp=Date.parse(q.timestamp||'');
     if(!Number.isFinite(Number(q.mid))||Number(q.mid)<=0)throw new Error('Cours invalide');
-    const closed=q.marketState==='closed',stale=q.stale===true||(Number.isFinite(Number(q.quoteAgeSeconds))&&Number(q.quoteAgeSeconds)>300);
-    const change=!closed&&!stale&&Number.isFinite(Number(q.dayDiffPercent))?Number(q.dayDiffPercent):null;
-    return {pair,quote:q,change,closed,stale,error:null,stamp};
+    if(!Number.isFinite(stamp))throw new Error('Horodatage de cotation absent ou invalide');
+    const ageSeconds=(Date.now()-stamp)/1000;
+    if(ageSeconds < -60)throw new Error('Horodatage de cotation dans le futur');
+    if(ageSeconds > 300 || q.stale===true || (Number.isFinite(Number(q.quoteAgeSeconds))&&Number(q.quoteAgeSeconds)>300))throw new Error('Cours ancien · actualisation stricte requise');
+    const closed=q.marketState==='closed';
+    const change=!closed&&Number.isFinite(Number(q.dayDiffPercent))?Number(q.dayDiffPercent):null;
+    return {pair,quote:q,change,closed,stale:false,error:null,stamp};
    }catch(error){return {pair,quote:null,change:null,closed:false,stale:false,error:error.message};}
   }));
   renderMarketSummary(rows);renderMarketRows(rows);
@@ -474,10 +496,14 @@ async function loadEconomicCalendar(){
 function updateMacroSafetyAlert(){
  const root=$('macro-safety-alert'),message=$('macro-safety-message');if(!root||!message)return;
  const now=Date.now(),windows=calendarCache.filter(event=>String(event.importance||'').toLowerCase()==='high'&&CALENDAR_CURRENCIES.has(String(event.currency||'').toUpperCase())).map(event=>({...event,_stamp:Date.parse(event.time||'')})).filter(event=>Number.isFinite(event._stamp)&&event._stamp>=now-30*60*1000&&event._stamp<=now+60*60*1000).sort((a,b)=>a._stamp-b._stamp);
- if(!windows.length){root.classList.remove('macro-safety-active');message.textContent='Aucune annonce à impact élevé dans les 60 prochaines minutes. Vérifie le calendrier avant chaque décision.';return;}
+ if(!windows.length){
+  root.classList.remove('macro-safety-active');
+  message.textContent=calendarLoadedAt&&now-calendarLoadedAt<=MACRO_MAX_AGE_MS?'Aucune annonce à impact élevé dans les 60 prochaines minutes. Les nouvelles prédictions restent soumises au contrôle macro.':'Calendrier non actualisé : les nouvelles prédictions sont suspendues par précaution.';
+  return;
+ }
  root.classList.add('macro-safety-active');
  const e=windows[0],when=calendarEventTime(e),mins=Math.round((e._stamp-now)/60000),timing=mins<0?'publication récente · '+Math.abs(mins)+' min':mins===0?'publication imminente':'dans '+mins+' min';
- message.textContent='PRUDENCE · '+e.currency+' · '+(e.name||'Annonce majeure')+' · '+when.label+' · '+timing+'. Évite de considérer un signal sur les instruments exposés comme confirmé sans nouvelle analyse après publication.';
+ message.textContent='PRUDENCE · '+e.currency+' · '+(e.name||'Annonce majeure')+' · '+when.label+' · '+timing+'. Les nouvelles prédictions des instruments exposés sont suspendues ; nouvelle analyse après publication.';
 }
 function startMacroModules(){
  $('refresh-market')?.addEventListener('click',loadMarketVariation);
