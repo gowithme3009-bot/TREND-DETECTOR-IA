@@ -23,7 +23,7 @@ $('auto-results').innerHTML=scans.map(x=>{const hasSignal=!x.error&&x.labels.len
 
 const DETECTOR_FLASH_WINDOW_MS=2*5*60*1000;
 function renderDetectorTimers(){
- document.querySelectorAll('.detection-row[data-signal-close]').forEach(row=>{
+ document.querySelectorAll('.flash-window[data-signal-close]').forEach(row=>{
   const close=Number(row.dataset.signalClose),elapsed=Math.max(0,Date.now()-close),minutes=Math.floor(elapsed/60000);
   const timer=row.querySelector('.detection-timer');
   if(timer)timer.textContent='Détecté depuis '+minutes+' min · '+(elapsed<DETECTOR_FLASH_WINDOW_MS?'clignotement actif':'clignotement terminé');
@@ -96,8 +96,9 @@ function renderPredictionHistory(){
  root.replaceChildren();
  const activeAll=detectionHistory.filter(x=>{
   if(x.status!=='EN COURS')return false;
+  if(x.strategy==='principale_zone')return true;
   const snap=x.snapshot||{},tf=snap.timeframes||{},score=Number(snap.score);
-  // Filtre strict : score 100/100 et accord de direction H1, M15 et M5.
+  // Filtre strict conservé pour la stratégie multi-unités.
   return score===100&&tf.H1===x.direction&&tf.M15===x.direction&&tf.M5===x.direction;
  });
  // Une seule prédiction très confirmée par paire ; les autres restent conservées et évaluées dans l'historique.
@@ -106,7 +107,8 @@ function renderPredictionHistory(){
  const count=$('predictions-count');if(count)count.textContent=String(active.length);
  if(!active.length&&!nonEvaluable.length){root.textContent='Aucun signal ne remplit actuellement le filtre strict : score 100/100 et accord H1, M15 et M5. Les signaux moins confirmés restent exclus de cette vue.';return;}
  [...active,...nonEvaluable].slice(0,50).forEach(item=>{
-  const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');
+  const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed')+(item.strategy==='principale_zone'?' zone-30-70 flash-window':'');
+  if(item.strategy==='principale_zone'){const candleStamp=new Date(item.candleTime??item.time).getTime();if(Number.isFinite(candleStamp))row.dataset.signalClose=String(candleStamp+300000);}
   const top=document.createElement('div');top.className='history-entry-top';
   const pair=document.createElement('b');pair.textContent=item.pair;
   const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'EN COURS');top.append(pair,direction);appendSafetyBadge(top,item);
