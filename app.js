@@ -571,19 +571,33 @@ async function loadEconomicCalendar(){
  if(calendarBusy||document.hidden)return;calendarBusy=true;
  const button=$('refresh-calendar');if(button)button.disabled=true;
  const status=$('calendar-status');if(status)status.textContent='Mise à jour des événements économiques…';
+ let usedFallback=false;
  try{
   const now=new Date(),from=new Date(now.getTime()-2*86400000),to=new Date(now.getTime()+7*86400000);
-  const params=new URLSearchParams({from:from.toISOString(),to:to.toISOString(),limit:'500'});
-  const response=await fetchWithTimeout(API+'/calendar?'+params.toString(),{cache:'no-store'},20000);
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const data=await response.json();if(!Array.isArray(data))throw new Error('Format du calendrier invalide');
-  calendarCache=data.filter(x=>x&&typeof x.name==='string'&&CALENDAR_CURRENCIES.has(String(x.currency||'').toUpperCase()));
+  let data=null,primaryError=null;
+  try{
+   const params=new URLSearchParams({from:from.toISOString(),to:to.toISOString(),limit:'500'});
+   const response=await fetchWithTimeout(API+'/calendar?'+params.toString(),{cache:'no-store'},20000);
+   if(!response.ok)throw new Error('HTTP '+response.status);
+   const payload=await response.json();if(!Array.isArray(payload))throw new Error('Format du calendrier historique invalide');
+   data=payload;
+  }catch(error){primaryError=error;}
+  if(!Array.isArray(data)||!data.length){
+   usedFallback=true;
+   const params=new URLSearchParams({importance:'high',limit:'200'});
+   const response=await fetchWithTimeout(API+'/calendar/upcoming?'+params.toString(),{cache:'no-store'},20000);
+   if(!response.ok)throw new Error('Flux principal : '+(primaryError?.message||'aucun événement')+' · flux de secours HTTP '+response.status);
+   const payload=await response.json();if(!Array.isArray(payload))throw new Error('Flux principal : '+(primaryError?.message||'aucun événement')+' · format du flux de secours invalide');
+   data=payload;
+  }
+  calendarCache=data.filter(x=>x&&typeof x.name==='string'&&CALENDAR_CURRENCIES.has(String(x.currency||'').toUpperCase())&&String(x.importance||'').toLowerCase()==='high');
   calendarLoadedAt=Date.now();renderCalendar();renderMacroAdvantage();updateMacroSafetyAlert();
-  if(status)status.textContent='Calendrier actualisé · '+calendarCache.length+' événements suivis · 10 événements maximum affichés · devises liées aux 8 instruments.';
-  const updated=$('calendar-updated');if(updated)updated.textContent='Source : BiQuote · calendrier agrégé de plusieurs flux macroéconomiques · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Prochaine actualisation automatique dans 15 minutes.';
+  if(status)status.textContent='Calendrier actualisé'+(usedFallback?' · flux de secours (annonces à venir uniquement)':'')+' · '+calendarCache.length+' événements suivis · 10 événements maximum affichés · devises liées aux 8 instruments.';
+  const updated=$('calendar-updated');if(updated)updated.textContent='Source : BiQuote · '+(usedFallback?'calendrier des prochaines annonces à impact élevé':'calendrier économique agrégé')+' · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Prochaine actualisation automatique dans 15 minutes.';
  }catch(error){
   if(status)status.textContent='Calendrier indisponible : '+error.message+'. Aucune donnée inventée ne sera affichée.';
   const root=$('calendar-events');if(root&&!calendarCache.length)root.replaceChildren(safeText('p','calendar-empty','Impossible de charger les événements. Réessaie avec le bouton Actualiser.'));
+  updateMacroSafetyAlert();
  }finally{calendarBusy=false;if(button)button.disabled=false;}
 }
 function updateMacroSafetyAlert(){
