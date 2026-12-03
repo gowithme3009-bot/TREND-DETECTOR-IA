@@ -367,3 +367,21 @@ body[data-theme="light"] .history-entry{box-shadow:0 4px 12px rgba(7,89,133,.05)
   html{scroll-behavior:auto}
   *,*::before,*::after{transition:none!important}
 }
+
+
+/* Galerie des stratégies pédagogiques */
+.strategy-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0 22px}
+.strategy-card{min-width:0;overflow:hidden;margin:0;padding:16px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#16243a,#111b2c);box-shadow:0 12px 30px #0002}
+.strategy-card-safe{border-top:3px solid #25d98d}
+.strategy-card-cautious{border-top:3px solid #ff647f}
+.strategy-card-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.strategy-card-heading h2{font-size:clamp(22px,3vw,30px);margin:2px 0 0;line-height:1.1}
+.strategy-card img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #294663;background:#08182d}
+.strategy-card>p{margin:12px 2px 2px;color:var(--muted);font-size:13px;line-height:1.55}
+.strategy-pill{flex:none;padding:6px 10px;border-radius:999px;font-size:10px;font-weight:850;letter-spacing:.04em}
+.safe-pill{background:#0d4937;color:#8dffca;border:1px solid #25d98d}
+.caution-pill{background:#581b2d;color:#ffc0cd;border:1px solid #ff647f}
+body[data-theme="light"] .strategy-card{background:#fff;border-color:#b9def1;box-shadow:0 8px 24px #07598512}
+body[data-theme="light"] .strategy-card>p{color:#527086}
+@media(max-width:760px){.strategy-gallery{grid-template-columns:1fr;gap:12px;margin:12px 0 18px}.strategy-card{padding:12px}.strategy-card-heading h2{font-size:23px}.strategy-card>p{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.strategy-card{transition:none}}
