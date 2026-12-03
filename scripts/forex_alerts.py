@@ -422,6 +422,29 @@ def prepare_closed_bars(raw):
     return bars
 
 
+def validate_recent_m5_continuity(bars, count=3):
+    """Refuse une séquence de confirmation dont les bougies M5 sont espacées ou manquantes."""
+    if not isinstance(count, int) or count < 2:
+        raise ValueError("count doit être un entier supérieur ou égal à 2")
+    if len(bars) < count:
+        raise RuntimeError("historique insuffisant pour vérifier la continuité M5")
+    stamps = []
+    for bar in bars[-count:]:
+        raw_time = bar.get("openTime")
+        if not isinstance(raw_time, str):
+            raise RuntimeError("horodatage M5 non ISO 8601 dans la séquence récente")
+        try:
+            parsed = datetime.fromisoformat(raw_time.replace("Z", "+00:00"))
+        except ValueError:
+            raise RuntimeError("horodatage M5 illisible dans la séquence récente")
+        if parsed.tzinfo is None:
+            raise RuntimeError("horodatage M5 sans fuseau horaire dans la séquence récente")
+        stamps.append(parsed.astimezone(timezone.utc).timestamp())
+    if any(round(stamps[i] - stamps[i - 1]) != 300 for i in range(1, len(stamps))):
+        raise RuntimeError("bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation")
+    return stamps
+
+
 def validate_latest_bar_freshness(bars, now=None):
     """Refuse les bougies M5 trop anciennes ou datées dans le futur."""
     if not bars:
@@ -467,6 +490,7 @@ def inspect_pair(symbol, label, state):
     if len(bars) < 40:
         raise RuntimeError("historique M5 insuffisant : " + str(len(bars)) + " bougies clôturées")
     validate_latest_bar_freshness(bars)
+    validate_recent_m5_continuity(bars, 3)
 
     closes = [bar["close"] for bar in bars]
     fast, slow = ema(closes, 12), ema(closes, 26)
@@ -497,7 +521,7 @@ def inspect_pair(symbol, label, state):
     state.setdefault("last_cross_above_30", "")
     state.setdefault("last_parallel_bullish", "")
     state.setdefault("last_parallel_bearish", "")
-    current_rsi = format(values_rsi[i], ".1f")
+    current_rsi = format(values_rsi[i], ".2f")
 
     # Évaluer d'abord les signaux provisoires issus de bougies antérieures.
     evaluate_pending_candidates(state, bars, macd, values_rsi, macd_signal)
@@ -515,7 +539,7 @@ def inspect_pair(symbol, label, state):
             "RSI 30-70 ; MACD parallèle baissier ; verte puis grande rouge puis rouge de confirmation",
             i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
 
-    print("Contrôle terminé : " + label + " M5, bougie clôturée " + bar_time + ", RSI " + current_rsi + ".")
+    print("Contrôle terminé : " + label + " M5, source BiQuote, bougie clôturée " + bar_time + " UTC, RSI(14) " + current_rsi + ".")
 
 
 def main():
