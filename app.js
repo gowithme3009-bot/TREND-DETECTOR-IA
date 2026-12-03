@@ -518,7 +518,7 @@ function renderCalendar(){
   const rank={low:1,medium:2,high:3}[String(event.importance||'').toLowerCase()]||0;
   if(rank<minRank)return false;
   const stamp=Date.parse(event.time||'');return Number.isFinite(stamp)&&(!upcomingOnly||stamp>=now-5*60*1000);
- }).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).slice(0,100);
+ }).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).slice(0,10);
  if(!rows.length){root.append(safeText('p','calendar-empty','Aucun événement correspondant aux filtres dans la période chargée.'));return;}
  rows.forEach(event=>{
   const time=calendarEventTime(event),card=safeText('article','calendar-event '+(event.importance==='high'?'impact-high':event.importance==='medium'?'impact-medium':'impact-low'),'');
@@ -549,7 +549,7 @@ async function loadEconomicCalendar(){
   const data=await response.json();if(!Array.isArray(data))throw new Error('Format du calendrier invalide');
   calendarCache=data.filter(x=>x&&typeof x.name==='string'&&CALENDAR_CURRENCIES.has(String(x.currency||'').toUpperCase()));
   calendarLoadedAt=Date.now();renderCalendar();renderMacroAdvantage();updateMacroSafetyAlert();
-  if(status)status.textContent='Calendrier actualisé · '+calendarCache.length+' événements suivis · devises liées aux 8 instruments.';
+  if(status)status.textContent='Calendrier actualisé · '+calendarCache.length+' événements suivis · 10 événements maximum affichés · devises liées aux 8 instruments.';
   const updated=$('calendar-updated');if(updated)updated.textContent='Source : BiQuote · calendrier agrégé de plusieurs flux macroéconomiques · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Prochaine actualisation automatique dans 15 minutes.';
  }catch(error){
   if(status)status.textContent='Calendrier indisponible : '+error.message+'. Aucune donnée inventée ne sera affichée.';
