@@ -147,71 +147,45 @@ class TestForexAlertConditions(unittest.TestCase):
     def _series(self, main_tail, signal_tail):
         return ([-0.5] * 17 + main_tail, [-0.6] * 17 + signal_tail)
 
-    def test_parallel_bullish_in_all_three_rsi_zones(self):
+    def test_zone_bullish_requires_red_then_larger_green_then_green(self):
         main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
-        for values in ([32, 40, 48], [52, 60, 68]):
-            with self.subTest(rsi=values):
-                self.assertTrue(detect_conditions(main, values, signal)["parallel_bullish"])
+        bars = [
+            {"open": 1.20, "close": 1.10},
+            {"open": 1.10, "close": 1.25},
+            {"open": 1.25, "close": 1.30},
+        ]
+        result = detect_conditions(main, [42, 45, 48], signal, bars)
+        self.assertTrue(result["zone_bullish"])
+        self.assertFalse(result["zone_bearish"])
 
-    def test_parallel_bearish_in_all_three_rsi_zones(self):
+    def test_zone_bearish_requires_green_then_larger_red_then_red(self):
         main, signal = self._series([0.4, 0.2, 0.0], [0.6, 0.4, 0.2])
-        for values in ([68, 60, 52], [48, 40, 32]):
-            with self.subTest(rsi=values):
-                self.assertTrue(detect_conditions(main, values, signal)["parallel_bearish"])
+        bars = [
+            {"open": 1.10, "close": 1.20},
+            {"open": 1.20, "close": 1.05},
+            {"open": 1.05, "close": 1.00},
+        ]
+        result = detect_conditions(main, [58, 55, 52], signal, bars)
+        self.assertTrue(result["zone_bearish"])
+        self.assertFalse(result["zone_bullish"])
 
-    def test_parallel_rule_requires_rsi_to_move_in_macd_direction(self):
+    def test_zone_pattern_rejects_rsi_outside_30_70(self):
         main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
-        self.assertFalse(detect_conditions(main, [48, 44, 46], signal)["parallel_bullish"])
-        self.assertFalse(detect_conditions(main, [68, 64, 66], signal)["parallel_bearish"])
+        bars = [
+            {"open": 1.20, "close": 1.10},
+            {"open": 1.10, "close": 1.25},
+            {"open": 1.25, "close": 1.30},
+        ]
+        self.assertFalse(detect_conditions(main, [72, 73, 74], signal, bars)["zone_bullish"])
 
-    def test_parallel_macd_rising_with_visible_stable_gap(self):
+    def test_zone_pattern_rejects_first_green_not_longer_than_previous_red(self):
         main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
-        result = detect_conditions(main, [42, 44, 46], signal)
-        self.assertTrue(result["parallel_bullish"])
-        self.assertFalse(result["parallel_bearish"])
-
-    def test_parallel_macd_falling_with_visible_stable_gap(self):
-        main, signal = self._series([0.4, 0.2, 0.0], [0.6, 0.4, 0.2])
-        result = detect_conditions(main, [65, 63, 61], signal)
-        self.assertTrue(result["parallel_bearish"])
-        self.assertFalse(result["parallel_bullish"])
-
-    def test_parallel_rule_rejects_curve_touch_or_crossover(self):
-        # Les courbes se croisent entre les trois points : aucune alerte parallèle.
-        main, signal = self._series([-0.4, -0.2, 0.0], [-0.2, -0.4, -0.6])
-        result = detect_conditions(main, [42, 44, 46], signal)
-        self.assertFalse(result["parallel_bullish"])
-        self.assertFalse(result["parallel_bearish"])
-
-    def test_parallel_rule_rejects_curves_touching(self):
-        main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.2, 0.2])
-        result = detect_conditions(main, [42, 44, 46], signal)
-        self.assertFalse(result["parallel_bullish"])
-        self.assertFalse(result["parallel_bearish"])
-
-    def test_parallel_rule_rejects_gap_too_small(self):
-        main, signal = self._series([-0.4, -0.2, 0.0], [-0.401, -0.201, -0.001])
-        result = detect_conditions(main, [42, 44, 46], signal)
-        self.assertFalse(result["parallel_bullish"])
-
-    def test_parallel_rule_rejects_closing_gap(self):
-        main, signal = self._series([-0.4, -0.2, 0.0], [-0.7, -0.45, -0.2])
-        result = detect_conditions(main, [42, 44, 46], signal)
-        self.assertFalse(result["parallel_bullish"])
-
-    def test_parallel_rule_rejects_rsi_outside_30_70(self):
-        main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
-        result = detect_conditions(main, [72, 73, 74], signal)
-        self.assertFalse(result["parallel_bullish"])
-
-    def test_parallel_rule_rejects_different_slopes(self):
-        main, signal = self._series([-0.4, -0.2, 0.0], [-0.8, -0.4, 0.0])
-        result = detect_conditions(main, [42, 44, 46], signal)
-        self.assertFalse(result["parallel_bullish"])
-
-    def test_requires_three_values(self):
-        with self.assertRaises(ValueError):
-            detect_conditions([1, 2], [20, 25])
+        bars = [
+            {"open": 1.20, "close": 1.10},
+            {"open": 1.10, "close": 1.15},
+            {"open": 1.15, "close": 1.20},
+        ]
+        self.assertFalse(detect_conditions(main, [42, 45, 48], signal, bars)["zone_bullish"])
 
 
 class TestThirdCandleOutcome(unittest.TestCase):
@@ -264,14 +238,21 @@ class TestThirdCandleOutcome(unittest.TestCase):
             ("GAGNÉE", 1.0970),
         )
 
-    def test_secondary_strategy_uses_third_close_vs_entry(self):
+    def test_zone_main_strategy_uses_third_candle_after_second_confirmation(self):
+        bars = [
+            {"open": 1.20, "high": 1.21, "low": 1.09, "close": 1.10},
+            {"open": 1.10, "high": 1.26, "low": 1.09, "close": 1.25},
+            {"open": 1.25, "high": 1.31, "low": 1.24, "close": 1.30},
+            {"open": 1.30, "high": 1.36, "low": 1.29, "close": 1.34},
+        ]
         candidate = {
-            "direction": "BAISSIÈRE", "strategy": "secondaire",
-            "start_index": 0, "entry_price": 1.1010,
+            "direction": "HAUSSIÈRE", "strategy": "principale_zone",
+            "start_index": 1, "entry_price": 1.30, "rsi": 50,
         }
         self.assertEqual(
-            candidate_result(candidate, self.bars, self.macd, self.rsi, self.signal),
-            ("PERDUE", 1.1040),
+            candidate_result(candidate, bars, [-0.5, -0.4, -0.2, 0.0],
+                             [35, 40, 45, 48], [-0.6, -0.6, -0.4, -0.2]),
+            ("GAGNÉE", 1.34),
         )
 
     def test_waits_until_third_candle_is_closed(self):
