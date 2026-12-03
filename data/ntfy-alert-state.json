@@ -61,19 +61,7 @@
     "last_cross_above_30": "",
     "last_parallel_bullish": "",
     "last_parallel_bearish": "",
-    "pending_candidates": [
-      {
-        "key": "main_bearish",
-        "label": "USD/CAD",
-        "direction": "BAISSIÈRE",
-        "strategy": "principale",
-        "rule": "RSI franchit 70 vers le bas ; bougie 1 plus grand corps rouge ; bougie 2 rouge + MACD parallèle",
-        "start_index": 99,
-        "start_time": "2026-12-03T03:50:00Z",
-        "entry_price": 1.425915,
-        "rsi": null
-      }
-    ],
+    "pending_candidates": [],
     "secondary_bullish_active": false,
     "secondary_bearish_active": false
   },
