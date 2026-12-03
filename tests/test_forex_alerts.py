@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 
-from scripts.forex_alerts import active_prediction_conditions, candidate_confirmation_status, candidate_result, detect_conditions, prepare_closed_bars, validate_latest_bar_freshness
+from scripts.forex_alerts import active_prediction_conditions, candidate_confirmation_status, candidate_result, detect_conditions, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
 
 
 
@@ -30,6 +30,34 @@ class TestActivePredictionStrategy(unittest.TestCase):
             "zone_bearish": True,
         })
         self.assertEqual(active, {"bullish": False, "bearish": True})
+
+
+class TestRecentM5Continuity(unittest.TestCase):
+    def test_accepts_three_consecutive_closed_m5_bars(self):
+        bars = [
+            {"openTime": "2026-12-03T11:45:00Z"},
+            {"openTime": "2026-12-03T11:50:00Z"},
+            {"openTime": "2026-12-03T11:55:00Z"},
+        ]
+        self.assertEqual(len(validate_recent_m5_continuity(bars)), 3)
+
+    def test_rejects_missing_m5_interval(self):
+        bars = [
+            {"openTime": "2026-12-03T11:40:00Z"},
+            {"openTime": "2026-12-03T11:50:00Z"},
+            {"openTime": "2026-12-03T11:55:00Z"},
+        ]
+        with self.assertRaisesRegex(RuntimeError, "bougies M5 manquantes"):
+            validate_recent_m5_continuity(bars)
+
+    def test_rejects_timezone_missing_in_recent_bars(self):
+        bars = [
+            {"openTime": "2026-12-03T11:45:00Z"},
+            {"openTime": "2026-12-03T11:50:00Z"},
+            {"openTime": "2026-12-03T11:55:00"},
+        ]
+        with self.assertRaisesRegex(RuntimeError, "sans fuseau horaire"):
+            validate_recent_m5_continuity(bars)
 
 
 class TestClosedBarFreshness(unittest.TestCase):
