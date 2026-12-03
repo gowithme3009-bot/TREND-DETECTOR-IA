@@ -12,7 +12,18 @@
   <div class="header-actions"><button id="theme-toggle" class="theme-toggle" type="button">☀ Mode clair</button><div class="status"><i></i> DÉMO</div></div>
 </header>
 <main>
-  <section class="strategy-visual panel"><img src="assets/parallel-strategy.svg" alt="Illustration premium : parallèle MACD et RSI confirmé sur trois bougies M5"></section>
+  <section class="strategy-gallery" aria-label="Illustrations des deux stratégies">
+    <article class="strategy-card strategy-card-safe">
+      <div class="strategy-card-heading"><div><p class="eyebrow">STRATÉGIE PRINCIPALE</p><h2>Plus sûre</h2></div><span class="strategy-pill safe-pill">Sélective</span></div>
+      <img src="assets/strategie-plus-sure.svg" alt="Schéma de la stratégie plus sûre : RSI franchit 30 vers le haut, deux bougies haussières de confirmation, MACD parallèle à la hausse, résultat à la troisième bougie">
+      <p>Deux bougies de confirmation dans le même sens. Le résultat est évalué à la clôture de la troisième bougie.</p>
+    </article>
+    <article class="strategy-card strategy-card-cautious">
+      <div class="strategy-card-heading"><div><p class="eyebrow">STRATÉGIE SECONDAIRE</p><h2>Moins sûre</h2></div><span class="strategy-pill caution-pill">Plus risquée</span></div>
+      <img src="assets/strategie-moins-sure.svg" alt="Schéma de la stratégie moins sûre : inversion de polarité, RSI dans la zone 30 à 70, confirmations et MACD parallèle, résultat à la troisième bougie">
+      <p>Une configuration plus permissive avec inversion de polarité. Son signal est moins fiable.</p>
+    </article>
+  </section>
   <section class="panel controls simple-controls">
     <div><p class="eyebrow">SCAN AUTOMATIQUE</p><h3>7 paires Forex · M5</h3></div>
     <label>Coût estimé (pips)<input id="cost" type="number" min="0" max="10" step="0.1" value="1.2"></label>
