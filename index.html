@@ -23,6 +23,8 @@
       <a class="side-link" href="#predictions-panel"><span>◷</span> Prédictions en cours</a>
       <a class="side-link" href="#history-panel"><span>▤</span> Historique</a>
       <a class="side-link" href="#surveillance"><span>◉</span> Surveillance</a>
+      <a class="side-link" href="#market-variation"><span>↕</span> Variation du marché</a>
+      <a class="side-link" href="#economic-calendar"><span>▦</span> Calendrier économique</a>
     </nav>
     <div class="sidebar-note"><span class="pulse-dot"></span><b>Laboratoire actif</b><small>Analyse éducative · M5</small></div>
     <div class="sidebar-foot">Analyse · Vérifie · Confirme<br><span>Aucun ordre n'est exécuté</span></div>
@@ -87,6 +89,38 @@
         <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Contrôle continu des 8 instruments</h3></div>
         <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
         <p id="monitor-log" class="muted">Vérification M5 toutes les 5 minutes · aucun bouton à activer.</p>
+      </section>
+
+      
+      <section class="panel market-panel" id="market-variation">
+        <div class="section-head">
+          <div><p class="eyebrow">MARCHÉ · DONNÉES DE COURS</p><h3>Variation du marché</h3><small class="muted">Variation depuis l'ouverture journalière · 8 instruments surveillés</small></div>
+          <button id="refresh-market" class="secondary" type="button">↻ Actualiser</button>
+        </div>
+        <div class="market-summary" id="market-summary" aria-live="polite">Chargement des cotations…</div>
+        <div class="market-table-wrap">
+          <table class="market-table">
+            <thead><tr><th>Instrument</th><th>Dernier prix</th><th>Variation jour</th><th>Amplitude jour</th><th>État du marché</th></tr></thead>
+            <tbody id="market-rows"><tr><td colspan="5">Chargement des données de marché…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="data-footnote" id="market-updated">Source : BiQuote · En attente de la première mise à jour.</p>
+      </section>
+
+      <section class="panel calendar-panel" id="economic-calendar">
+        <div class="section-head">
+          <div><p class="eyebrow">MACROÉCONOMIE · ÉVÉNEMENTS PLANIFIÉS</p><h3>Calendrier économique</h3><small class="muted">Événements USD, EUR, GBP, JPY, CHF, CAD, AUD et NZD</small></div>
+          <button id="refresh-calendar" class="secondary" type="button">↻ Actualiser</button>
+        </div>
+        <div class="calendar-toolbar">
+          <span class="calendar-zone">Heures affichées : Madagascar (UTC+3)</span>
+          <label for="calendar-impact">Impact minimum</label>
+          <select id="calendar-impact"><option value="high">Élevé</option><option value="medium" selected>Moyen et élevé</option><option value="low">Tous les impacts</option></select>
+          <label class="calendar-toggle"><input type="checkbox" id="calendar-upcoming-only" checked> À venir uniquement</label>
+        </div>
+        <div id="calendar-status" class="statusline" role="status">Chargement du calendrier économique…</div>
+        <div id="calendar-events" class="calendar-events" aria-live="polite"><p>Récupération des événements…</p></div>
+        <p class="data-footnote" id="calendar-updated">Source : BiQuote (calendrier agrégé) · Horaires convertis en heure de Madagascar.</p>
       </section>
 
       <div hidden aria-hidden="true">
