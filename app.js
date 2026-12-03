@@ -161,7 +161,7 @@ function evaluateDetectionHistory(pair,bars,macd,signal){
    const pb=previous.close-previous.open,fb=first.close-first.open,sb=second.close-second.open;
    const candles=item.direction==='HAUSSIÈRE'?pb<0&&fb>Math.abs(pb)&&sb>0:pb>0&&fb<0&&Math.abs(fb)>pb&&sb<0;
    const m0=macd[start-1],m1=macd[start],m2=macd[start+1],s0=signal[start-1],s1=signal[start],s2=signal[start+1];
-   const parallel=(a,b,x,y,dir)=>{const signDir=dir==='HAUSSIÈRE'?1:-1,ma=b-a,sa=y-x;return signDir*ma>0&&signDir*sa>0&&Math.abs(ma-sa)<=.25*Math.max(Math.abs(ma),Math.abs(sa))&&(a-x)!==0&&(b-y)!==0&&(a-x)*(b-y)>0&&Math.abs(b-y)>=Math.abs(a-x);};
+   const parallel=(a,b,x,y,dir)=>{const signDir=dir==='HAUSSIÈRE'?1:-1,ma=b-a,sa=y-x;return signDir*ma>0&&signDir*sa>0&&Math.abs(ma-sa)<=.25*Math.max(Math.abs(ma),Math.abs(sa))&&(a-x)!==0&&(b-y)!==0&&(a-x)*(b-y)>0&&Math.abs(b-y)+Math.max(Math.abs(a-x),1)*1e-9>=Math.abs(a-x);};
    if(!(candles&&Number(item.rsi)>=30&&Number(item.rsi)<=70&&parallel(m0,m1,s0,s1,item.direction)&&parallel(m1,m2,s1,s2,item.direction))){changed=true;continue;}
   }else if(item.strategy==='principale'){
    const previous=bars[start],first=bars[start+1],second=bars[start+2];
@@ -248,7 +248,7 @@ function monitorConditions(main,signal,r,bars=[]){
   const gaps=m.map((v,i)=>v-ss[i]),absGaps=gaps.map(Math.abs);
   const noCross=gaps.every(v=>v>0)||gaps.every(v=>v<0);
   const scaleValues=main.slice(-20).filter(v=>v!==null),scale=scaleValues.length?Math.max(...scaleValues)-Math.min(...scaleValues):0;
-  const visibleGap=scale>0&&absGaps[2]>=.10*scale,gapNotClosing=absGaps[2]>=absGaps[1]&&absGaps[1]>=absGaps[0];
+  const visibleGap=scale>0&&absGaps[2]>=.10*scale,gapNotClosing=absGaps[2]+Math.max(absGaps[1],1)*1e-9>=absGaps[1]&&absGaps[1]+Math.max(absGaps[0],1)*1e-9>=absGaps[0];
   const [previous,first,second]=bars.slice(-3);
   const prevBody=previous.close-previous.open,firstBody=first.close-first.open,secondBody=second.close-second.open;
   const common=rr[2]>=30&&rr[2]<=70&&noCross&&visibleGap&&gapNotClosing;
