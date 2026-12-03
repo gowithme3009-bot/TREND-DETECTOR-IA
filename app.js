@@ -301,6 +301,8 @@ async function monitorOnePair(label,symbol){
 }
 
 async function monitorTick(){
+  // Charger le calendrier avant le premier scan : évite un faux blocage au démarrage de la page.
+  if(!calendarLoadedAt&&!calendarBusy)await loadEconomicCalendar();
   const results=await Promise.all(Object.entries(monitorPairs).map(async ([label,symbol])=>{
     try{return {label,ok:true,message:await monitorOnePair(label,symbol)};}
     catch(e){return {label,ok:false,message:e.message};}
