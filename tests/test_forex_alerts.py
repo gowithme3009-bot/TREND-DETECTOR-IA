@@ -1,8 +1,35 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 
-from scripts.forex_alerts import candidate_confirmation_status, candidate_result, detect_conditions, prepare_closed_bars, validate_latest_bar_freshness
+from scripts.forex_alerts import active_prediction_conditions, candidate_confirmation_status, candidate_result, detect_conditions, prepare_closed_bars, validate_latest_bar_freshness
 
+
+
+class TestActivePredictionStrategy(unittest.TestCase):
+    def test_rsi_cross_alone_never_activates_prediction(self):
+        active = active_prediction_conditions({
+            "bullish_cross": True,
+            "bearish_cross": True,
+            "zone_bullish": False,
+            "zone_bearish": False,
+        })
+        self.assertEqual(active, {"bullish": False, "bearish": False})
+
+    def test_only_complete_safer_bullish_pattern_activates(self):
+        active = active_prediction_conditions({
+            "bullish_cross": False,
+            "zone_bullish": True,
+            "zone_bearish": False,
+        })
+        self.assertEqual(active, {"bullish": True, "bearish": False})
+
+    def test_only_complete_safer_bearish_pattern_activates(self):
+        active = active_prediction_conditions({
+            "bearish_cross": False,
+            "zone_bullish": False,
+            "zone_bearish": True,
+        })
+        self.assertEqual(active, {"bullish": False, "bearish": True})
 
 
 class TestClosedBarFreshness(unittest.TestCase):
