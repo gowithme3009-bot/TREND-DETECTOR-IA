@@ -493,15 +493,8 @@ def inspect_pair(symbol, label, state):
     # Évaluer d'abord les signaux provisoires issus de bougies antérieures.
     evaluate_pending_candidates(state, bars, macd, values_rsi, macd_signal)
 
-    # STRATÉGIE PRINCIPALE : franchissement RSI 30/70, puis deux bougies de validation.
-    if conditions["bullish_cross"]:
-        stage_candidate(state, "main_bullish_" + str(bar_time), label, "HAUSSIÈRE", "principale",
-            "RSI franchit 30 vers le haut ; bougie 1 plus grand corps vert ; bougie 2 verte + MACD parallèle",
-            i, bars)
-    if conditions["bearish_cross"]:
-        stage_candidate(state, "main_bearish_" + str(bar_time), label, "BAISSIÈRE", "principale",
-            "RSI franchit 70 vers le bas ; bougie 1 plus grand corps rouge ; bougie 2 rouge + MACD parallèle",
-            i, bars)
+    # Les croisements RSI seuls sont conservés comme métriques descriptives,
+    # mais ne déclenchent plus de prédiction. Seule la stratégie PLUS SÛRE ci-dessous est active.
 
     # Configuration principale complémentaire en zone RSI 30-70.
     if conditions["zone_bullish"]:
