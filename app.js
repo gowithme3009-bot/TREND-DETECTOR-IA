@@ -247,6 +247,35 @@ function monitorMacdSignal(closes){
   valid.forEach((x,j)=>signal[x.i]=sigValues[j]);
   return {main,signal};
 }
+function timeframeBias(bars){
+ const closes=bars.map(x=>x.close),e20=ema(closes,20),e50=ema(closes,50),rv=rsi(closes,14),i=bars.length-1;
+ if(i<50||e20[i]===null||e50[i]===null||rv[i]===null)throw new Error('indicateurs multi-unités insuffisants');
+ const up=e20[i]>e50[i]&&bars[i].close>e20[i]&&rv[i]>=50;
+ const down=e20[i]<e50[i]&&bars[i].close<e20[i]&&rv[i]<=50;
+ return {direction:up?'HAUSSIÈRE':down?'BAISSIÈRE':'NEUTRE',rsi:rv[i],close:bars[i].close};
+}
+async function fetchMonitorTimeframe(symbol,interval,stepMs){
+ const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval='+interval+'&limit=220',{cache:'no-store'});
+ if(!response.ok)throw new Error(interval+' HTTP '+response.status);
+ const data=await response.json();if(!Array.isArray(data.bars))throw new Error(interval+' : format OHLC invalide');
+ const bars=data.bars.filter(q=>q.isOpen===false&&isValidOHLCBar(q))
+  .map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close}))
+  .sort((a,b)=>new Date(a.time)-new Date(b.time));
+ if(new Set(bars.map(x=>new Date(x.time).getTime())).size!==bars.length)throw new Error(interval+' : bougies dupliquées');
+ if(bars.length<60)throw new Error(interval+' : historique insuffisant');
+ const stamps=bars.slice(-3).map(x=>new Date(x.time).getTime());
+ if(stamps.some(x=>!Number.isFinite(x))||stamps[1]-stamps[0]!==stepMs||stamps[2]-stamps[1]!==stepMs)throw new Error(interval+' : continuité des bougies invalide');
+ const closeStamp=stamps[2]+stepMs,age=(Date.now()-closeStamp)/1000;
+ if(closeStamp-Date.now()>120000||age>stepMs/1000*2.5)throw new Error(interval+' : dernière clôture trop ancienne');
+ return bars;
+}
+function multiTimeframeScore(h1,m15,m5){
+ const direction=h1.direction!=='NEUTRE'?h1.direction:m15.direction!=='NEUTRE'?m15.direction:m5.direction;
+ if(direction==='NEUTRE')return {direction,score:0,detail:'Aucune direction commune'};
+ const points=(bias,max)=>bias.direction===direction?max:bias.direction==='NEUTRE'?max/2:0;
+ const h=points(h1,40),m=points(m15,35),l=points(m5,25);
+ return {direction,score:Math.round(h+m+l),detail:'H1 '+h+'/40 · M15 '+m+'/35 · M5 '+l+'/25'};
+}
 function monitorConditions(main,signal,r,bars=[]){
  const m=main.slice(-3),rr=r.slice(-3),ss=signal.slice(-3);
  const result={bearish_cross:rr[1]>=70&&rr[2]<70,bullish_cross:rr[1]<=30&&rr[2]>30,zone_bullish:false,zone_bearish:false};
@@ -267,37 +296,33 @@ function monitorConditions(main,signal,r,bars=[]){
  return result;
 }
 async function monitorOnePair(label,symbol){
- const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval=5m&limit=100',{cache:'no-store'});
- if(!response.ok)throw new Error('HTTP '+response.status);
- const data=await response.json();if(!Array.isArray(data.bars))throw new Error('format OHLC invalide');
- const bars=data.bars.filter(q=>q.isOpen===false&&isValidOHLCBar(q))
-  .map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close})).sort((a,b)=>new Date(a.time)-new Date(b.time));
- if(new Set(bars.map(bar=>new Date(bar.time).getTime())).size!==bars.length)throw new Error('bougies M5 dupliquées');
- validateRecentM5Continuity(bars,3);
+ const [m5Bars,m15Bars,h1Bars]=await Promise.all([
+  fetchMonitorTimeframe(symbol,'5m',300000),
+  fetchMonitorTimeframe(symbol,'15m',900000),
+  fetchMonitorTimeframe(symbol,'1h',3600000)
+ ]);
+ const bars=m5Bars;
  if(bars.length<40)throw new Error('historique M5 insuffisant');
  const stamp=new Date(bars[bars.length-1].time).getTime(),closeStamp=stamp+5*60*1000,age=(Date.now()-closeStamp)/1000;
  if(!Number.isFinite(stamp)||closeStamp-Date.now()>120*1000||age>900)throw new Error('dernière bougie clôturée trop ancienne ou date invalide');
  const closes=bars.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=bars.length-1;
  if([mac.main[i],mac.main[i-1],mac.main[i-2],mac.signal[i],mac.signal[i-1],mac.signal[i-2],r[i],r[i-1],r[i-2]].some(v=>v===null||!Number.isFinite(v)))throw new Error('indicateurs indisponibles');
  const c=monitorConditions(mac.main,mac.signal,r,bars),state=monitorState.pairs[label]||(monitorState.pairs[label]={last:{}});
- const barTime=bars[i].time,rv=r[i].toFixed(2);
- const stage=(strategy,rule,direction,entryBar=bars[i],startBar=entryBar)=>{
-  const key=strategy+'_'+direction+'_'+entryBar.time;
-  if(state.last[key]===entryBar.time)return;
-  saveDetection(label,rule,direction,r[i],startBar.time,entryBar.close,strategy);
-  monitorNotify(label+' M5 — prédiction '+direction,'Stratégie principale. '+rule+'. Entrée de référence : '+entryBar.close+'. Évaluation à la clôture de la troisième bougie de la configuration. Aucun ordre envoyé.');
-  state.last[key]=entryBar.time;
+ const rv=r[i].toFixed(2),h1=timeframeBias(h1Bars),m15=timeframeBias(m15Bars),m5=timeframeBias(m5Bars);
+ const scored=multiTimeframeScore(h1,m15,m5),direction=scored.direction,score=scored.score;
+ const stage=(rule,signalDirection)=>{
+  const strategy='multi_tf_75',key=strategy+'_'+signalDirection+'_'+bars[i].time;
+  if(state.last[key]===bars[i].time)return;
+  const detail='Score '+score+'/100 (seuil 75) · '+scored.detail+' · RSI M5 '+rv+' · alignement M5/M15/H1';
+  saveDetection(label,detail,signalDirection,r[i],bars[i].time,bars[i].close,strategy,{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
+  monitorNotify(label+' — prédiction '+signalDirection+' · '+score+'/100',detail+'. Référence M5 : '+bars[i].close+'. Aucun ordre envoyé.');
+  state.last[key]=bars[i].time;
  };
- // Les croisements RSI seuls ne déclenchent plus de prédiction : seule la configuration PLUS SÛRE complète est admissible.
- // Le filtre macro bloque les nouvelles prédictions pendant les annonces majeures et si le calendrier est indisponible/ancien.
  const macroGuard=macroSignalGuard(label);
- if(!macroGuard.blocked){
-  if(c.zone_bullish)stage('principale_zone','RSI 30–70 ; MACD parallèle haussier ; rouge puis grande verte puis verte de confirmation','HAUSSIÈRE',bars[i],bars[i-1]);
-  if(c.zone_bearish)stage('principale_zone','RSI 30–70 ; MACD parallèle baissier ; verte puis grande rouge puis rouge de confirmation','BAISSIÈRE',bars[i],bars[i-1]);
- }
+ if(!macroGuard.blocked&&score>=75&&direction!=='NEUTRE')stage(scored.detail,direction);
  persistMonitorPairs();
  evaluateDetectionHistory(label,bars,mac.main,mac.signal);
- return label+' OK · RSI(14) '+rv+' · clôture UTC '+new Date(closeStamp).toISOString()+(macroGuard.blocked?' · NOUVELLE PRÉDICTION BLOQUÉE : '+macroGuard.reason:'');
+ return label+' OK · score '+score+'/100 · H1 '+h1.direction+' · M15 '+m15.direction+' · M5 '+m5.direction+(score>=75?' · seuil atteint':' · seuil 75 non atteint')+(macroGuard.blocked?' · PRÉDICTION BLOQUÉE : '+macroGuard.reason:'');
 }
 
 async function monitorTick(){
