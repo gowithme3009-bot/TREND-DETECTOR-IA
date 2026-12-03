@@ -176,7 +176,7 @@ def _parallel_pair(main_prev, main_now, signal_prev, signal_now, direction):
     return (
         previous_gap != 0 and current_gap != 0
         and previous_gap * current_gap > 0
-        and abs(current_gap) >= abs(previous_gap)
+        and abs(current_gap) + max(abs(previous_gap), 1.0) * 1e-9 >= abs(previous_gap)
     )
 
 
