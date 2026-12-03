@@ -151,10 +151,19 @@ function evaluateDetectionHistory(pair,bars,macd,signal){
   if(item.pair!==pair||item.status!=='EN COURS'||!item.strategy){keep.push(item);continue;}
   const start=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());
   if(start<0){keep.push(item);continue;}
-  const resultIndex=start+3;
+  const zonePattern=item.strategy==='principale_zone';
+  const resultIndex=start+(zonePattern?2:3);
   if(resultIndex>=bars.length){keep.push(item);continue;}
   const sign=item.direction==='HAUSSIÈRE'?1:-1;
-  if(item.strategy==='principale'){
+  if(zonePattern){
+   if(start<1){changed=true;continue;}
+   const previous=bars[start-1],first=bars[start],second=bars[start+1];
+   const pb=previous.close-previous.open,fb=first.close-first.open,sb=second.close-second.open;
+   const candles=item.direction==='HAUSSIÈRE'?pb<0&&fb>Math.abs(pb)&&sb>0:pb>0&&fb<0&&Math.abs(fb)>pb&&sb<0;
+   const m0=macd[start-1],m1=macd[start],m2=macd[start+1],s0=signal[start-1],s1=signal[start],s2=signal[start+1];
+   const parallel=(a,b,x,y,dir)=>{const signDir=dir==='HAUSSIÈRE'?1:-1,ma=b-a,sa=y-x;return signDir*ma>0&&signDir*sa>0&&Math.abs(ma-sa)<=.25*Math.max(Math.abs(ma),Math.abs(sa))&&(a-x)!==0&&(b-y)!==0&&(a-x)*(b-y)>0&&Math.abs(b-y)>=Math.abs(a-x);};
+   if(!(candles&&Number(item.rsi)>=30&&Number(item.rsi)<=70&&parallel(m0,m1,s0,s1,item.direction)&&parallel(m1,m2,s1,s2,item.direction))){changed=true;continue;}
+  }else if(item.strategy==='principale'){
    const previous=bars[start],first=bars[start+1],second=bars[start+2];
    const tolerance=Math.max(Math.abs(previous.close)*1e-8,1e-10);
    const extremes=item.direction==='HAUSSIÈRE'
@@ -229,25 +238,25 @@ function monitorMacdSignal(closes){
   valid.forEach((x,j)=>signal[x.i]=sigValues[j]);
   return {main,signal};
 }
-function monitorConditions(main,signal,r){
- const n=main.length,m=main.slice(-3),rr=r.slice(-3),ss=signal.slice(-3);
- const result={bearish_cross:rr[1]>=70&&rr[2]<70,bullish_cross:rr[1]<=30&&rr[2]>30,parallel_bullish:false,parallel_bearish:false};
- if(n>=20&&ss.every(v=>v!==null)){
+function monitorConditions(main,signal,r,bars=[]){
+ const m=main.slice(-3),rr=r.slice(-3),ss=signal.slice(-3);
+ const result={bearish_cross:rr[1]>=70&&rr[2]<70,bullish_cross:rr[1]<=30&&rr[2]>30,zone_bullish:false,zone_bearish:false};
+ if(m.length===3&&ss.length===3&&ss.every(v=>v!==null)&&bars.length>=3){
   const mainSlopes=[m[1]-m[0],m[2]-m[1]],signalSlopes=[ss[1]-ss[0],ss[2]-ss[1]];
-  const sameUp=mainSlopes.every((v,i)=>v>0&&signalSlopes[i]>0),sameDown=mainSlopes.every((v,i)=>v<0&&signalSlopes[i]<0);
-  const parallel=mainSlopes.every((v,i)=>Math.max(Math.abs(v),Math.abs(signalSlopes[i]))>0&&Math.abs(v-signalSlopes[i])<=.25*Math.max(Math.abs(v),Math.abs(signalSlopes[i])));
+  const parallelUp=mainSlopes.every((v,i)=>v>0&&signalSlopes[i]>0&&Math.max(Math.abs(v),Math.abs(signalSlopes[i]))>0&&Math.abs(v-signalSlopes[i])<=.25*Math.max(Math.abs(v),Math.abs(signalSlopes[i])));
+  const parallelDown=mainSlopes.every((v,i)=>v<0&&signalSlopes[i]<0&&Math.max(Math.abs(v),Math.abs(signalSlopes[i]))>0&&Math.abs(v-signalSlopes[i])<=.25*Math.max(Math.abs(v),Math.abs(signalSlopes[i])));
   const gaps=m.map((v,i)=>v-ss[i]),absGaps=gaps.map(Math.abs);
   const noCross=gaps.every(v=>v>0)||gaps.every(v=>v<0);
   const scaleValues=main.slice(-20).filter(v=>v!==null),scale=scaleValues.length?Math.max(...scaleValues)-Math.min(...scaleValues):0;
   const visibleGap=scale>0&&absGaps[2]>=.10*scale,gapNotClosing=absGaps[2]>=absGaps[1]&&absGaps[1]>=absGaps[0];
-  const rsiRising=rr[0]<rr[1]&&rr[1]<rr[2],rsiFalling=rr[0]>rr[1]&&rr[1]>rr[2];
-  const inZone=rr[2]>=30&&rr[2]<=70;
-  result.parallel_bullish=inZone&&rsiRising&&sameUp&&parallel&&noCross&&visibleGap&&gapNotClosing;
-  result.parallel_bearish=inZone&&rsiFalling&&sameDown&&parallel&&noCross&&visibleGap&&gapNotClosing;
+  const [previous,first,second]=bars.slice(-3);
+  const prevBody=previous.close-previous.open,firstBody=first.close-first.open,secondBody=second.close-second.open;
+  const common=rr[2]>=30&&rr[2]<=70&&noCross&&visibleGap&&gapNotClosing;
+  result.zone_bullish=common&&parallelUp&&prevBody<0&&firstBody>Math.abs(prevBody)&&secondBody>0;
+  result.zone_bearish=common&&parallelDown&&prevBody>0&&firstBody<0&&Math.abs(firstBody)>prevBody&&secondBody<0;
  }
  return result;
 }
-
 async function monitorOnePair(label,symbol){
  const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval=5m&limit=100',{cache:'no-store'});
  if(!response.ok)throw new Error('HTTP '+response.status);
@@ -260,20 +269,19 @@ async function monitorOnePair(label,symbol){
  if(!Number.isFinite(stamp)||closeStamp-Date.now()>120*1000||age>900)throw new Error('dernière bougie clôturée trop ancienne ou date invalide');
  const closes=bars.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=bars.length-1;
  if([mac.main[i],mac.main[i-1],mac.main[i-2],mac.signal[i],mac.signal[i-1],mac.signal[i-2],r[i],r[i-1],r[i-2]].some(v=>v===null||!Number.isFinite(v)))throw new Error('indicateurs indisponibles');
- const c=monitorConditions(mac.main,mac.signal,r),state=monitorState.pairs[label]||(monitorState.pairs[label]={last:{}});
+ const c=monitorConditions(mac.main,mac.signal,r,bars),state=monitorState.pairs[label]||(monitorState.pairs[label]={last:{}});
  const barTime=bars[i].time,rv=r[i].toFixed(1);
- const stage=(strategy,rule,direction)=>{
-  const key=strategy+'_'+direction+'_'+barTime;
-  if(state.last[key]===barTime)return;
-  saveDetection(label,rule,direction,r[i],barTime,bars[i].close,strategy);
-  monitorNotify(label+' M5 — prédiction '+direction,'Stratégie '+strategy+'. '+rule+'. Entrée de référence : '+bars[i].close+'. Évaluation à la clôture de la 3e bougie M5. Aucun ordre envoyé.');
-  state.last[key]=barTime;
+ const stage=(strategy,rule,direction,entryBar=bars[i],startBar=entryBar)=>{
+  const key=strategy+'_'+direction+'_'+entryBar.time;
+  if(state.last[key]===entryBar.time)return;
+  saveDetection(label,rule,direction,r[i],startBar.time,entryBar.close,strategy);
+  monitorNotify(label+' M5 — prédiction '+direction,'Stratégie principale. '+rule+'. Entrée de référence : '+entryBar.close+'. Évaluation à la clôture de la troisième bougie de la configuration. Aucun ordre envoyé.');
+  state.last[key]=entryBar.time;
  };
  if(c.bullish_cross)stage('principale','RSI franchit 30 vers le haut','HAUSSIÈRE');
  if(c.bearish_cross)stage('principale','RSI franchit 70 vers le bas','BAISSIÈRE');
- if(c.parallel_bullish&&!state.secondaryBullishActive)stage('secondaire','RSI 30–70 et MACD bleu/rouge presque parallèles haussiers','HAUSSIÈRE');
- if(c.parallel_bearish&&!state.secondaryBearishActive)stage('secondaire','RSI 30–70 et MACD bleu/rouge presque parallèles baissiers','BAISSIÈRE');
- state.secondaryBullishActive=c.parallel_bullish;state.secondaryBearishActive=c.parallel_bearish;
+ if(c.zone_bullish)stage('principale_zone','RSI 30–70 ; MACD parallèle haussier ; rouge puis grande verte puis verte de confirmation','HAUSSIÈRE',bars[i],bars[i-1]);
+ if(c.zone_bearish)stage('principale_zone','RSI 30–70 ; MACD parallèle baissier ; verte puis grande rouge puis rouge de confirmation','BAISSIÈRE',bars[i],bars[i-1]);
  persistMonitorPairs();
  evaluateDetectionHistory(label,bars,mac.main,mac.signal);
  return label+' OK · RSI '+rv+' · '+new Date(stamp).toLocaleTimeString('fr-FR');
