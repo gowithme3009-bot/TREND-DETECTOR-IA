@@ -359,13 +359,16 @@ const PAIR_CURRENCIES={'EUR/USD':['EUR','USD'],'GBP/USD':['GBP','USD'],'USD/JPY'
 const MACRO_BEFORE_MS=60*60*1000,MACRO_AFTER_MS=30*60*1000,MACRO_MAX_AGE_MS=20*60*1000;
 function macroSignalGuard(pair){
  const now=Date.now();
- if(!calendarLoadedAt||now-calendarLoadedAt>MACRO_MAX_AGE_MS)return {blocked:true,reason:'calendrier économique non actualisé'};
+ if(!calendarLoadedAt||now-calendarLoadedAt>MACRO_MAX_AGE_MS||!calendarCache.length)return {blocked:true,reason:'calendrier économique indisponible ou non actualisé'};
  const currencies=PAIR_CURRENCIES[pair]||[];
+ const localDay=value=>new Intl.DateTimeFormat('en-CA',{timeZone:'Indian/Antananarivo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
+ const today=localDay(now);
  const event=calendarCache.find(item=>{
   if(String(item.importance||'').toLowerCase()!=='high'||!currencies.includes(String(item.currency||'').toUpperCase()))return false;
-  if(item.timeMode!=='exact')return false;
-  const stamp=Date.parse(item.time||'');
-  return Number.isFinite(stamp)&&stamp>=now-MACRO_AFTER_MS&&stamp<=now+MACRO_BEFORE_MS;
+  const stamp=Date.parse(item.time||'');if(!Number.isFinite(stamp))return false;
+  if(item.timeMode==='exact')return stamp>=now-MACRO_AFTER_MS&&stamp<=now+MACRO_BEFORE_MS;
+  // Si l'heure n'est pas confirmée par la source, suspendre les nouveaux signaux toute la journée locale.
+  return localDay(stamp)===today;
  });
  return event?{blocked:true,reason:'annonce majeure '+event.currency+' · '+event.name}: {blocked:false,reason:''};
 }
