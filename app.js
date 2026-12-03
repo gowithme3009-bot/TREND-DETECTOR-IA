@@ -379,7 +379,7 @@ function renderMarketRows(rows){
   rangeCell.textContent=!item.closed&&Number.isFinite(high)&&Number.isFinite(low)&&mid>0?formatPercent((high-low)/mid*100):'—';
   const stateCell=document.createElement('td');
   stateCell.append(safeText('span',item.error?'market-neutral':item.closed?'market-neutral':item.stale?'market-neutral':'market-open',item.error?'Indisponible':item.closed?'Fermé · dernier cours':item.stale?'Cours ancien':'Ouvert'));
-  if(item.quote?.timestamp)stateCell.append(safeText('small','market-instrument-name','UTC '+new Date(item.quote.timestamp).toISOString().slice(11,19)));
+  if(item.quote?.timestamp&&Number.isFinite(Date.parse(item.quote.timestamp)))stateCell.append(safeText('small','market-instrument-name',new Date(item.quote.timestamp).toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · Madagascar'));
   tr.append(pairCell,priceCell,changeCell,rangeCell,stateCell);root.append(tr);
  });
 }
