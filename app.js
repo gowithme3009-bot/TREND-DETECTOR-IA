@@ -301,9 +301,14 @@ async function monitorOnePair(label,symbol){
 }
 
 async function monitorTick(){
-  const results=await Promise.all(Object.entries(monitorPairs).map(async ([label,symbol])=>{try{return await monitorOnePair(label,symbol);}catch(e){return label+' : '+e.message;}}));
-  const errors=results.filter(x=>x.includes(' : '));
-  monitorStatus('Surveillance active · '+(8-errors.length)+'/8 instruments contrôlés · contrôle UTC '+new Date().toISOString()+(errors.length?' · '+errors.join(' | '):''));
+  const results=await Promise.all(Object.entries(monitorPairs).map(async ([label,symbol])=>{
+    try{return {label,ok:true,message:await monitorOnePair(label,symbol)};}
+    catch(e){return {label,ok:false,message:e.message};}
+  }));
+  const errors=results.filter(x=>!x.ok),checked=results.filter(x=>x.ok).length;
+  const macroBlocked=results.filter(x=>x.ok&&x.message.includes('NOUVELLE PRÉDICTION BLOQUÉE')).length;
+  const details=errors.map(x=>x.label+' : '+x.message);
+  monitorStatus('Surveillance active · '+checked+'/8 instruments contrôlés · '+macroBlocked+' en attente du filtre macro · contrôle UTC '+new Date().toISOString()+(details.length?' · Erreurs : '+details.join(' | '):''));
 }
 function scheduleMonitorTick(){
   monitorState.timer=scheduleM5(async()=>{
