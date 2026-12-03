@@ -495,21 +495,21 @@ def inspect_pair(symbol, label, state):
 
     # STRATÉGIE PRINCIPALE : franchissement RSI 30/70, puis deux bougies de validation.
     if conditions["bullish_cross"]:
-        stage_candidate(state, "main_bullish", label, "HAUSSIÈRE", "principale",
+        stage_candidate(state, "main_bullish_" + str(bar_time), label, "HAUSSIÈRE", "principale",
             "RSI franchit 30 vers le haut ; bougie 1 plus grand corps vert ; bougie 2 verte + MACD parallèle",
             i, bars)
     if conditions["bearish_cross"]:
-        stage_candidate(state, "main_bearish", label, "BAISSIÈRE", "principale",
+        stage_candidate(state, "main_bearish_" + str(bar_time), label, "BAISSIÈRE", "principale",
             "RSI franchit 70 vers le bas ; bougie 1 plus grand corps rouge ; bougie 2 rouge + MACD parallèle",
             i, bars)
 
     # Configuration principale complémentaire en zone RSI 30-70.
     if conditions["zone_bullish"]:
-        stage_candidate(state, "main_zone_bullish", label, "HAUSSIÈRE", "principale_zone",
+        stage_candidate(state, "main_zone_bullish_" + str(bar_time), label, "HAUSSIÈRE", "principale_zone",
             "RSI 30-70 ; MACD parallèle haussier ; rouge puis grande verte puis verte de confirmation",
             i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
     if conditions["zone_bearish"]:
-        stage_candidate(state, "main_zone_bearish", label, "BAISSIÈRE", "principale_zone",
+        stage_candidate(state, "main_zone_bearish_" + str(bar_time), label, "BAISSIÈRE", "principale_zone",
             "RSI 30-70 ; MACD parallèle baissier ; verte puis grande rouge puis rouge de confirmation",
             i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
 
