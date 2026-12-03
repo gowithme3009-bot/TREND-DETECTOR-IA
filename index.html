@@ -35,12 +35,10 @@
   </nav>
   <section id="predictions-panel" class="panel detection-history-panel signal-panel">
     <div class="section-head"><div><p class="eyebrow">SIGNAUX À SUIVRE</p><h3>Prédictions en cours</h3></div><span class="tag">SURVEILLANCE</span></div>
-    <p class="history-note">Une prédiction reste dans l’onglet Prédictions pendant trois clôtures M5 après la bougie d’entrée. Pour la stratégie principale, les deux premières bougies doivent confirmer la forme demandée et le parallélisme MACD ; sinon le signal est écarté. À la clôture de la troisième bougie uniquement, le cours de clôture est comparé au prix d’entrée de référence : GAGNÉE, PERDUE ou NEUTRE. Le suivi s’arrête immédiatement après ce résultat. Aucun stop-loss, take-profit ou prolongement sur d’autres bougies n’est utilisé pour ce calcul. Les résultats sont descriptifs et ne garantissent pas les performances futures.</p>
     <div id="predictions-list" class="detection-history-list" aria-live="polite">Aucune prédiction en cours.</div>
   </section>
   <section id="history-panel" class="panel detection-history-panel signal-panel" hidden>
     <div class="section-head"><div><p class="eyebrow">RÉSULTATS ÉVALUÉS</p><h3>Historique des détections</h3></div><button id="clear-detection-history" class="secondary" type="button">Effacer les résultats terminés</button></div>
-    <p class="history-note">L’historique contient uniquement les prédictions terminées à la clôture de leur troisième bougie M5 : GAGNÉE, PERDUE ou NEUTRE. Le résultat compare cette clôture au prix d’entrée de référence. Les prédictions encore en cours restent dans l’onglet Prédictions ; les confirmations principales invalides sont écartées. Aucun stop-loss, take-profit ni suivi après la troisième bougie n’intervient dans le résultat. Les taux PLUS SÛRE et MOINS SÛRE sont calculés séparément : gagnées ÷ (gagnées + perdues). Les neutres et les prédictions en cours sont exclus. Chaque taux affiche aussi la taille de son échantillon ; avec peu de résultats, il reste très incertain.</p>
     <div id="reliability-summary" class="reliability-summary" aria-live="polite"></div>
     <div class="evaluation-chart-panel"><div class="evaluation-chart-heading"><b>Diagramme d’évaluation</b><small>Résultats des signaux enregistrés sur le téléphone</small></div><div id="evaluation-chart" class="evaluation-chart" role="img" aria-label="Diagramme des signaux gagnés, perdus et neutres"></div></div>
     <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
