@@ -94,7 +94,9 @@ function appendSafetyBadge(top,item){
 function renderPredictionHistory(){
  const root=$('predictions-list');if(!root)return;
  root.replaceChildren();
- const active=detectionHistory.filter(x=>x.status==='EN COURS');
+ const activeAll=detectionHistory.filter(x=>x.status==='EN COURS');
+ // Une seule prédiction visible par paire : la plus récente. Les anciennes restent évaluées et conservées dans l'historique.
+ const active=[...new Map(activeAll.map(x=>[x.pair,x])).values()];
  const nonEvaluable=[];
  const count=$('predictions-count');if(count)count.textContent=String(active.length);
  if(!active.length&&!nonEvaluable.length){root.textContent='Aucune prédiction en cours. Les nouveaux signaux confirmés apparaîtront ici.';return;}
@@ -313,6 +315,9 @@ async function monitorOnePair(label,symbol){
  const stage=(rule,signalDirection)=>{
   const strategy='multi_tf_75',key=strategy+'_'+signalDirection+'_'+bars[i].time;
   if(state.last[key]===bars[i].time)return;
+  // Ne pas empiler plusieurs prédictions ouvertes sur une même paire.
+  const activeForPair=detectionHistory.some(item=>item.pair===label&&item.status==='EN COURS');
+  if(activeForPair){state.last[key]=bars[i].time;return;}
   const detail='Score '+score+'/100 (seuil 75) · '+scored.detail+' · RSI M5 '+rv+' · alignement M5/M15/H1';
   saveDetection(label,detail,signalDirection,r[i],bars[i].time,bars[i].close,strategy,{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
   monitorNotify(label+' — prédiction '+signalDirection+' · '+score+'/100',detail+'. Référence M5 : '+bars[i].close+'. Aucun ordre envoyé.');
@@ -515,7 +520,7 @@ function renderMacroAdvantage(){
  }
  const scores=macroCurrencyScores();
  for(const [pair,currencies] of Object.entries(PAIR_CURRENCIES)){
-  const [base,quote]=currencies,baseData=scores[base],quoteData=scores[quote];
+  const [base,quote]=currencies,baseData=scores[base]||{score:0,count:0,events:[]},quoteData=scores[quote]||{score:0,count:0,events:[]};
   const row=safeText('article','macro-pair',''),head=safeText('div','macro-pair-head','');
   head.append(safeText('b','',pair));
   const detail=safeText('div','macro-pair-detail','');
