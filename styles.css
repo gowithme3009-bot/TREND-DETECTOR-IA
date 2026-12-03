@@ -607,3 +607,19 @@ body[data-theme="light"] .calendar-time{color:#52738e}
 body[data-theme="light"] .macro-safety-alert{background:#eef8ff;color:#23445e}
 body[data-theme="light"] .macro-safety-alert.macro-safety-active{background:#fff0f1}
 @media(max-width:720px){.macro-safety-alert{margin:10px 0 14px;padding:11px 12px}}
+
+/* Indice macroéconomique comparatif par instrument */
+.macro-advantage{margin:14px 0;padding:15px;border:1px solid var(--line);border-radius:14px;background:rgba(56,189,248,.045)}
+.macro-advantage-title{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}
+.macro-advantage-title b{font-size:11px;letter-spacing:1px;color:var(--cyan)}
+.macro-advantage-title small,.macro-pair-detail,.macro-disclaimer,.macro-empty{font-size:11px;color:var(--muted)}
+.macro-advantage-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.macro-pair{padding:11px;border:1px solid var(--line);border-radius:10px;background:rgba(10,20,35,.45);min-width:0}
+.macro-pair-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.macro-pair-head b{font-size:13px}
+.macro-pair-head strong{font-size:10px;text-align:right}
+.macro-positive{color:var(--green)}.macro-negative{color:var(--red)}.macro-neutral{color:var(--amber)}
+.macro-pair-detail{margin:6px 0 0;line-height:1.45}
+.macro-disclaimer{grid-column:1/-1;line-height:1.5;margin:4px 0 0}
+body[data-theme="light"] .macro-pair{background:#f2faff}
+@media(max-width:650px){.macro-advantage-list{grid-template-columns:1fr}}
