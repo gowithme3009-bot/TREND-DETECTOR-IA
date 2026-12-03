@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),API='https://biquote.io/api';
-const pairs={'EUR/USD':'EURUSD','GBP/USD':'GBPUSD','USD/JPY':'USDJPY','AUD/USD':'AUDUSD','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD','XAU/USD':'XAUUSD','XAU/USD':'XAUUSD'},history=[];
+const pairs={'EUR/USD':'EURUSD','GBP/USD':'GBPUSD','USD/JPY':'USDJPY','AUD/USD':'AUDUSD','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD','XAU/USD':'XAUUSD'},history=[];
 async function fetchWithTimeout(url,options={},timeoutMs=20000){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal});}catch(error){if(controller.signal.aborted)throw new Error('Délai de réponse dépassé (20 s) · réessayez');throw error;}finally{clearTimeout(timer);}}
 function validateRecentM5Continuity(bars,count=3){if(!Array.isArray(bars)||bars.length<count)throw new Error('Historique M5 insuffisant pour contrôler la continuité');const stamps=bars.slice(-count).map(x=>new Date(x.time).getTime());if(stamps.some(x=>!Number.isFinite(x)))throw new Error('Horodatage M5 invalide');for(let i=1;i<stamps.length;i++)if(stamps[i]-stamps[i-1]!==300000)throw new Error('Bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation');return stamps;}
 function isValidOHLCBar(q){if(!q||!Number.isFinite(new Date(q.openTime).getTime()))return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
@@ -226,7 +226,7 @@ window.addEventListener('load',()=>analyze(),{once:true});
 // --- Stratégie MACD + RSI synchronisée avec le détecteur GitHub ---
 const monitorPairs = {
   'EUR/USD':'EURUSD','AUD/USD':'AUDUSD','GBP/USD':'GBPUSD',
-  'USD/JPY':'USDJPY','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD'
+  'USD/JPY':'USDJPY','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD','XAU/USD':'XAUUSD'
 };
 const MONITOR_STATE_KEY='trend-detector-monitor-state-v1';
 function loadMonitorPairs(){try{const saved=JSON.parse(localStorage.getItem(MONITOR_STATE_KEY)||'{}');return saved&&saved.pairs&&typeof saved.pairs==='object'?saved.pairs:{ };}catch(e){return {};}}
