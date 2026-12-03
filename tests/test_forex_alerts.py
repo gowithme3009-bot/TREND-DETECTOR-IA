@@ -13,7 +13,7 @@ class TestActivePredictionStrategy(unittest.TestCase):
             "zone_bullish": False,
             "zone_bearish": False,
         })
-        self.assertEqual(active, {"bullish": False, "bearish": False})
+        self.assertEqual(active, {"bullish": False, "bearish": False, "bullish_extreme": False, "bearish_extreme": False})
 
     def test_only_complete_safer_bullish_pattern_activates(self):
         active = active_prediction_conditions({
@@ -21,7 +21,7 @@ class TestActivePredictionStrategy(unittest.TestCase):
             "zone_bullish": True,
             "zone_bearish": False,
         })
-        self.assertEqual(active, {"bullish": True, "bearish": False})
+        self.assertEqual(active, {"bullish": True, "bearish": False, "bullish_extreme": False, "bearish_extreme": False})
 
     def test_only_complete_safer_bearish_pattern_activates(self):
         active = active_prediction_conditions({
@@ -29,7 +29,13 @@ class TestActivePredictionStrategy(unittest.TestCase):
             "zone_bullish": False,
             "zone_bearish": True,
         })
-        self.assertEqual(active, {"bullish": False, "bearish": True})
+        self.assertEqual(active, {"bullish": False, "bearish": True, "bullish_extreme": False, "bearish_extreme": False})
+
+    def test_parallel_extreme_rules_activate_only_their_direction(self):
+        bearish = active_prediction_conditions({"extreme_bearish": True})
+        bullish = active_prediction_conditions({"extreme_bullish": True})
+        self.assertEqual(bearish, {"bullish": False, "bearish": True, "bullish_extreme": False, "bearish_extreme": True})
+        self.assertEqual(bullish, {"bullish": True, "bearish": False, "bullish_extreme": True, "bearish_extreme": False})
 
 
 class TestRecentM5Continuity(unittest.TestCase):
@@ -233,6 +239,19 @@ class TestForexAlertConditions(unittest.TestCase):
         ]
         self.assertFalse(detect_conditions(main, [72, 73, 74], signal, bars)["zone_bullish"])
 
+    def test_parallel_macd_rsi_extremes_activate_matching_rules(self):
+        main_down, signal_down = self._series([0.4, 0.2, 0.0], [0.6, 0.4, 0.2])
+        bars_down = [{"open": 1.1, "close": 1.2}, {"open": 1.2, "close": 1.05}, {"open": 1.05, "close": 1.0}]
+        bearish = detect_conditions(main_down, [72, 74, 76], signal_down, bars_down)
+        self.assertTrue(bearish["parallel_bearish"])
+        self.assertTrue(bearish["extreme_bearish"])
+
+        main_up, signal_up = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
+        bars_up = [{"open": 1.2, "close": 1.1}, {"open": 1.1, "close": 1.25}, {"open": 1.25, "close": 1.3}]
+        bullish = detect_conditions(main_up, [28, 26, 24], signal_up, bars_up)
+        self.assertTrue(bullish["parallel_bullish"])
+        self.assertTrue(bullish["extreme_bullish"])
+
     def test_zone_pattern_rejects_first_green_not_longer_than_previous_red(self):
         main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
         bars = [
@@ -254,6 +273,19 @@ class TestThirdCandleOutcome(unittest.TestCase):
         self.macd = [0.001, 0.002, 0.003, 0.004]
         self.signal = [0.000, 0.001, 0.002, 0.003]
         self.rsi = [29, 31, 35, 38]
+
+    def test_parallel_extreme_candidate_requires_rsi_threshold_and_two_parallel_intervals(self):
+        bars = [
+            {"open": 1.1, "close": 1.2},
+            {"open": 1.2, "close": 1.1},
+            {"open": 1.1, "close": 1.0},
+        ]
+        candidate = {"direction": "BAISSIÈRE", "strategy": "parallele_extreme", "start_index": 1, "entry_price": 1.0, "rsi": 75}
+        macd = [0.004, 0.003, 0.002]
+        signal = [0.005, 0.004, 0.003]
+        self.assertEqual(candidate_confirmation_status(candidate, bars, macd, signal), "VALID")
+        candidate["rsi"] = 70
+        self.assertEqual(candidate_confirmation_status(candidate, bars, macd, signal), "INVALID")
 
     def test_main_strategy_does_not_require_previous_candle_polarity_inversion(self):
         # La bougie précédente est déjà haussière : cela ne doit pas bloquer le signal.
