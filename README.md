@@ -22,6 +22,13 @@ Le déclenchement des prédictions du laboratoire et du moniteur ntfy est réser
 
 La prédiction est émise uniquement après la clôture de la deuxième bougie de confirmation. La troisième bougie clôturée sert à classer le résultat par rapport au prix de référence ; le suivi s'arrête ensuite. Un simple franchissement RSI 30/70, isolé, n'est pas un déclencheur de prédiction.
 
+### Règle complémentaire — MACD parallèle et RSI extrême
+
+- **BAISSIÈRE :** MACD principal (bleu) et ligne signal (rouge) orientés à la baisse et presque parallèles sur deux intervalles M5 clôturés, sans croisement ni resserrement de leur écart, avec RSI(14) strictement supérieur à 70.
+- **HAUSSIÈRE :** les deux lignes MACD orientées à la hausse et presque parallèles sur deux intervalles M5 clôturés, sans croisement ni resserrement de leur écart, avec RSI(14) strictement inférieur à 30.
+- Les deux intervalles clôturés constituent les deux confirmations ; la prédiction est envoyée après la deuxième clôture et le résultat est évalué à la clôture de la bougie suivante.
+- RSI exactement égal à 70 ou 30 ne déclenche pas cette règle. Un RSI extrême seul, ou des lignes MACD non parallèles, ne déclenche rien.
+
 Les croisements RSI historiques restent présents dans les fonctions de calcul et certains tests descriptifs, mais ils ne déclenchent plus de nouvelles prédictions. Les anciennes entrées d'historique ne sont pas effacées.
 
 ## Provenance et comparaison des données
