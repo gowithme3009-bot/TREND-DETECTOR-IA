@@ -181,7 +181,7 @@ def _parallel_pair(main_prev, main_now, signal_prev, signal_now, direction):
 
 
 def candidate_confirmation_status(candidate, bars, macd, macd_signal):
-    """Valide le signal après clôture des deux bougies de confirmation."""
+    """Valide les deux confirmations ; la stratégie principale n’exige pas d’inversion de polarité préalable."""
     start = candidate.get("start_index")
     if not isinstance(start, int) or start < 0:
         return "INVALID"
