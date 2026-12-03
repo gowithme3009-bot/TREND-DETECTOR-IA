@@ -426,8 +426,8 @@ function calendarEventTime(event){
 function calendarCurrenciesLabel(currency){return currency||'—';}
 function renderCalendar(){
  const root=$('calendar-events');if(!root)return;root.replaceChildren();
- const impact=$('calendar-impact')?.value||'medium',upcomingOnly=$('calendar-upcoming-only')?.checked!==false,now=Date.now();
- const minRank={low:1,medium:2,high:3}[impact]||2;
+ const upcomingOnly=$('calendar-upcoming-only')?.checked!==false,now=Date.now();
+ const minRank=3; // Le calendrier ne montre que les annonces à impact élevé.
  const rows=calendarCache.filter(event=>{
   if(!CALENDAR_CURRENCIES.has(String(event.currency||'').toUpperCase()))return false;
   const rank={low:1,medium:2,high:3}[String(event.importance||'').toLowerCase()]||0;
@@ -463,7 +463,7 @@ async function loadEconomicCalendar(){
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();if(!Array.isArray(data))throw new Error('Format du calendrier invalide');
   calendarCache=data.filter(x=>x&&typeof x.name==='string'&&CALENDAR_CURRENCIES.has(String(x.currency||'').toUpperCase()));
-  calendarLoadedAt=Date.now();renderCalendar();
+  calendarLoadedAt=Date.now();renderCalendar();updateMacroSafetyAlert();
   if(status)status.textContent='Calendrier actualisé · '+calendarCache.length+' événements suivis · devises liées aux 8 instruments.';
   const updated=$('calendar-updated');if(updated)updated.textContent='Source : BiQuote · calendrier agrégé de plusieurs flux macroéconomiques · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Prochaine actualisation automatique dans 15 minutes.';
  }catch(error){
@@ -471,13 +471,21 @@ async function loadEconomicCalendar(){
   const root=$('calendar-events');if(root&&!calendarCache.length)root.replaceChildren(safeText('p','calendar-empty','Impossible de charger les événements. Réessaie avec le bouton Actualiser.'));
  }finally{calendarBusy=false;if(button)button.disabled=false;}
 }
+function updateMacroSafetyAlert(){
+ const root=$('macro-safety-alert'),message=$('macro-safety-message');if(!root||!message)return;
+ const now=Date.now(),windows=calendarCache.filter(event=>String(event.importance||'').toLowerCase()==='high'&&CALENDAR_CURRENCIES.has(String(event.currency||'').toUpperCase())).map(event=>({...event,_stamp:Date.parse(event.time||'')})).filter(event=>Number.isFinite(event._stamp)&&event._stamp>=now-30*60*1000&&event._stamp<=now+60*60*1000).sort((a,b)=>a._stamp-b._stamp);
+ if(!windows.length){root.classList.remove('macro-safety-active');message.textContent='Aucune annonce à impact élevé dans les 60 prochaines minutes. Vérifie le calendrier avant chaque décision.';return;}
+ root.classList.add('macro-safety-active');
+ const e=windows[0],when=calendarEventTime(e),mins=Math.round((e._stamp-now)/60000),timing=mins<0?'publication récente · '+Math.abs(mins)+' min':mins===0?'publication imminente':'dans '+mins+' min';
+ message.textContent='PRUDENCE · '+e.currency+' · '+(e.name||'Annonce majeure')+' · '+when.label+' · '+timing+'. Évite de considérer un signal sur les instruments exposés comme confirmé sans nouvelle analyse après publication.';
+}
 function startMacroModules(){
  $('refresh-market')?.addEventListener('click',loadMarketVariation);
  $('refresh-calendar')?.addEventListener('click',loadEconomicCalendar);
- $('calendar-impact')?.addEventListener('change',renderCalendar);
  $('calendar-upcoming-only')?.addEventListener('change',renderCalendar);
- loadMarketVariation();loadEconomicCalendar();
+ loadMarketVariation();loadEconomicCalendar();updateMacroSafetyAlert();
  setInterval(()=>{if(!document.hidden)loadMarketVariation();},MARKET_REFRESH_MS);
+ setInterval(updateMacroSafetyAlert,60*1000);
  setInterval(()=>{if(!document.hidden)loadEconomicCalendar();},CALENDAR_REFRESH_MS);
 }
 window.addEventListener('load',startMacroModules,{once:true});
