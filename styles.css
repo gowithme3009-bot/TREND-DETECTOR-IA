@@ -597,3 +597,13 @@ body[data-theme="light"] .calendar-time{color:#52738e}
  .market-panel .section-head,.calendar-panel .section-head{align-items:flex-start}
  .market-panel .section-head button,.calendar-panel .section-head button{font-size:9px;padding:7px 8px}
 }
+
+/* High-impact macro safety filter */
+.calendar-high-only{display:inline-flex;align-items:center;padding:7px 10px;border:1px solid rgba(255,92,111,.38);border-radius:8px;background:rgba(210,45,68,.12);color:#ff9eaa;font-size:10px;font-weight:900;letter-spacing:.45px}
+.macro-safety-alert{display:flex;flex-direction:column;gap:6px;margin:12px 0 18px;padding:13px 16px;border:1px solid rgba(71,163,222,.32);border-left:4px solid #48b7ed;border-radius:12px;background:rgba(11,48,78,.48);color:#d7ecfb;font-size:11px;line-height:1.5}
+.macro-safety-alert strong{color:#79d7ff;font-size:9px;letter-spacing:.8px}
+.macro-safety-alert.macro-safety-active{border-color:rgba(255,91,111,.5);border-left-color:#ff596f;background:rgba(116,24,43,.22)}
+.macro-safety-alert.macro-safety-active strong{color:#ff8798}
+body[data-theme="light"] .macro-safety-alert{background:#eef8ff;color:#23445e}
+body[data-theme="light"] .macro-safety-alert.macro-safety-active{background:#fff0f1}
+@media(max-width:720px){.macro-safety-alert{margin:10px 0 14px;padding:11px 12px}}
