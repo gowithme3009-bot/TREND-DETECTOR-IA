@@ -2,67 +2,103 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827">
-<title>Trend Detector IA — Forex</title>
+<meta name="theme-color" content="#071426">
+<meta name="description" content="Trend Detector IA — laboratoire pédagogique d'analyse Forex M5.">
+<title>Trend Detector IA — Laboratoire Forex</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="topbar">
-  <div><span class="eyebrow">LABORATOIRE FOREX</span><h1>Trend Detector <span>IA</span></h1></div>
-  <div class="header-actions"><button id="theme-toggle" class="theme-toggle" type="button">☀ Mode clair</button><div class="status"><i></i> DÉMO</div></div>
-</header>
-<main>
-  <section class="strategy-gallery" aria-label="Stratégie active plus sûre">
-    <article class="strategy-card strategy-card-safe">
-      <div class="strategy-card-heading"><div><p class="eyebrow">STRATÉGIE PRINCIPALE</p><h2>Plus sûre</h2></div><span class="strategy-pill safe-pill">Sélective</span></div>
-      <img src="assets/strategie-plus-sure.svg" alt="Schéma de la stratégie plus sûre : RSI franchit 30 vers le haut, deux bougies haussières de confirmation, MACD parallèle à la hausse, résultat à la troisième bougie">
-      <p>Deux bougies de confirmation dans le même sens. Le résultat est évalué à la clôture de la troisième bougie.</p>
-      <p><strong>Règle complémentaire :</strong> MACD bleu et rouge presque parallèles à la baisse avec RSI supérieur à 70 = baissier ; parallèles à la hausse avec RSI inférieur à 30 = haussier. Deux confirmations clôturées restent obligatoires.</p>
-    </article>
-  </section>
-  <section class="panel controls simple-controls">
-    <div><p class="eyebrow">SCAN AUTOMATIQUE</p><h3>7 paires Forex · M5</h3></div>
-    <label>Coût estimé (pips)<input id="cost" type="number" min="0" max="10" step="0.1" value="1.2"></label>
-    <button id="analyze">Analyser les 7 paires</button>
-  </section>
-  <div id="status" class="statusline main-status" role="status">Scan automatique en cours…</div>
-  <div class="scan-tools"><span id="scan-countdown" role="status">Prochain scan : préparation…</span><button id="export-history" class="secondary" type="button">Exporter CSV</button></div>
-  <section class="metrics main-metrics">
-    <article class="panel"><span class="eyebrow">TENDANCE</span><strong id="direction">—</strong><small id="signal-note">En attente</small></article>
-    <article class="panel"><span class="eyebrow">PAIRES ANALYSÉES</span><strong id="bars">—</strong><small id="updated">—</small></article>
-    <article class="panel"><span class="eyebrow">DERNIER PRIX</span><strong id="price">—</strong><small id="pair-label">7 paires</small></article>
-  </section>
-  <section class="panel results-panel">
-    <div class="section-head"><div><p class="eyebrow">DÉTECTIONS AUTOMATIQUES</p><h3>Résultats par paire</h3></div><span class="tag" id="source">M5</span></div>
-    <div id="auto-results" class="history">En attente du scan.</div>
-  </section>
-  <nav class="signal-tabs" aria-label="Sections des signaux">
-    <button id="predictions-tab" class="signal-tab active" type="button" aria-selected="true">Prédictions <span id="predictions-count">0</span></button>
-    <button id="history-tab" class="signal-tab" type="button" aria-selected="false">Historique <span id="completed-count">0</span></button>
-  </nav>
-  <section id="predictions-panel" class="panel detection-history-panel signal-panel">
-    <div class="section-head"><div><p class="eyebrow">SIGNAUX À SUIVRE</p><h3>Prédictions en cours</h3></div><span class="tag">SURVEILLANCE</span></div>
-    <div id="predictions-list" class="detection-history-list" aria-live="polite">Aucune prédiction en cours.</div>
-  </section>
-  <section id="history-panel" class="panel detection-history-panel signal-panel" hidden>
-    <div class="section-head"><div><p class="eyebrow">RÉSULTATS ÉVALUÉS</p><h3>Historique des détections</h3></div><button id="clear-detection-history" class="secondary" type="button">Effacer les résultats terminés</button></div>
-    <div id="reliability-summary" class="reliability-summary" aria-live="polite"></div>
-    <div class="evaluation-chart-panel"><div class="evaluation-chart-heading"><b>Diagramme d’évaluation</b><small>Résultats des signaux enregistrés sur le téléphone</small></div><div id="evaluation-chart" class="evaluation-chart" role="img" aria-label="Diagramme des signaux gagnés, perdus et neutres"></div></div>
-    <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
-  </section>
-  <section class="panel alert-panel">
-    <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Contrôle continu des 7 paires</h3></div>
-    <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
-    <p id="monitor-log" class="muted">Vérification M5 toutes les 5 minutes · aucun bouton à activer.</p>
-  </section>
-  <div hidden aria-hidden="true">
-    <span id="ema"></span><span id="rsi"></span><span id="macd"></span><span id="atr"></span><span id="explanation"></span>
-    <span id="entry"></span><span id="sl"></span><span id="tp"></span>
-    <span id="winrate"></span><span id="expectancy"></span><span id="trades"></span><span id="sample"></span><span id="confidence"></span><span id="pf"></span><span id="netr"></span><span id="backtest-note"></span>
-    <button id="clear" type="button"></button><div id="history"></div>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="#accueil" aria-label="Trend Detector IA, accueil">
+      <span class="brand-mark">↗</span>
+      <span class="brand-name">TREND<span>DETECTOR</span><b>IA</b></span>
+      <small>LABORATOIRE FOREX</small>
+    </a>
+    <div class="sidebar-caption">ESPACE DE TRAVAIL</div>
+    <nav class="side-nav" aria-label="Navigation principale">
+      <a class="side-link active" href="#accueil"><span>⌂</span> Vue d'ensemble</a>
+      <a class="side-link" href="#resultats"><span>◎</span> Radar de tendances</a>
+      <a class="side-link" href="#strategie"><span>✦</span> Stratégies</a>
+      <a class="side-link" href="#predictions-panel"><span>◷</span> Prédictions en cours</a>
+      <a class="side-link" href="#history-panel"><span>▤</span> Historique</a>
+      <a class="side-link" href="#surveillance"><span>◉</span> Surveillance</a>
+    </nav>
+    <div class="sidebar-note"><span class="pulse-dot"></span><b>Laboratoire actif</b><small>Analyse éducative · M5</small></div>
+    <div class="sidebar-foot">Analyse · Vérifie · Confirme<br><span>Aucun ordre n'est exécuté</span></div>
+  </aside>
+
+  <div class="workspace" id="accueil">
+    <header class="topbar">
+      <div><span class="eyebrow">CENTRE DE CONTRÔLE · FOREX</span><h1>Trend Detector <span>IA</span></h1><p class="top-subtitle">Votre laboratoire d'analyse technique en temps réel</p></div>
+      <div class="header-actions"><button id="theme-toggle" class="theme-toggle" type="button">☀ Mode clair</button><div class="status"><i></i> DÉMO</div></div>
+    </header>
+
+    <main>
+      <section class="dashboard-strip" aria-label="Indicateurs du laboratoire">
+        <article class="stat-card"><span class="stat-icon blue">▥</span><div><small>PAIRES SURVEILLÉES</small><strong>7</strong><span>Univers Forex M5</span></div></article>
+        <article class="stat-card"><span class="stat-icon green">⌁</span><div><small>ÉTAT DU SCAN</small><strong id="direction">—</strong><span id="signal-note">En attente</span></div></article>
+        <article class="stat-card"><span class="stat-icon violet">◷</span><div><small>BOUGIES ANALYSÉES</small><strong id="bars">—</strong><span id="updated">Mise à jour en attente</span></div></article>
+        <article class="stat-card"><span class="stat-icon cyan">↗</span><div><small>DERNIER PRIX</small><strong id="price">—</strong><span id="pair-label">7 paires</span></div></article>
+      </section>
+
+      <section class="hero-banner" id="strategie" aria-label="Stratégie active">
+        <div class="hero-symbol">◎</div><div class="hero-copy"><span class="eyebrow">RADAR DE TENDANCES FOREX</span><h2>Analyse sélective, décisions éclairées</h2><p>Stratégie principale « Plus sûre » · Confirmation sur bougies M5 clôturées</p></div>
+        <div class="hero-live"><i></i> Système opérationnel</div>
+      </section>
+
+      <section class="strategy-gallery" aria-label="Stratégie active plus sûre">
+        <article class="strategy-card strategy-card-safe">
+          <div class="strategy-card-heading"><div><p class="eyebrow">STRATÉGIE PRINCIPALE</p><h2>Plus sûre</h2></div><span class="strategy-pill safe-pill">Sélective</span></div>
+          <img src="assets/strategie-plus-sure.svg" alt="Schéma de la stratégie plus sûre : deux bougies de confirmation, RSI et MACD">
+          <p>Deux bougies de confirmation dans le même sens. Le résultat est évalué à la clôture de la troisième bougie.</p>
+          <p><strong>Règle complémentaire :</strong> MACD bleu et rouge presque parallèles à la baisse avec RSI supérieur à 70 = baissier ; parallèles à la hausse avec RSI inférieur à 30 = haussier. Deux confirmations clôturées restent obligatoires.</p>
+        </article>
+      </section>
+
+      <section class="panel controls simple-controls">
+        <div><p class="eyebrow">SCAN AUTOMATIQUE</p><h3>Surveillance des 7 paires · M5</h3></div>
+        <label>Coût estimé (pips)<input id="cost" type="number" min="0" max="10" step="0.1" value="1.2"></label>
+        <button id="analyze">Analyser les 7 paires <span aria-hidden="true">↗</span></button>
+      </section>
+      <div id="status" class="statusline main-status" role="status">Scan automatique en cours…</div>
+      <div class="scan-tools"><span id="scan-countdown" role="status">Prochain scan : préparation…</span><button id="export-history" class="secondary" type="button">↓ Exporter CSV</button></div>
+
+      <section class="panel results-panel" id="resultats">
+        <div class="section-head"><div><p class="eyebrow">RADAR · DÉTECTIONS AUTOMATIQUES</p><h3>Résultats par paire</h3></div><span class="tag" id="source">M5</span></div>
+        <div id="auto-results" class="history">En attente du scan.</div>
+      </section>
+
+      <nav class="signal-tabs" aria-label="Sections des signaux">
+        <button id="predictions-tab" class="signal-tab active" type="button" aria-selected="true">Prédictions <span id="predictions-count">0</span></button>
+        <button id="history-tab" class="signal-tab" type="button" aria-selected="false">Historique <span id="completed-count">0</span></button>
+      </nav>
+      <section id="predictions-panel" class="panel detection-history-panel signal-panel">
+        <div class="section-head"><div><p class="eyebrow">SIGNAUX À SUIVRE</p><h3>Prédictions en cours</h3></div><span class="tag">SURVEILLANCE</span></div>
+        <div id="predictions-list" class="detection-history-list" aria-live="polite">Aucune prédiction en cours.</div>
+      </section>
+      <section id="history-panel" class="panel detection-history-panel signal-panel" hidden>
+        <div class="section-head"><div><p class="eyebrow">RÉSULTATS ÉVALUÉS</p><h3>Historique des détections</h3></div><button id="clear-detection-history" class="secondary" type="button">Effacer les résultats terminés</button></div>
+        <div id="reliability-summary" class="reliability-summary" aria-live="polite"></div>
+        <div class="evaluation-chart-panel"><div class="evaluation-chart-heading"><b>Diagramme d’évaluation</b><small>Résultats des signaux enregistrés sur le téléphone</small></div><div id="evaluation-chart" class="evaluation-chart" role="img" aria-label="Diagramme des signaux gagnés, perdus et neutres"></div></div>
+        <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
+      </section>
+      <section class="panel alert-panel" id="surveillance">
+        <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Contrôle continu des 7 paires</h3></div>
+        <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
+        <p id="monitor-log" class="muted">Vérification M5 toutes les 5 minutes · aucun bouton à activer.</p>
+      </section>
+
+      <div hidden aria-hidden="true">
+        <span id="ema"></span><span id="rsi"></span><span id="macd"></span><span id="atr"></span><span id="explanation"></span>
+        <span id="entry"></span><span id="sl"></span><span id="tp"></span>
+        <span id="winrate"></span><span id="expectancy"></span><span id="trades"></span><span id="sample"></span><span id="confidence"></span><span id="pf"></span><span id="netr"></span><span id="backtest-note"></span>
+        <button id="clear" type="button"></button><div id="history"></div>
+      </div>
+    </main>
+    <footer>Trend Detector IA · Analyse technique · Aucun ordre envoyé · Les résultats historiques ne garantissent pas les résultats futurs</footer>
   </div>
-</main>
-<footer>Trend Detector IA · Analyse technique · Aucun ordre envoyé</footer>
+</div>
 <script src="app.js"></script>
 </body>
 </html>
