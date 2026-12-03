@@ -109,7 +109,7 @@ function renderDetectionHistory(){
  const summary=$('reliability-summary');
  if(summary){
   summary.replaceChildren();
-  const strategies=[['principale','PLUS SÛRE'],['secondaire','MOINS SÛRE']];
+  const strategies=[['principale','STRATÉGIE PRINCIPALE'],['principale_zone','STRATÉGIE PRINCIPALE · RSI 30–70']];
   strategies.forEach(([strategy,label])=>{
    const sample=completed.filter(x=>x.strategy===strategy);
    const strategyWins=sample.filter(x=>x.status==='GAGNÉE').length;
