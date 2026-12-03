@@ -526,3 +526,74 @@ body[data-theme="light"] .reliability-summary>div,body[data-theme="light"] .eval
  .hero-live{margin-left:0}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.side-link,.panel{transition:none}}
+
+
+/* ===== Variation de marché & calendrier économique ===== */
+.market-panel,.calendar-panel{margin-top:18px;padding:18px;scroll-margin-top:18px}
+.market-panel .section-head,.calendar-panel .section-head{align-items:center}
+.market-panel .section-head h3,.calendar-panel .section-head h3{margin:3px 0 2px}
+.market-panel .section-head small,.calendar-panel .section-head small{display:block;font-size:10px}
+.market-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:14px 0}
+.market-kpi{min-width:0;padding:12px;border:1px solid rgba(49,158,235,.25);border-radius:12px;background:rgba(7,23,44,.75)}
+.market-kpi small{display:block;color:#8ca9c8;font-size:8px;letter-spacing:.7px;font-weight:850}
+.market-kpi strong{display:block;margin-top:5px;font-size:17px;line-height:1.25;overflow-wrap:anywhere;color:#e9f5ff}
+.market-kpi.positive strong{color:#35e6a0}.market-kpi.negative strong{color:#ff7185}.market-kpi.neutral strong{color:#d5e6f7}
+.market-note{grid-column:1/-1;color:#a8bfd7;font-size:11px}
+.market-table-wrap{overflow-x:auto;border:1px solid rgba(53,145,215,.2);border-radius:12px}
+.market-table{width:100%;border-collapse:collapse;min-width:630px;font-size:11px}
+.market-table th{padding:11px 12px;text-align:left;background:rgba(12,47,82,.8);color:#8fdcff;font-size:9px;letter-spacing:.7px;text-transform:uppercase}
+.market-table td{padding:11px 12px;border-top:1px solid rgba(73,131,181,.16);color:#dcecff;white-space:nowrap}
+.market-table tbody tr:hover{background:rgba(24,123,199,.08)}
+.market-instrument-name{display:block;margin-top:3px;color:#819bb8;font-size:9px}
+.market-price{font-variant-numeric:tabular-nums;font-weight:800}
+.market-positive{color:#35e6a0}.market-negative{color:#ff7185}.market-neutral{color:#b3c6da}
+.market-open{display:inline-block;color:#53e7ae;border:1px solid rgba(49,225,155,.25);background:rgba(24,160,105,.1);padding:4px 7px;border-radius:20px;font-size:9px}
+.data-footnote{margin:12px 2px 0;color:#7895b4;font-size:9px;line-height:1.6}
+.calendar-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:15px 0;padding:10px 12px;border:1px solid rgba(53,145,215,.2);border-radius:12px;background:rgba(5,20,39,.55);font-size:10px;color:#b6cce2}
+.calendar-zone{margin-right:auto;color:#74d5ff;font-weight:800}
+.calendar-toolbar label{font-weight:750}
+.calendar-toolbar select{background:#071a31;color:#eaf6ff;border:1px solid #285b85;border-radius:8px;padding:7px 9px;font-size:10px}
+.calendar-toggle{display:flex;align-items:center;gap:6px}
+.calendar-toggle input{accent-color:#16a8f5}
+.calendar-events{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.calendar-event{min-width:0;padding:13px;border:1px solid rgba(50,142,213,.26);border-left:3px solid #4d91c7;border-radius:12px;background:linear-gradient(145deg,rgba(11,31,55,.94),rgba(6,18,35,.95))}
+.calendar-event.impact-high{border-left-color:#ff647a}.calendar-event.impact-medium{border-left-color:#f2bd4b}.calendar-event.impact-low{border-left-color:#53b9ef}
+.calendar-event-top{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+.calendar-time{color:#8fb4d5;font-size:9px;font-weight:750}
+.impact-badge,.calendar-currency{display:inline-flex;align-items:center;padding:4px 7px;border-radius:20px;font-size:8px;font-weight:900;letter-spacing:.3px}
+.impact-badge.high{color:#ff9cab;background:rgba(255,75,102,.12);border:1px solid rgba(255,89,111,.28)}
+.impact-badge.medium{color:#f4d17c;background:rgba(231,174,44,.11);border:1px solid rgba(231,174,44,.25)}
+.impact-badge.low,.impact-badge.unknown{color:#9edcff;background:rgba(51,159,226,.1);border:1px solid rgba(51,159,226,.23)}
+.calendar-currency{color:#80dcff;background:rgba(28,143,205,.12);border:1px solid rgba(28,143,205,.22)}
+.calendar-event h4{margin:0 0 10px;color:#eff7ff;font-size:13px;line-height:1.35}
+.calendar-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.calendar-value{min-width:0;padding:8px;border-radius:8px;background:rgba(2,12,26,.55)}
+.calendar-value small{display:block;color:#819bb8;font-size:7px;letter-spacing:.6px;font-weight:850}
+.calendar-value b{display:block;margin-top:4px;color:#e5f3ff;font-size:11px;overflow-wrap:anywhere}
+.calendar-result{margin:9px 0 0;color:#b7d4eb;font-size:9px}
+.upcoming-result{color:#79d8ff}
+.calendar-caveat{display:block;margin-top:6px;color:#e9c878;font-size:8px}
+.calendar-event>a{display:inline-block;margin-top:8px;color:#69ccff;font-size:9px;text-decoration:none}
+.calendar-event>a:hover{text-decoration:underline}
+.calendar-empty{grid-column:1/-1;padding:18px;text-align:center;color:#a5bdd4;border:1px dashed rgba(60,150,220,.3);border-radius:12px;font-size:11px}
+#calendar-status{margin:8px 0;padding:9px 11px;font-size:10px}
+body[data-theme="light"] .market-kpi,body[data-theme="light"] .calendar-event{background:#f5fbff;border-color:#c4e2f3}
+body[data-theme="light"] .market-kpi strong,body[data-theme="light"] .market-table td,body[data-theme="light"] .calendar-event h4,body[data-theme="light"] .calendar-value b{color:#153c58}
+body[data-theme="light"] .market-kpi small,body[data-theme="light"] .market-instrument-name,body[data-theme="light"] .data-footnote{color:#648098}
+body[data-theme="light"] .market-table th{background:#e5f5ff;color:#17608b}
+body[data-theme="light"] .market-table td{border-color:#d6e9f5}
+body[data-theme="light"] .calendar-toolbar{background:#eff8ff;color:#31556f;border-color:#c7e1f1}
+body[data-theme="light"] .calendar-toolbar select{background:#fff;color:#153c58}
+body[data-theme="light"] .calendar-value{background:#e9f5fc}
+body[data-theme="light"] .calendar-time{color:#52738e}
+@media(max-width:850px){.market-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){
+ .market-panel,.calendar-panel{padding:13px;margin-top:12px}
+ .market-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .market-kpi{padding:9px}.market-kpi strong{font-size:14px}
+ .calendar-events{grid-template-columns:1fr;gap:8px}
+ .calendar-toolbar{gap:8px;padding:9px}
+ .calendar-zone{width:100%;margin-right:0}
+ .market-panel .section-head,.calendar-panel .section-head{align-items:flex-start}
+ .market-panel .section-head button,.calendar-panel .section-head button{font-size:9px;padding:7px 8px}
+}
