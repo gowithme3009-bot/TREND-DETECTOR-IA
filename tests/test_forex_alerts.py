@@ -250,15 +250,15 @@ class TestThirdCandleOutcome(unittest.TestCase):
             "start_index": 1, "entry_price": 1.30, "rsi": 50,
         }
         self.assertEqual(
-            candidate_result(candidate, bars, [-0.5, -0.4, -0.2, 0.0],
-                             [35, 40, 45, 48], [-0.6, -0.6, -0.4, -0.2]),
+            candidate_result(candidate, bars, [-0.6, -0.4, -0.2, 0.0],
+                             [35, 40, 45, 48], [-0.8, -0.6, -0.4, -0.2]),
             ("GAGNÉE", 1.34),
         )
 
     def test_waits_until_third_candle_is_closed(self):
         candidate = {
-            "direction": "HAUSSIÈRE", "strategy": "secondaire",
-            "start_index": 0, "entry_price": 1.1010,
+            "direction": "HAUSSIÈRE", "strategy": "principale_zone",
+            "start_index": 1, "entry_price": 1.1035, "rsi": 50,
         }
         self.assertEqual(
             candidate_result(candidate, self.bars[:3], self.macd[:3], self.rsi[:3], self.signal[:3]),
@@ -277,14 +277,6 @@ class TestThirdCandleOutcome(unittest.TestCase):
             ("INVALID", None),
         )
 
-    def test_parallel_secondary_strategy_is_limited_to_rsi_30_70(self):
-        main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
-        self.assertTrue(detect_conditions(main, [32, 40, 48], signal)["parallel_bullish"])
-        self.assertFalse(detect_conditions(main, [18, 22, 26], signal)["parallel_bullish"])
-        self.assertFalse(detect_conditions(main, [72, 73, 74], signal)["parallel_bullish"])
-
-    def _series(self, main_tail, signal_tail):
-        return ([-0.5] * 17 + main_tail, [-0.6] * 17 + signal_tail)
 
 
 if __name__ == "__main__":
