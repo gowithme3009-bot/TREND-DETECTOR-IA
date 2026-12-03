@@ -1,0 +1,113 @@
+name: Vérification indépendante des bougies Deriv
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "deriv-test.html"
+      - ".github/workflows/deriv-public-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tester les sept paires M5 sur le flux public Deriv
+        run: |
+          node <<'NODE'
+          const url = "wss://api.derivws.com/trading/v1/options/ws/public";
+          const pairs = [
+            ["EUR/USD", "EURUSD"], ["GBP/USD", "GBPUSD"], ["USD/JPY", "USDJPY"],
+            ["AUD/USD", "AUDUSD"], ["USD/CHF", "USDCHF"], ["USD/CAD", "USDCAD"],
+            ["NZD/USD", "NZDUSD"]
+          ];
+
+          function connect() {
+            return new Promise((resolve, reject) => {
+              const ws = new WebSocket(url);
+              const timer = setTimeout(() => {
+                try { ws.close(); } catch {}
+                reject(new Error("Connexion WebSocket Deriv dépassée (20 s)"));
+              }, 20000);
+              ws.onopen = () => { clearTimeout(timer); resolve(ws); };
+              ws.onerror = () => { clearTimeout(timer); reject(new Error("Échec de connexion WebSocket")); };
+            });
+          }
+
+          function request(ws, payload, expected, timeout = 15000) {
+            return new Promise((resolve, reject) => {
+              const id = Math.floor(Math.random() * 1e9);
+              const timer = setTimeout(() => {
+                ws.removeEventListener("message", listener);
+                reject(new Error("Délai dépassé : " + expected));
+              }, timeout);
+              function listener(event) {
+                let data;
+                try { data = JSON.parse(event.data); } catch { return; }
+                if (data.req_id !== id) return;
+                clearTimeout(timer);
+                ws.removeEventListener("message", listener);
+                if (data.error) reject(new Error(data.error.message || "Erreur API"));
+                else if (data.msg_type !== expected) reject(new Error("Réponse inattendue : " + data.msg_type));
+                else resolve(data);
+              }
+              ws.addEventListener("message", listener);
+              ws.send(JSON.stringify({ ...payload, req_id: id }));
+            });
+          }
+
+          const compact = value => String(value || "").toUpperCase().replace(/[^A-Z]/g, "");
+          (async () => {
+            const ws = await connect();
+            try {
+              console.log("Connexion publique Deriv : OK");
+              const active = await request(ws, { active_symbols: "brief" }, "active_symbols");
+              const symbols = active.active_symbols || [];
+              if (!symbols.length) throw new Error("Aucun symbole actif reçu");
+              let passed = 0;
+              for (const [pair, code] of pairs) {
+                try {
+                  const found = symbols.find(s => String(s.underlying_symbol || s.symbol || "").toUpperCase() === "FRX" + code)
+                    || symbols.find(s => compact(s.underlying_symbol_name || s.display_name) === code);
+                  if (!found) {
+                    console.log(pair + " | ABSENT | symbole non trouvé");
+                    continue;
+                  }
+                  const symbol = found.underlying_symbol || found.symbol;
+                  const hist = await request(ws, {
+                    ticks_history: symbol, count: 500, end: "latest",
+                    style: "candles", granularity: 300
+                  }, "candles");
+                  const candles = hist.candles || [];
+                  const valid = candles.filter(c =>
+                    Number.isFinite(Number(c.epoch)) &&
+                    [c.open, c.high, c.low, c.close].every(v => Number.isFinite(Number(v))) &&
+                    Number(c.high) >= Math.max(Number(c.open), Number(c.close)) &&
+                    Number(c.low) <= Math.min(Number(c.open), Number(c.close))
+                  );
+                  const now = Math.floor(Date.now() / 1000);
+                  const closed = valid.filter(c => Number(c.epoch) + 300 <= now);
+                  if (!closed.length) {
+                    console.log(pair + " | À VÉRIFIER | " + valid.length + "/"+candles.length+" bougies valides, aucune clôture confirmée selon l'horloge GitHub");
+                    continue;
+                  }
+                  const last = closed[closed.length - 1];
+                  const closeEpoch = Number(last.epoch) + 300;
+                  const stamp = new Date(closeEpoch * 1000).toISOString();
+                  const age = now - closeEpoch;
+                  console.log(pair + " | OK | " + symbol + " | " + valid.length + "/"+candles.length+" valides | " + closed.length + " clôturées | clôture UTC " + stamp + " | retard " + age + " s | O:" + last.open + " H:" + last.high + " L:" + last.low + " C:" + last.close);
+                  passed++;
+                } catch (error) {
+                  console.log(pair + " | ÉCHEC | " + error.message);
+                }
+              }
+              console.log("BILAN : " + passed + "/7 paires avec au moins une bougie M5 clôturée.");
+              if (passed !== 7) process.exitCode = 1;
+            } finally {
+              ws.close();
+            }
+          })().catch(error => { console.error("TEST GLOBAL ÉCHOUÉ :", error.message); process.exitCode = 1; });
+          NODE
