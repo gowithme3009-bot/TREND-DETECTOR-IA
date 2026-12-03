@@ -82,6 +82,14 @@ function appendHistorySchematic(row,item){
  const result=document.createElement('p');result.className='history-five-result';result.textContent=item.status==='EN COURS'?'Résultat : en attente de la clôture de la 3e bougie M5':item.status+' · clôture de la 3e bougie : '+(Number.isFinite(item.finalClose)?item.finalClose:'—');wrap.append(result);
  row.append(wrap);
 }
+function appendSafetyBadge(top,item){
+ if(item.strategy!=='principale')return;
+ const badge=document.createElement('span');
+ badge.className='safety-badge';
+ badge.textContent='★ PLUS SÛRE';
+ badge.title='Catégorie de règle principale définie dans le détecteur ; ce badge ne représente pas une probabilité de gain.';
+ top.append(badge);
+}
 function renderPredictionHistory(){
  const root=$('predictions-list');if(!root)return;
  root.replaceChildren();
@@ -93,7 +101,7 @@ function renderPredictionHistory(){
   const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');
   const top=document.createElement('div');top.className='history-entry-top';
   const pair=document.createElement('b');pair.textContent=item.pair;
-  const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'EN COURS');top.append(pair,direction);
+  const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'EN COURS');top.append(pair,direction);appendSafetyBadge(top,item);
   const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+(item.strategy||'stratégie ancienne');
   const levels=document.createElement('p');levels.textContent='Stratégie '+(item.strategy||'—')+' · Entrée de référence : '+(Number.isFinite(item.entry)?item.entry:'—')+' · résultat attendu à la 3e bougie M5';
   const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR');
@@ -133,7 +141,7 @@ function renderDetectionHistory(){
   chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed?('Résultat brut : '+rate.toFixed(1)+' % sur '+closed+' cas terminés. '+(closed<30?'Données insuffisantes : le pourcentage reste masqué comme indicateur de fiabilité jusqu’à 30 cas terminés.':'Repère descriptif sur cet échantillon uniquement, sans garantie de performance future.')+' Les résultats neutres sont exclus du taux de réussite.'):'Aucun cas gagné ou perdu : données insuffisantes pour calculer un taux.';chart.append(note);
  }
  if(!completed.length){root.textContent='Aucun résultat terminé pour le moment. Les signaux en cours sont affichés dans Prédictions.';return;}
- completed.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+item.status;top.append(pair,direction);const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+(item.strategy||'stratégie ancienne')+' · Entrée '+(item.entry??'—')+' · clôture finale '+(item.finalClose??'—');const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR')+(item.closedAt?' · Terminé : '+new Date(item.closedAt).toLocaleString('fr-FR'):'');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
+ completed.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+item.status;top.append(pair,direction);appendSafetyBadge(top,item);const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+(item.strategy||'stratégie ancienne')+' · Entrée '+(item.entry??'—')+' · clôture finale '+(item.finalClose??'—');const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR')+(item.closedAt?' · Terminé : '+new Date(item.closedAt).toLocaleString('fr-FR'):'');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
 }
 function renderSignalTabs(show='predictions'){
  const predictions=show==='predictions',p=$('predictions-panel'),h=$('history-panel'),pt=$('predictions-tab'),ht=$('history-tab');
