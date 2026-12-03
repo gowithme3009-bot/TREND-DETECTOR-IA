@@ -185,7 +185,7 @@ def candidate_confirmation_status(candidate, bars, macd, macd_signal):
     start = candidate.get("start_index")
     if not isinstance(start, int) or start < 0:
         return "INVALID"
-    confirmation_index = start + 2
+    confirmation_index = start + (1 if candidate.get("strategy") == "principale_zone" else 2)
     if confirmation_index >= len(bars):
         return "WAIT"
 
