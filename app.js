@@ -315,24 +315,24 @@ async function monitorOnePair(label,symbol){
  const closes=bars.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=bars.length-1;
  if([mac.main[i],mac.main[i-1],mac.main[i-2],mac.signal[i],mac.signal[i-1],mac.signal[i-2],r[i],r[i-1],r[i-2]].some(v=>v===null||!Number.isFinite(v)))throw new Error('indicateurs indisponibles');
  const c=monitorConditions(mac.main,mac.signal,r,bars),state=monitorState.pairs[label]||(monitorState.pairs[label]={last:{}});
- const rv=r[i].toFixed(2);
+ const rv=r[i].toFixed(2),h1=timeframeBias(h1Bars),m15=timeframeBias(m15Bars),m5=timeframeBias(m5Bars);
+ const scored=multiTimeframeScore(h1,m15,m5),direction=scored.direction,score=scored.score;
  const stage=(rule,signalDirection)=>{
-  const strategy='principale_zone',key=strategy+'_'+signalDirection+'_'+bars[i].time;
+  const strategy='multi_tf_75',key=strategy+'_'+signalDirection+'_'+bars[i].time;
   if(state.last[key]===bars[i].time)return;
-  // Une seule prédiction ouverte par paire.
+  // Ne pas empiler plusieurs prédictions ouvertes sur une même paire.
   const activeForPair=detectionHistory.some(item=>item.pair===label&&item.status==='EN COURS');
   if(activeForPair){state.last[key]=bars[i].time;return;}
-  const detail='Stratégie unique RSI 30–70 · '+rule+' · MACD parallèle · bougies de confirmation validées · RSI M5 '+rv;
-  // La première bougie de confirmation sert d'ancrage ; la troisième bougie M5 déterminera le résultat.
-  saveDetection(label,detail,signalDirection,r[i],bars[i-1].time,bars[i].close,strategy,{confirmationCandles:2,resultCandle:3});
-  monitorNotify(label+' — prédiction '+signalDirection,detail+'. Entrée de référence : '+bars[i].close+'. Résultat évalué à la 3e bougie M5. Aucun ordre envoyé.');
+  const detail='Score '+score+'/100 (seuil 75) · '+scored.detail+' · RSI M5 '+rv+' · alignement M5/M15/H1';
+  saveDetection(label,detail,signalDirection,r[i],bars[i].time,bars[i].close,strategy,{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
+  monitorNotify(label+' — prédiction '+signalDirection+' · '+score+'/100',detail+'. Référence M5 : '+bars[i].close+'. Aucun ordre envoyé.');
   state.last[key]=bars[i].time;
  };
- if(c.zone_bullish&&!c.zone_bearish)stage('RSI entre 30 et 70 · MACD et bougies haussiers','HAUSSIÈRE');
- else if(c.zone_bearish&&!c.zone_bullish)stage('RSI entre 30 et 70 · MACD et bougies baissiers','BAISSIÈRE');
+ const macroGuard=macroSignalGuard(label);
+ if(!macroGuard.blocked&&score>=75&&direction!=='NEUTRE')stage(scored.detail,direction);
  persistMonitorPairs();
  evaluateDetectionHistory(label,bars,mac.main,mac.signal);
- return label+' OK · RSI '+rv+' · stratégie RSI 30–70 '+(c.zone_bullish?'haussière confirmée':c.zone_bearish?'baissière confirmée':'en attente de confirmation par les bougies')+' · résultat à la 3e bougie M5';
+ return label+' OK · score '+score+'/100 · H1 '+h1.direction+' · M15 '+m15.direction+' · M5 '+m5.direction+(score>=75?' · seuil atteint':' · seuil 75 non atteint')+(macroGuard.blocked?' · PRÉDICTION BLOQUÉE : '+macroGuard.reason:'');
 }
 
 async function monitorTick(){
