@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 
-from scripts.forex_alerts import candidate_result, detect_conditions, prepare_closed_bars, validate_latest_bar_freshness
+from scripts.forex_alerts import candidate_confirmation_status, candidate_result, detect_conditions, prepare_closed_bars, validate_latest_bar_freshness
 
 
 
@@ -199,6 +199,18 @@ class TestThirdCandleOutcome(unittest.TestCase):
         self.macd = [0.001, 0.002, 0.003, 0.004]
         self.signal = [0.000, 0.001, 0.002, 0.003]
         self.rsi = [29, 31, 35, 38]
+
+    def test_main_strategy_does_not_require_previous_candle_polarity_inversion(self):
+        # La bougie précédente est déjà haussière : cela ne doit pas bloquer le signal.
+        bars = [
+            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
+            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1018},
+            {"open": 1.1018, "high": 1.1030, "low": 1.1016, "close": 1.1028},
+        ]
+        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 0}
+        macd = [0.001, 0.002, 0.003]
+        signal = [0.000, 0.001, 0.002]
+        self.assertEqual(candidate_confirmation_status(candidate, bars, macd, signal), "VALID")
 
     def test_bullish_main_strategy_wins_only_on_third_candle_close(self):
         candidate = {
