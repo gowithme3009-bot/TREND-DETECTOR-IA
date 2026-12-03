@@ -10,6 +10,24 @@ Application pédagogique d'analyse Forex, mobile-first, sans connexion à un cou
 - Backtest chronologique : premières 70 % des bougies réservées à la période antérieure, dernières 30 % au test hors échantillon. Une position à la fois ; si stop et objectif sont touchés dans la même bougie, le stop est compté en premier.
 - Coût estimé réglable en pips ; intervalle de Wilson à 95 % pour le taux de gain historique.
 
+## Stratégie active de prédiction — « Plus sûre »
+
+Le déclenchement des prédictions du laboratoire et du moniteur ntfy est réservé à la configuration RSI 30–70 validée sur bougies M5 clôturées :
+
+- Bougie précédente de polarité opposée.
+- Première bougie de confirmation dans le sens prévu, avec un corps plus grand que celui de la bougie précédente.
+- Deuxième bougie de confirmation dans le même sens.
+- MACD principal et ligne signal progressant dans le même sens et presque parallèlement sur les deux intervalles, sans croisement et avec un écart visible qui ne se referme pas.
+- RSI(14) compris entre 30 et 70 sur la bougie de confirmation.
+
+La prédiction est émise uniquement après la clôture de la deuxième bougie de confirmation. La troisième bougie clôturée sert à classer le résultat par rapport au prix de référence ; le suivi s'arrête ensuite. Un simple franchissement RSI 30/70, isolé, n'est pas un déclencheur de prédiction.
+
+Les croisements RSI historiques restent présents dans les fonctions de calcul et certains tests descriptifs, mais ils ne déclenchent plus de nouvelles prédictions. Les anciennes entrées d'historique ne sont pas effacées.
+
+## Provenance et comparaison des données
+
+Le laboratoire web et le moniteur ntfy utilisent les chandeliers publics BiQuote. Le workflow de vérification Deriv interroge séparément le flux public Deriv : il vérifie la disponibilité de bougies M5, mais ne prouve pas à lui seul que les cours BiQuote, Deriv et MT5 sont identiques. Une comparaison RSI fiable exige les mêmes horodatages, les mêmes clôtures OHLC, la même profondeur historique et le même instant de calcul.
+
 ## Limites
 Le taux observé est un résultat historique de cet échantillon, PAS une probabilité fiable de gain futur. L'intervalle ne corrige ni les biais de sélection, ni le surajustement, ni les changements de marché, ni les différences de flux entre fournisseurs. Le backtest utilise au plus 500 bougies : moins de 30 trades est signalé comme insuffisant. Le coût réglable est une approximation du spread, des commissions, du slippage et du swap.
 
