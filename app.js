@@ -94,12 +94,17 @@ function appendSafetyBadge(top,item){
 function renderPredictionHistory(){
  const root=$('predictions-list');if(!root)return;
  root.replaceChildren();
- const activeAll=detectionHistory.filter(x=>x.status==='EN COURS');
- // Une seule prédiction visible par paire : la plus récente. Les anciennes restent évaluées et conservées dans l'historique.
+ const activeAll=detectionHistory.filter(x=>{
+  if(x.status!=='EN COURS')return false;
+  const snap=x.snapshot||{},tf=snap.timeframes||{},score=Number(snap.score);
+  // Filtre strict : score 100/100 et accord de direction H1, M15 et M5.
+  return score===100&&tf.H1===x.direction&&tf.M15===x.direction&&tf.M5===x.direction;
+ });
+ // Une seule prédiction très confirmée par paire ; les autres restent conservées et évaluées dans l'historique.
  const active=[...new Map(activeAll.map(x=>[x.pair,x])).values()];
  const nonEvaluable=[];
  const count=$('predictions-count');if(count)count.textContent=String(active.length);
- if(!active.length&&!nonEvaluable.length){root.textContent='Aucune prédiction en cours. Les nouveaux signaux confirmés apparaîtront ici.';return;}
+ if(!active.length&&!nonEvaluable.length){root.textContent='Aucun signal ne remplit actuellement le filtre strict : score 100/100 et accord H1, M15 et M5. Les signaux moins confirmés restent exclus de cette vue.';return;}
  [...active,...nonEvaluable].slice(0,50).forEach(item=>{
   const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');
   const top=document.createElement('div');top.className='history-entry-top';
@@ -423,7 +428,10 @@ function renderMarketSummary(rows){
 }
 function renderMarketRows(rows){
  const root=$('market-rows');if(!root)return;root.replaceChildren();
- rows.forEach(item=>{
+ // Cotations affichées uniquement si valides, fraîches (moins de 5 min) et marché ouvert.
+ const trustedRows=rows.filter(item=>item.quote&&!item.error&&!item.closed&&!item.stale);
+ if(!trustedRows.length){root.append(safeText('tr','','Aucune cotation suffisamment récente et fiable pour le moment.'));return;}
+ trustedRows.forEach(item=>{
   const tr=document.createElement('tr');
   const pairCell=document.createElement('td');pairCell.append(safeText('b','',item.pair),safeText('small','market-instrument-name',marketNames[item.pair]||''));
   const priceCell=safeText('td','market-price',item.quote?formatMarketPrice(item.quote.mid??item.quote.bid,item.pair):'Indisponible');
@@ -461,7 +469,7 @@ async function loadMarketVariation(){
    }catch(error){return {pair,quote:null,change:null,closed:false,stale:false,error:error.message};}
   }));
   renderMarketSummary(rows);renderMarketRows(rows);
-  const available=rows.filter(x=>x.quote).length;
+  const available=rows.filter(x=>x.quote&&!x.error&&!x.closed&&!x.stale).length;
   marketLoadedAt=Date.now();
   const updated=$('market-updated');if(updated)updated.textContent='Source : BiQuote · '+available+'/8 cotations reçues · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Variation masquée si marché fermé ou cotation ancienne.';
  }catch(error){const root=$('market-rows');if(root)root.replaceChildren(safeText('tr','','Erreur de chargement : '+error.message));}
