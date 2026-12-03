@@ -343,3 +343,141 @@ window.addEventListener('load',()=>startMonitor(),{once:true});
   });
   applyTheme();
 })();
+
+
+// ===== Modules macroéconomie : variation du marché + calendrier =====
+const MARKET_WATCH=Object.entries(pairs);
+const CALENDAR_CURRENCIES=new Set(['USD','EUR','GBP','JPY','CHF','CAD','AUD','NZD']);
+const CALENDAR_REFRESH_MS=15*60*1000,MARKET_REFRESH_MS=60*1000;
+let calendarCache=[],calendarLoadedAt=0,marketLoadedAt=0,marketBusy=false,calendarBusy=false;
+const marketNames={'EUR/USD':'Euro / Dollar','GBP/USD':'Livre / Dollar','USD/JPY':'Dollar / Yen','AUD/USD':'Dollar australien','USD/CHF':'Dollar / Franc suisse','USD/CAD':'Dollar / Dollar canadien','NZD/USD':'Dollar néo-zélandais','XAU/USD':'Or / Dollar'};
+function safeText(tag,cls,value){const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=value==null?'':String(value);return el;}
+function formatMarketPrice(value,pair){return Number.isFinite(Number(value))?price(Number(value),pair):'—';}
+function formatPercent(value){return Number.isFinite(Number(value))?(Number(value)>0?'+':'')+Number(value).toFixed(2)+' %':'—';}
+function renderMarketSummary(rows){
+ const root=$('market-summary');if(!root)return;root.replaceChildren();
+ const valid=rows.filter(x=>x&&x.quote&&x.change!==null&&!x.closed&&!x.stale);
+ const up=valid.filter(x=>x.change>0).length,down=valid.filter(x=>x.change<0).length,flat=valid.length-up-down;
+ const best=valid.length?valid.reduce((a,b)=>b.change>a.change?b:a):null,worst=valid.length?valid.reduce((a,b)=>b.change<a.change?b:a):null;
+ const cards=[['HAUSSES',String(up),'positive'],['BAISSES',String(down),'negative'],['STABLES',String(flat),'neutral'],['PLUS FORTE VARIATION',best?best.pair+' '+formatPercent(best.change):'—','positive'],['PLUS FORTE BAISSE',worst?worst.pair+' '+formatPercent(worst.change):'—','negative']];
+ cards.forEach(([label,value,cls])=>{const card=safeText('div','market-kpi '+cls,'');card.append(safeText('small','',label),safeText('strong','',value));root.append(card);});
+ if(!valid.length)root.append(safeText('p','market-note','Variations journalières indisponibles pour le moment. Vérifie l’état des marchés et la fraîcheur des cotations.'));
+}
+function renderMarketRows(rows){
+ const root=$('market-rows');if(!root)return;root.replaceChildren();
+ rows.forEach(item=>{
+  const tr=document.createElement('tr');
+  const pairCell=document.createElement('td');pairCell.append(safeText('b','',item.pair),safeText('small','market-instrument-name',marketNames[item.pair]||''));
+  const priceCell=safeText('td','market-price',item.quote?formatMarketPrice(item.quote.mid??item.quote.bid,item.pair):'Indisponible');
+  const changeCell=document.createElement('td');
+  if(item.closed)changeCell.append(safeText('span','market-neutral','Marché fermé'));
+  else if(item.stale)changeCell.append(safeText('span','market-neutral','Cours ancien'));
+  else if(item.change===null)changeCell.append(safeText('span','market-neutral','Non disponible'));
+  else changeCell.append(safeText('strong',item.change>0?'market-positive':item.change<0?'market-negative':'market-neutral',formatPercent(item.change)));
+  const rangeCell=document.createElement('td');
+  const high=Number(item.quote?.high),low=Number(item.quote?.low),mid=Number(item.quote?.mid);
+  rangeCell.textContent=!item.closed&&Number.isFinite(high)&&Number.isFinite(low)&&mid>0?formatPercent((high-low)/mid*100):'—';
+  const stateCell=document.createElement('td');
+  stateCell.append(safeText('span',item.error?'market-neutral':item.closed?'market-neutral':item.stale?'market-neutral':'market-open',item.error?'Indisponible':item.closed?'Fermé · dernier cours':item.stale?'Cours ancien':'Ouvert'));
+  if(item.quote?.timestamp)stateCell.append(safeText('small','market-instrument-name','UTC '+new Date(item.quote.timestamp).toISOString().slice(11,19)));
+  tr.append(pairCell,priceCell,changeCell,rangeCell,stateCell);root.append(tr);
+ });
+}
+async function loadMarketVariation(){
+ if(marketBusy||document.hidden)return;marketBusy=true;
+ const button=$('refresh-market');if(button)button.disabled=true;
+ try{
+  const rows=await Promise.all(MARKET_WATCH.map(async([pair,symbol])=>{
+   try{
+    const response=await fetchWithTimeout(API+'/'+symbol+'?allowStale=true',{cache:'no-store'},15000);
+    if(!response.ok)throw new Error('HTTP '+response.status);
+    const q=await response.json(),stamp=Date.parse(q.timestamp||'');
+    if(!Number.isFinite(Number(q.mid))||Number(q.mid)<=0)throw new Error('Cours invalide');
+    const closed=q.marketState==='closed',stale=q.stale===true||(Number.isFinite(Number(q.quoteAgeSeconds))&&Number(q.quoteAgeSeconds)>300);
+    const change=!closed&&!stale&&Number.isFinite(Number(q.dayDiffPercent))?Number(q.dayDiffPercent):null;
+    return {pair,quote:q,change,closed,stale,error:null,stamp};
+   }catch(error){return {pair,quote:null,change:null,closed:false,stale:false,error:error.message};}
+  }));
+  renderMarketSummary(rows);renderMarketRows(rows);
+  const available=rows.filter(x=>x.quote).length;
+  marketLoadedAt=Date.now();
+  const updated=$('market-updated');if(updated)updated.textContent='Source : BiQuote · '+available+'/8 cotations reçues · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Variation masquée si marché fermé ou cotation ancienne.';
+ }catch(error){const root=$('market-rows');if(root)root.replaceChildren(safeText('tr','','Erreur de chargement : '+error.message));}
+ finally{marketBusy=false;if(button)button.disabled=false;}
+}
+function calendarImportanceLabel(value){return value==='high'?'Élevé':value==='medium'?'Moyen':value==='low'?'Faible':'Non précisé';}
+function formatCalendarValue(value,event){
+ if(value===null||value===undefined||value==='')return '—';
+ const n=Number(value);if(!Number.isFinite(n))return String(value);
+ const digits=Number.isInteger(event.digits)?Math.max(0,Math.min(6,event.digits)):2;
+ let formatted=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:digits,minimumFractionDigits:0}).format(n);
+ if(event.multiplier==='thousands')formatted+=' K';
+ else if(event.multiplier==='millions')formatted+=' M';
+ if(event.unit==='percent')formatted+=' %';
+ else if(event.unit==='currency'&&event.currency)formatted+=' '+event.currency;
+ return formatted;
+}
+function calendarEventTime(event){
+ const stamp=Date.parse(event.time||'');if(!Number.isFinite(stamp))return {label:'Horaire non disponible',stamp:0,exact:false};
+ const date=new Date(stamp),day=date.toLocaleDateString('fr-FR',{timeZone:'Indian/Antananarivo',weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+ const exact=event.timeMode==='exact';
+ return {label:day+(exact?' · '+date.toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo',hour:'2-digit',minute:'2-digit'}):' · heure indicative'),stamp,exact};
+}
+function calendarCurrenciesLabel(currency){return currency||'—';}
+function renderCalendar(){
+ const root=$('calendar-events');if(!root)return;root.replaceChildren();
+ const impact=$('calendar-impact')?.value||'medium',upcomingOnly=$('calendar-upcoming-only')?.checked!==false,now=Date.now();
+ const minRank={low:1,medium:2,high:3}[impact]||2;
+ const rows=calendarCache.filter(event=>{
+  if(!CALENDAR_CURRENCIES.has(String(event.currency||'').toUpperCase()))return false;
+  const rank={low:1,medium:2,high:3}[String(event.importance||'').toLowerCase()]||0;
+  if(rank<minRank)return false;
+  const stamp=Date.parse(event.time||'');return Number.isFinite(stamp)&&(!upcomingOnly||stamp>=now-5*60*1000);
+ }).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time)).slice(0,100);
+ if(!rows.length){root.append(safeText('p','calendar-empty','Aucun événement correspondant aux filtres dans la période chargée.'));return;}
+ rows.forEach(event=>{
+  const time=calendarEventTime(event),card=safeText('article','calendar-event '+(event.importance==='high'?'impact-high':event.importance==='medium'?'impact-medium':'impact-low'),'');
+  const top=safeText('div','calendar-event-top','');top.append(safeText('time','calendar-time',time.label),safeText('span','impact-badge '+(event.importance||'unknown'),'Impact '+calendarImportanceLabel(event.importance)),safeText('span','calendar-currency',calendarCurrenciesLabel(event.currency)));
+  const name=safeText('h4','',event.name||'Événement économique');
+  const values=safeText('div','calendar-values','');
+  [['ACTUEL',event.actual],['PRÉVISION',event.forecast],['PRÉCÉDENT',event.previous]].forEach(([label,value])=>{const box=safeText('div','calendar-value','');box.append(safeText('small','',label),safeText('b','',formatCalendarValue(value,event)));values.append(box);});
+  card.append(top,name,values);
+  if(event.actual!==null&&event.actual!==undefined&&event.forecast!==null&&event.forecast!==undefined){
+   const a=Number(event.actual),f=Number(event.forecast);
+   if(Number.isFinite(a)&&Number.isFinite(f))card.append(safeText('p','calendar-result',a>f?'Résultat supérieur aux prévisions':a<f?'Résultat inférieur aux prévisions':'Résultat conforme aux prévisions'));
+  }else if(event.actual===null||event.actual===undefined)card.append(safeText('p','calendar-result upcoming-result','Publication à venir · résultat non encore publié'));
+  if(!time.exact)card.append(safeText('small','calendar-caveat','L’heure affichée est indicative : la source ne confirme pas une heure exacte.'));
+  if(event.revisedPrevious)card.append(safeText('small','calendar-caveat','La valeur précédente a été révisée.'));
+  if(event.sourceUrl&&/^https:\/\//i.test(event.sourceUrl)){const link=document.createElement('a');link.href=event.sourceUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Source officielle';card.append(link);}
+  root.append(card);
+ });
+}
+async function loadEconomicCalendar(){
+ if(calendarBusy||document.hidden)return;calendarBusy=true;
+ const button=$('refresh-calendar');if(button)button.disabled=true;
+ const status=$('calendar-status');if(status)status.textContent='Mise à jour des événements économiques…';
+ try{
+  const now=new Date(),from=new Date(now.getTime()-2*86400000),to=new Date(now.getTime()+7*86400000);
+  const params=new URLSearchParams({from:from.toISOString(),to:to.toISOString(),limit:'500'});
+  const response=await fetchWithTimeout(API+'/calendar?'+params.toString(),{cache:'no-store'},20000);
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();if(!Array.isArray(data))throw new Error('Format du calendrier invalide');
+  calendarCache=data.filter(x=>x&&typeof x.name==='string'&&CALENDAR_CURRENCIES.has(String(x.currency||'').toUpperCase()));
+  calendarLoadedAt=Date.now();renderCalendar();
+  if(status)status.textContent='Calendrier actualisé · '+calendarCache.length+' événements suivis · devises liées aux 8 instruments.';
+  const updated=$('calendar-updated');if(updated)updated.textContent='Source : BiQuote · calendrier agrégé de plusieurs flux macroéconomiques · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Prochaine actualisation automatique dans 15 minutes.';
+ }catch(error){
+  if(status)status.textContent='Calendrier indisponible : '+error.message+'. Aucune donnée inventée ne sera affichée.';
+  const root=$('calendar-events');if(root&&!calendarCache.length)root.replaceChildren(safeText('p','calendar-empty','Impossible de charger les événements. Réessaie avec le bouton Actualiser.'));
+ }finally{calendarBusy=false;if(button)button.disabled=false;}
+}
+function startMacroModules(){
+ $('refresh-market')?.addEventListener('click',loadMarketVariation);
+ $('refresh-calendar')?.addEventListener('click',loadEconomicCalendar);
+ $('calendar-impact')?.addEventListener('change',renderCalendar);
+ $('calendar-upcoming-only')?.addEventListener('change',renderCalendar);
+ loadMarketVariation();loadEconomicCalendar();
+ setInterval(()=>{if(!document.hidden)loadMarketVariation();},MARKET_REFRESH_MS);
+ setInterval(()=>{if(!document.hidden)loadEconomicCalendar();},CALENDAR_REFRESH_MS);
+}
+window.addEventListener('load',startMacroModules,{once:true});
