@@ -623,3 +623,8 @@ body[data-theme="light"] .macro-safety-alert.macro-safety-active{background:#fff
 .macro-disclaimer{grid-column:1/-1;line-height:1.5;margin:4px 0 0}
 body[data-theme="light"] .macro-pair{background:#f2faff}
 @media(max-width:650px){.macro-advantage-list{grid-template-columns:1fr}}
+
+
+/* Infographie du parcours complet du laboratoire (8 instruments). */
+.workflow-card{margin:16px 0}
+.strategy-card img.workflow-infographic{display:block;width:100%;height:auto;max-height:none;object-fit:contain;background:#07172f}
