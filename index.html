@@ -61,7 +61,7 @@
       </section>
 
       <section class="panel controls simple-controls">
-        <div><p class="eyebrow">SCAN AUTOMATIQUE</p><h3>Surveillance de 8 instruments · M5</h3></div>
+        <div><p class="eyebrow">SCAN AUTOMATIQUE</p><h3>Prédictions automatiques · M5 + M15 + H1</h3></div>
         <label>Coût estimé (pips)<input id="cost" type="number" min="0" max="10" step="0.1" value="1.2"></label>
         <button id="analyze">Analyser les 8 instruments <span aria-hidden="true">↗</span></button>
       </section>
@@ -88,9 +88,10 @@
         <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
       </section>
       <section class="panel alert-panel" id="surveillance">
-        <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Contrôle continu des 8 instruments</h3></div>
+        <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Moteur multi-unités · 8 instruments</h3></div>
+        <p class="muted">H1 (40 points) + M15 (35 points) + M5 (25 points) · seuil de prédiction : 75/100 · contrôle automatique à chaque clôture M5.</p>
         <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
-        <p id="monitor-log" class="muted">Vérification M5 toutes les 5 minutes · aucun bouton à activer.</p>
+        <p id="monitor-log" class="muted">Analyse M5, M15 et H1 · aucun ordre envoyé.</p>
       </section>
 
       
@@ -135,6 +136,6 @@
     <footer>Trend Detector IA · Analyse technique · Aucun ordre envoyé · Les résultats historiques ne garantissent pas les résultats futurs</footer>
   </div>
 </div>
-<script src="app.js?v=29a9ab8"></script>
+<script src="app.js?v=805ab49"></script>
 </body>
 </html>
