@@ -31,6 +31,13 @@ La prédiction est émise uniquement après la clôture de la deuxième bougie d
 
 Les croisements RSI historiques restent présents dans les fonctions de calcul et certains tests descriptifs, mais ils ne déclenchent plus de nouvelles prédictions. Les anciennes entrées d'historique ne sont pas effacées.
 
+## Modules macroéconomiques
+
+- **Variation du marché :** cotations BiQuote des huit instruments suivis, variation depuis l'ouverture journalière, amplitude intrajournalière et état du marché. Actualisation prévue toutes les 60 secondes. Les variations sont masquées si le marché est fermé ou si la cotation est ancienne.
+- **Calendrier économique :** événements associés aux devises USD, EUR, GBP, JPY, CHF, CAD, AUD et NZD, avec impact, heure convertie en heure de Madagascar, actuel, prévision et précédent. Actualisation prévue toutes les 15 minutes.
+- Le calendrier BiQuote agrège plusieurs flux amont (dont MT5 pour les principales économies). Les horaires non confirmés comme exacts sont signalés comme indicatifs ; les valeurs non publiées restent « — ». Les liens vers les sources officielles sont affichés lorsqu'ils sont fournis par le flux.
+- Ces données donnent du contexte et ne constituent ni une garantie de mouvement ni un signal d'achat/vente.
+
 ## Provenance et comparaison des données
 
 Le laboratoire web et le moniteur ntfy utilisent les chandeliers publics BiQuote. Le workflow de vérification Deriv interroge séparément le flux public Deriv : il vérifie la disponibilité de bougies M5, mais ne prouve pas à lui seul que les cours BiQuote, Deriv et MT5 sont identiques. Une comparaison RSI fiable exige les mêmes horodatages, les mêmes clôtures OHLC, la même profondeur historique et le même instant de calcul.
