@@ -99,6 +99,8 @@ def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
         "two_steps_up": two_steps_up,
         "parallel_bullish": False,
         "parallel_bearish": False,
+        "extreme_bullish": False,
+        "extreme_bearish": False,
     }
 
     # Configuration principale en zone RSI 30-70 : bougie précédente opposée,
@@ -119,6 +121,12 @@ def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
             scale = max(scale_values)-min(scale_values) if scale_values else 0.0
             visible_gap = scale > 0 and abs(gaps[-1]) >= 0.10*scale
             gap_not_closing = abs(gaps[-1]) >= abs(gaps[-2]) >= abs(gaps[-3])
+            parallel_bullish = parallel_up and no_cross and visible_gap and gap_not_closing
+            parallel_bearish = parallel_down and no_cross and visible_gap and gap_not_closing
+            result["parallel_bullish"] = parallel_bullish
+            result["parallel_bearish"] = parallel_bearish
+            result["extreme_bullish"] = parallel_bullish and recent_rsi[-1] < 30
+            result["extreme_bearish"] = parallel_bearish and recent_rsi[-1] > 70
             prev_body = float(previous["close"])-float(previous["open"])
             first_body = float(first["close"])-float(first["open"])
             second_body = float(second["close"])-float(second["open"])
@@ -185,11 +193,11 @@ def candidate_confirmation_status(candidate, bars, macd, macd_signal):
     start = candidate.get("start_index")
     if not isinstance(start, int) or start < 0:
         return "INVALID"
-    confirmation_index = start + (1 if candidate.get("strategy") == "principale_zone" else 2)
+    strategy = candidate.get("strategy")
+    confirmation_index = start + (1 if strategy in ("principale_zone", "parallele_extreme") else 2)
     if confirmation_index >= len(bars):
         return "WAIT"
 
-    strategy = candidate.get("strategy")
     if strategy == "principale_zone":
         if start < 1:
             return "INVALID"
@@ -205,6 +213,27 @@ def candidate_confirmation_status(candidate, bars, macd, macd_signal):
         else:
             valid = prev_body > 0 and first_body < 0 and abs(first_body) > prev_body and second_body < 0
         if not valid or not (30 <= float(candidate.get("rsi") or 0) <= 70):
+            return "INVALID"
+        if not _parallel_pair(macd[start-1], macd[start], macd_signal[start-1], macd_signal[start], direction):
+            return "INVALID"
+        if not _parallel_pair(macd[start], macd[start+1], macd_signal[start], macd_signal[start+1], direction):
+            return "INVALID"
+        return "VALID"
+    if strategy == "parallele_extreme":
+        if start < 1:
+            return "INVALID"
+        direction = candidate.get("direction")
+        try:
+            signal_rsi = float(candidate.get("rsi"))
+        except (TypeError, ValueError):
+            return "INVALID"
+        if direction == "BAISSIÈRE":
+            threshold_valid = signal_rsi > 70
+        elif direction == "HAUSSIÈRE":
+            threshold_valid = signal_rsi < 30
+        else:
+            return "INVALID"
+        if not threshold_valid:
             return "INVALID"
         if not _parallel_pair(macd[start-1], macd[start], macd_signal[start-1], macd_signal[start], direction):
             return "INVALID"
@@ -245,7 +274,7 @@ def candidate_result(candidate, bars, macd, rsi_values, macd_signal):
     start = candidate.get("start_index")
     if not isinstance(start, int) or start < 0:
         return "INVALID", None
-    result_index = start + (2 if candidate.get("strategy") == "principale_zone" else 3)
+    result_index = start + (2 if candidate.get("strategy") in ("principale_zone", "parallele_extreme") else 3)
     if result_index >= len(bars):
         return "WAIT", None
     if candidate_confirmation_status(candidate, bars, macd, macd_signal) != "VALID":
@@ -297,7 +326,7 @@ def evaluate_pending_candidates(state, bars, macd, rsi_values, macd_signal):
             print(candidate["label"] + " : signal " + candidate["direction"] + " invalidé pendant les confirmations.")
             continue
         if not candidate.get("prediction_sent", False):
-            confirmation_bar = bars[start_index + (1 if candidate.get("strategy") == "principale_zone" else 2)]
+            confirmation_bar = bars[start_index + (1 if candidate.get("strategy") in ("principale_zone", "parallele_extreme") else 2)]
             confirmation_time = confirmation_bar["openTime"]
             try:
                 confirmation_utc = datetime.fromisoformat(confirmation_time.replace("Z", "+00:00")).astimezone(timezone.utc)
@@ -326,7 +355,7 @@ def evaluate_pending_candidates(state, bars, macd, rsi_values, macd_signal):
             continue
 
         entry = float(candidate["entry_price"])
-        result_index = start_index + (2 if candidate.get("strategy") == "principale_zone" else 3)
+        result_index = start_index + (2 if candidate.get("strategy") in ("principale_zone", "parallele_extreme") else 3)
         result_time = bars[result_index]["openTime"]
         message = (
             candidate["label"] + " — " + candidate["direction"] + "\n"
@@ -475,10 +504,14 @@ def validate_latest_bar_freshness(bars, now=None):
 
 
 def active_prediction_conditions(conditions):
-    """Seule la configuration PLUS SÛRE complète peut déclencher une prédiction."""
+    """La configuration principale et la règle complémentaire MACD parallèle/RSI extrême."""
+    bullish_extreme = bool(conditions.get("extreme_bullish"))
+    bearish_extreme = bool(conditions.get("extreme_bearish"))
     return {
-        "bullish": bool(conditions.get("zone_bullish")),
-        "bearish": bool(conditions.get("zone_bearish")),
+        "bullish": bool(conditions.get("zone_bullish")) or bullish_extreme,
+        "bearish": bool(conditions.get("zone_bearish")) or bearish_extreme,
+        "bullish_extreme": bullish_extreme,
+        "bearish_extreme": bearish_extreme,
     }
 
 
@@ -530,13 +563,23 @@ def inspect_pair(symbol, label, state):
     # mais ne déclenchent plus de prédiction. Seule la stratégie PLUS SÛRE ci-dessous est active.
 
     # Configuration principale complémentaire en zone RSI 30-70.
-    if active["bullish"]:
+    if conditions["zone_bullish"]:
         stage_candidate(state, "main_zone_bullish_" + str(bar_time), label, "HAUSSIÈRE", "principale_zone",
             "RSI 30-70 ; MACD parallèle haussier ; rouge puis grande verte puis verte de confirmation",
             i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
-    if active["bearish"]:
+    if conditions["zone_bearish"]:
         stage_candidate(state, "main_zone_bearish_" + str(bar_time), label, "BAISSIÈRE", "principale_zone",
             "RSI 30-70 ; MACD parallèle baissier ; verte puis grande rouge puis rouge de confirmation",
+            i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
+
+    # Règle complémentaire : MACD principal et ligne signal parallèles sur deux intervalles clôturés.
+    if active["bullish_extreme"]:
+        stage_candidate(state, "parallel_extreme_bullish_" + str(bar_time), label, "HAUSSIÈRE", "parallele_extreme",
+            "MACD bleu/rouge parallèles à la hausse sur deux intervalles ; RSI(14) < 30",
+            i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
+    if active["bearish_extreme"]:
+        stage_candidate(state, "parallel_extreme_bearish_" + str(bar_time), label, "BAISSIÈRE", "parallele_extreme",
+            "MACD bleu/rouge parallèles à la baisse sur deux intervalles ; RSI(14) > 70",
             i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
 
     print("Contrôle terminé : " + label + " M5, source BiQuote, bougie clôturée " + bar_time + " UTC, RSI(14) " + current_rsi + ".")
