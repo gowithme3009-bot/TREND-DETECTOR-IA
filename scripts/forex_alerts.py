@@ -451,6 +451,14 @@ def validate_latest_bar_freshness(bars, now=None):
     return age_seconds
 
 
+def active_prediction_conditions(conditions):
+    """Seule la configuration PLUS SÛRE complète peut déclencher une prédiction."""
+    return {
+        "bullish": bool(conditions.get("zone_bullish")),
+        "bearish": bool(conditions.get("zone_bearish")),
+    }
+
+
 def inspect_pair(symbol, label, state):
     data = get_json(API_BASE.format(symbol=symbol))
     if not isinstance(data, dict):
@@ -477,6 +485,7 @@ def inspect_pair(symbol, label, state):
         macd_signal[index] = signal_value
 
     conditions = detect_conditions(macd, values_rsi, macd_signal, bars)
+    active = active_prediction_conditions(conditions)
     macd_down = conditions["macd_down"]
     macd_up = conditions["macd_up"]
     two_steps_down = conditions["two_steps_down"]
@@ -497,11 +506,11 @@ def inspect_pair(symbol, label, state):
     # mais ne déclenchent plus de prédiction. Seule la stratégie PLUS SÛRE ci-dessous est active.
 
     # Configuration principale complémentaire en zone RSI 30-70.
-    if conditions["zone_bullish"]:
+    if active["bullish"]:
         stage_candidate(state, "main_zone_bullish_" + str(bar_time), label, "HAUSSIÈRE", "principale_zone",
             "RSI 30-70 ; MACD parallèle haussier ; rouge puis grande verte puis verte de confirmation",
             i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
-    if conditions["zone_bearish"]:
+    if active["bearish"]:
         stage_candidate(state, "main_zone_bearish_" + str(bar_time), label, "BAISSIÈRE", "principale_zone",
             "RSI 30-70 ; MACD parallèle baissier ; verte puis grande rouge puis rouge de confirmation",
             i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
