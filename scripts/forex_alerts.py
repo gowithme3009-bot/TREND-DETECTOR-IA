@@ -275,7 +275,8 @@ def stage_candidate(state, key, label, direction, strategy, rule, bar_index, bar
         "entry_price": float(bars[entry_index if entry_index is not None else bar_index]["close"]),
         "rsi": float(rsi_value) if rsi_value is not None else None,
     })
-    print(label + " : signal " + direction + " provisoire (" + strategy + "), entrée de référence " + str(bars[bar_index]["close"]))
+    actual_entry = bars[entry_index if entry_index is not None else bar_index]["close"]
+    print(label + " : signal " + direction + " provisoire (" + strategy + "), entrée de référence " + str(actual_entry))
 
 
 def evaluate_pending_candidates(state, bars, macd, rsi_values, macd_signal):
