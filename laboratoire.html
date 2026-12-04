@@ -81,7 +81,22 @@
         <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
         <p id="monitor-log" class="muted">Analyse M5, M15 et H1 · aucun ordre envoyé.</p>
       </section>
-      <section class="panel calendar-panel" id="economic-calendar" hidden>
+      <section id="market-variation" class="panel market-panel">
+        <div class="section-head">
+          <div><p class="eyebrow">MARCHÉ · VARIATIONS</p><h3>Variation du marché</h3></div>
+          <button id="refresh-market" class="secondary" type="button">↻ Actualiser</button>
+        </div>
+        <div id="market-summary" class="market-summary" aria-live="polite"></div>
+        <div class="market-table-wrap">
+          <table class="market-table">
+            <thead><tr><th>Instrument</th><th>Cours</th><th>Variation</th><th>Amplitude</th><th>État</th></tr></thead>
+            <tbody id="market-rows"><tr><td colspan="5" class="market-note">Chargement des cotations…</td></tr></tbody>
+          </table>
+        </div>
+        <p id="market-updated" class="data-footnote">Source : BiQuote · cotations en attente.</p>
+      </section>
+
+      <section class="panel calendar-panel" id="economic-calendar">
         <div class="section-head">
           <div><p class="eyebrow">MACROÉCONOMIE · ÉVÉNEMENTS PLANIFIÉS</p><h3>Calendrier économique</h3><small class="muted">Événements USD, EUR, GBP, JPY, CHF, CAD, AUD et NZD</small></div>
           <button id="refresh-calendar" class="secondary" type="button">↻ Actualiser</button>
