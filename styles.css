@@ -644,3 +644,26 @@ body[data-theme="light"] .macro-pair{background:#f2faff}
   box-shadow:0 0 12px rgba(250,204,21,.18);
 }
 @media(prefers-reduced-motion:reduce){.zone-30-70.flash-active{animation:none;outline:3px solid #facc15}}
+
+/* Cycle visuel des prédictions M5 : 1re neutre, 2e recolorée, 3e clignotante, 4e arrêtée. */
+.detection-row.zone-30-70.signal-phase-1,.history-entry.zone-30-70.signal-phase-1{
+ animation:none!important;filter:none!important;outline:none!important;
+ border:1px solid var(--line)!important;box-shadow:none!important;
+}
+.detection-row.zone-30-70.signal-phase-2,.history-entry.zone-30-70.signal-phase-2{
+ animation:none!important;filter:none!important;outline:2px solid #38bdf8!important;
+ border:2px solid #38bdf8!important;
+ background:linear-gradient(110deg,#123d5c,#18344c)!important;
+ box-shadow:0 0 18px rgba(56,189,248,.42)!important;
+}
+.detection-row.zone-30-70.signal-phase-3,.history-entry.zone-30-70.signal-phase-3{
+ animation:flashZone3070 .85s steps(2,end) infinite!important;
+ border:2px solid #facc15!important;
+}
+.detection-row.zone-30-70.signal-phase-4,.history-entry.zone-30-70.signal-phase-4{
+ animation:none!important;filter:none!important;outline:none!important;
+ border:1px solid var(--line)!important;box-shadow:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+ .detection-row.zone-30-70.signal-phase-3,.history-entry.zone-30-70.signal-phase-3{animation:none!important;outline:3px solid #facc15!important}
+}
