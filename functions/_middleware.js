@@ -95,7 +95,12 @@ export async function onRequest(context) {
   if (url.pathname === "/__auth/login" && request.method === "POST") {
     const origin = request.headers.get("Origin");
     if (origin && origin !== url.origin) return new Response("Requête refusée.", { status: 403 });
-    const form = await request.formData();
+    let form;
+    try {
+      form = await request.formData();
+    } catch {
+      return page("Requête invalide.");
+    }
     const submitted = String(form.get("password") || "");
     if (submitted.length > 1024) return page("Mot de passe incorrect.");
     const submittedHash = await hmac(secret, "trend-detector-password:" + submitted);
