@@ -404,7 +404,17 @@ async function startMonitor(){
 }
 // La surveillance démarre sans clic. Aucune demande d'autorisation intrusive.
 // Si les notifications système ont déjà été autorisées sur Android, elles s'affichent.
-window.addEventListener('load',()=>startMonitor(),{once:true});
+function startLabScans(){
+  // pageshow couvre aussi le retour depuis le cache navigateur ; chaque démarrage reste protégé contre les doublons.
+  if(!monitorState.active)startMonitor();
+  if(!window.__trendDetectorInitialAnalysisStarted){
+    window.__trendDetectorInitialAnalysisStarted=true;
+    analyze();
+  }
+}
+window.addEventListener('pageshow',startLabScans);
+if(document.readyState==='complete')startLabScans();
+else window.addEventListener('load',startLabScans,{once:true});
 
 
 // --- Thème clair / sombre robuste ---
