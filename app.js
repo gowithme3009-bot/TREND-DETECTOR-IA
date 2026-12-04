@@ -87,7 +87,7 @@ function appendHistorySchematic(row,item){
  const score=document.createElement('p');score.className='history-score';score.textContent='Conformité de la stratégie : '+(Number.isFinite(snap.score)?snap.score+'/100':'non calculable')+' · ce score vérifie les règles, ce n’est pas une probabilité de gain.';wrap.append(score);
  const values=document.createElement('p');values.className='history-indicators';values.textContent='RSI 14 : '+(snap.rsi?.length?snap.rsi[snap.rsi.length-1].toFixed(2):'—')+' · MACD bleu : '+(snap.macdMain?.length?snap.macdMain[snap.macdMain.length-1].toFixed(6):'—')+' · Signal rouge : '+(snap.macdSignal?.length?snap.macdSignal[snap.macdSignal.length-1].toFixed(6):'—');wrap.append(values);
  const checks=document.createElement('p');checks.className='history-checks';checks.textContent=(snap.checks||[]).map(c=>(c[1]?'✓ ':'○ ')+c[0]).join(' · ');wrap.append(checks);
- const result=document.createElement('p');result.className='history-five-result';result.textContent=item.status==='EN COURS'?'Résultat : en attente de la clôture de la 3e bougie M5':item.status+' · clôture de la 3e bougie : '+(Number.isFinite(item.finalClose)?item.finalClose:'—');wrap.append(result);
+ const result=document.createElement('p');result.className='history-five-result';result.textContent=item.status==='EN COURS'?'Résultat : en attente de la clôture de la 4e bougie M5':item.status+' · clôture de la 4e bougie : '+(Number.isFinite(item.finalClose)?item.finalClose:'—');wrap.append(result);
  row.append(wrap);
 }
 function appendSafetyBadge(top,item){
@@ -121,7 +121,7 @@ function renderPredictionHistory(){
   const pair=document.createElement('b');pair.textContent=item.pair;
   const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'EN COURS');top.append(pair,direction);appendSafetyBadge(top,item);
   const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+(item.strategy||'stratégie ancienne');
-  const levels=document.createElement('p');levels.textContent='Stratégie '+(item.strategy||'—')+' · Entrée de référence : '+(Number.isFinite(item.entry)?item.entry:'—')+' · résultat attendu à la 3e bougie M5';
+  const levels=document.createElement('p');levels.textContent='Stratégie '+(item.strategy||'—')+' · Entrée de référence : '+(Number.isFinite(item.entry)?item.entry:'—')+' · résultat attendu à la 4e bougie M5';
   const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR');
   row.append(top,detail,levels,time);
   if(['principale_zone','rsi_30_70','zone_30_70'].includes(item.strategy)){const timer=document.createElement('small');timer.className='detection-timer';timer.textContent='1re bougie : aucune animation';row.append(timer);}
@@ -231,7 +231,7 @@ $('predictions-tab')?.addEventListener('click',()=>renderSignalTabs('predictions
 $('history-tab')?.addEventListener('click',()=>renderSignalTabs('history'));
 renderSignalTabs('predictions');renderPredictionHistory();renderDetectionHistory();
 $('export-history')?.addEventListener('click',()=>{
- const rows=[['Date UTC','Paire','Stratégie','Règle','Direction','RSI','Entrée de référence','Clôture 3e bougie','Résultat']];
+ const rows=[['Date UTC','Paire','Stratégie','Règle','Direction','RSI','Entrée de référence','Clôture 4e bougie','Résultat']];
  detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.strategy||'',x.rule,x.direction,x.rsi,x.entry??'',x.finalClose??'',x.status||'EN COURS']));
  const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
@@ -314,18 +314,22 @@ function normalizedMacdRsiParallel(macdValues,rsiValues,direction){
 function monitorConditions(macd,r,bars=[]){
  const n=r.length,last=r[n-1],before=r[n-2];
  const result={bullish_30_70:false,bearish_30_70:false,zone_bullish:false,zone_bearish:false};
- if(n<3||macd.length!==n||bars.length<3||![last,before].every(Number.isFinite))return result;
- const [previous,first,second]=bars.slice(-3);
- const previousBody=previous.close-previous.open,firstBody=first.close-first.open,secondBody=second.close-second.open;
+ if(n<3||macd.length!==n||bars.length<3||![last,before].every(Number.isFinite)||last<0||last>100)return result;
+ // Trois bougies de configuration : haussier = verte, rouge plus longue, verte ; baissier = inverse.
+ const [candle1,candle2,candle3]=bars.slice(-3);
+ const b1=candle1.close-candle1.open,b2=candle2.close-candle2.open,b3=candle3.close-candle3.open;
+ const bullishCandles=b1>0&&b2<0&&Math.abs(b2)>b1&&b3>0;
+ const bearishCandles=b1<0&&b2>0&&b2>Math.abs(b1)&&b3<0;
  const parallelUp=normalizedMacdRsiParallel(macd,r,'HAUSSIÈRE');
  const parallelDown=normalizedMacdRsiParallel(macd,r,'BAISSIÈRE');
- const crossedUp=before<=30&&last>30;
- const crossedDown=before>=70&&last<70;
- result.bullish_30_70=crossedUp&&parallelUp&&previousBody<0&&firstBody>Math.abs(previousBody)&&secondBody>0;
- result.bearish_30_70=crossedDown&&parallelDown&&previousBody>0&&firstBody<0&&Math.abs(firstBody)>previousBody&&secondBody<0;
- const inZone=last>=30&&last<=70;
- result.zone_bullish=inZone&&parallelUp&&previousBody<0&&firstBody>Math.abs(previousBody)&&secondBody>0;
- result.zone_bearish=inZone&&parallelDown&&previousBody>0&&firstBody<0&&Math.abs(firstBody)>previousBody&&secondBody<0;
+ // Stratégie 1 : franchissement depuis la zone extrême ; 30/70 s'applique au RSI.
+ const crossedUp=before<30&&last>=30;
+ const crossedDown=before>70&&last<=70;
+ result.bullish_30_70=crossedUp&&parallelUp&&bullishCandles;
+ result.bearish_30_70=crossedDown&&parallelDown&&bearishCandles;
+ // Stratégie 2 : même séquence et parallélisme, sans bloquer les franchissements 30/70.
+ result.zone_bullish=parallelUp&&bullishCandles;
+ result.zone_bearish=parallelDown&&bearishCandles;
  return result;
 }
 async function monitorOnePair(label,symbol){
@@ -356,18 +360,18 @@ async function monitorOnePair(label,symbol){
   monitorNotify(label+' — prédiction '+signalDirection,detail+'. Référence M5 : '+bars[i].close+'. Aucun ordre envoyé.');
  };
  const macroGuard=macroSignalGuard(label);
- // Priorité 1 : franchissement RSI 30/70, MACD rouge + RSI bleu parallèles,
- // deux bougies strictes et accord obligatoire des tendances M15 + H1.
+ // Priorité 1 : stratégie extrême RSI 30/70, trois bougies structurées,
+ // MACD/RSI presque parallèles et accord obligatoire M15 + H1.
  const higherFramesAgree=h1.direction===direction&&m15.direction===direction;
  if(!macroGuard.blocked&&c.bullish_30_70&&higherFramesAgree)
-  stage('rsi_30_70','STRATÉGIE RSI 30/70 RENFORCÉE · MACD rouge + RSI bleu parallèles · franchissement 30 · 2 bougies strictes · M15 et H1 alignés','HAUSSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
+  stage('rsi_30_70','STRATÉGIE 1 PRIORITAIRE · MACD rouge + RSI bleu presque parallèles en hausse · RSI franchit 30 depuis dessous · 3 bougies · M15 et H1 alignés','HAUSSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
  else if(!macroGuard.blocked&&c.bearish_30_70&&higherFramesAgree)
-  stage('rsi_30_70','STRATÉGIE RSI 30/70 RENFORCÉE · MACD rouge + RSI bleu parallèles · franchissement 70 · 2 bougies strictes · M15 et H1 alignés','BAISSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
- // Priorité 2 : zone RSI 30–70, confirmation plus légère (deux bougies orientées).
+  stage('rsi_30_70','STRATÉGIE 1 PRIORITAIRE · MACD rouge + RSI bleu presque parallèles en baisse · RSI franchit 70 depuis dessus · 3 bougies · M15 et H1 alignés','BAISSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
+ // Priorité 2 : même structure de trois bougies, sans blocage par le seuil RSI 30/70.
  else if(!macroGuard.blocked&&c.zone_bullish)
-  stage('zone_30_70','STRATÉGIE ZONE 30–70 · MACD rouge + RSI bleu parallèles · 2 bougies haussières','HAUSSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
+  stage('zone_30_70','STRATÉGIE 2 · trois bougies structurées · MACD rouge + RSI bleu presque parallèles · franchissement 30/70 autorisé','HAUSSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
  else if(!macroGuard.blocked&&c.zone_bearish)
-  stage('zone_30_70','STRATÉGIE ZONE 30–70 · MACD rouge + RSI bleu parallèles · 2 bougies baissières','BAISSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
+  stage('zone_30_70','STRATÉGIE 2 · séquence inverse de trois bougies · MACD rouge + RSI bleu presque parallèles · franchissement 30/70 autorisé','BAISSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
  persistMonitorPairs();
  evaluateDetectionHistory(label,bars,mac.main,mac.signal,r);
  return label+' OK · score '+score+'/100 · H1 '+h1.direction+' · M15 '+m15.direction+' · M5 '+m5.direction+(score>=75?' · seuil atteint':' · seuil 75 non atteint')+(macroGuard.blocked?' · PRÉDICTION BLOQUÉE : '+macroGuard.reason:'');
