@@ -2,111 +2,49 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#071426">
-<meta name="description" content="Trend Detector IA — laboratoire pédagogique d'analyse Forex M5.">
-<title>Trend Detector IA — Laboratoire Forex</title>
-<link rel="stylesheet" href="styles.css?v=dashboard-20261204">
+<meta name="theme-color" content="#050d1c">
+<meta name="description" content="TREND-DETECTOR-IA : laboratoire de surveillance et d'analyse technique Forex sur 8 instruments.">
+<title>TREND-DETECTOR-IA — Accueil</title>
+<link rel="preconnect" href="https://images.unsplash.com">
+<link rel="stylesheet" href="accueil.css?v=home-20261204">
 </head>
-<body>
-<div class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="#accueil" aria-label="Trend Detector IA, accueil">
-      <span class="brand-mark">↗</span>
-      <span class="brand-name">TREND<span>DETECTOR</span><b>IA</b></span>
-      <small>LABORATOIRE FOREX</small>
-    </a>
-    <div class="sidebar-caption">ESPACE DE TRAVAIL</div>
-    <nav class="side-nav" aria-label="Navigation principale">
-      <a class="side-link active" href="#accueil"><span>⌂</span> Vue d'ensemble</a>
-      <a class="side-link" href="#resultats"><span>◎</span> Radar de tendances</a>
-      <a class="side-link" href="#strategie"><span>✦</span> Stratégies</a>
-      <a class="side-link" href="#predictions-panel"><span>◷</span> Prédictions en cours</a>
-      <a class="side-link" href="#history-panel"><span>▤</span> Historique</a>
-      <a class="side-link" href="#surveillance"><span>◉</span> Surveillance</a>
-      <a class="side-link" href="#market-variation"><span>↕</span> Variation du marché</a>
-      <a class="side-link" href="#economic-calendar"><span>▦</span> Calendrier économique</a>
-    </nav>
-    <div class="sidebar-note"><span class="pulse-dot"></span><b>Laboratoire actif</b><small>Analyse éducative · M5</small></div>
-    <div class="sidebar-foot">Analyse · Vérifie · Confirme<br><span>Aucun ordre n'est exécuté</span></div>
-  </aside>
-
-  <div class="workspace" id="accueil">
-    <header class="topbar">
-      <div><span class="eyebrow">CENTRE DE CONTRÔLE · FOREX</span><h1>Trend Detector <span>IA</span></h1><p class="top-subtitle">Surveillance Forex automatique</p></div>
-      <div class="header-actions"><button id="theme-toggle" class="theme-toggle" type="button">☀ Mode clair</button><div class="status"><i></i> DÉMO</div></div>
-    </header>
-
-    <main>
-      <section class="dashboard-strip" aria-label="Indicateurs du laboratoire">
-        <article class="stat-card"><span class="stat-icon blue">▥</span><div><small>INSTRUMENTS SURVEILLÉS</small><strong>8</strong><span>7 paires Forex + XAU/USD</span></div></article>
-        <article class="stat-card"><span class="stat-icon green">⌁</span><div><small>ÉTAT DU SCAN</small><strong id="direction">—</strong><span id="signal-note">En attente</span></div></article>
-        <article class="stat-card"><span class="stat-icon violet">◷</span><div><small>BOUGIES ANALYSÉES</small><strong id="bars">—</strong><span id="updated">Mise à jour en attente</span></div></article>
-        <article class="stat-card"><span class="stat-icon cyan">↗</span><div><small>DERNIER PRIX</small><strong id="price">—</strong><span id="pair-label">7 paires + XAU/USD</span></div></article>
-      </section>
-      
-
-      <section class="macro-safety-alert" id="macro-safety-alert" role="status" aria-live="polite"><strong>FILTRE MACROÉCONOMIQUE · IMPACT ÉLEVÉ</strong><span id="macro-safety-message">Chargement des annonces majeures…</span></section>
-      
-      
-
-      <section class="panel controls simple-controls">
-        <div><p class="eyebrow">SCAN AUTOMATIQUE</p><h3>Prédictions automatiques · M5 + M15 + H1</h3></div>
-        <label>Coût estimé (pips)<input id="cost" type="number" min="0" max="10" step="0.1" value="1.2"></label>
-        <button id="analyze">Analyser les 8 instruments <span aria-hidden="true">↗</span></button>
-      </section>
-      <div id="status" class="statusline main-status" role="status">Scan automatique en cours…</div>
-      <div class="scan-tools"><span id="scan-countdown" role="status">Prochain scan : préparation…</span><button id="export-history" class="secondary" type="button">↓ Exporter CSV</button></div>
-
-      <section class="panel results-panel" id="resultats">
-        <div class="section-head"><div><p class="eyebrow">RADAR · DÉTECTIONS AUTOMATIQUES</p><h3>Résultats par paire</h3></div><span class="tag" id="source">M5</span></div>
-        <div id="auto-results" class="history">En attente du scan.</div>
-      </section>
-
-      <nav class="signal-tabs" aria-label="Sections des signaux">
-        <button id="predictions-tab" class="signal-tab active" type="button" aria-selected="true">Prédictions <span id="predictions-count">0</span></button>
-        <button id="history-tab" class="signal-tab" type="button" aria-selected="false">Historique <span id="completed-count">0</span></button>
-      </nav>
-      <section id="predictions-panel" class="panel detection-history-panel signal-panel">
-        <div class="section-head"><div><p class="eyebrow">SIGNAUX À SUIVRE</p><h3>Prédictions en cours</h3></div><span class="tag">SURVEILLANCE</span></div>
-        <div id="predictions-list" class="detection-history-list" aria-live="polite">Aucune prédiction en cours.</div>
-      </section>
-      <section id="history-panel" class="panel detection-history-panel signal-panel" hidden>
-        <div class="section-head"><div><p class="eyebrow">RÉSULTATS ÉVALUÉS</p><h3>Historique des détections</h3></div><button id="clear-detection-history" class="secondary" type="button">Effacer les résultats terminés</button></div>
-        <div id="reliability-summary" class="reliability-summary" aria-live="polite"></div>
-        <div class="evaluation-chart-panel"><div class="evaluation-chart-heading"><b>Diagramme d’évaluation</b><small>Résultats des signaux enregistrés sur le téléphone</small></div><div id="evaluation-chart" class="evaluation-chart" role="img" aria-label="Diagramme des signaux gagnés, perdus et neutres"></div></div>
-        <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
-      </section>
-      <section class="panel alert-panel" id="surveillance">
-        <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Moteur multi-unités · 8 instruments</h3></div>
-        <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
-        <p id="monitor-log" class="muted">Analyse M5, M15 et H1 · aucun ordre envoyé.</p>
-      </section>
-      <section class="panel calendar-panel" id="economic-calendar" hidden>
-        <div class="section-head">
-          <div><p class="eyebrow">MACROÉCONOMIE · ÉVÉNEMENTS PLANIFIÉS</p><h3>Calendrier économique</h3><small class="muted">Événements USD, EUR, GBP, JPY, CHF, CAD, AUD et NZD</small></div>
-          <button id="refresh-calendar" class="secondary" type="button">↻ Actualiser</button>
-        </div>
-        <div class="calendar-toolbar">
-          <span class="calendar-zone">Heures affichées : Madagascar (UTC+3)</span>
-          <span class="calendar-high-only">★ Impact élevé uniquement</span>
-          <label class="calendar-toggle"><input type="checkbox" id="calendar-upcoming-only" checked> À venir uniquement</label>
-        </div>
-        <div id="calendar-status" class="statusline" role="status">Chargement du calendrier économique…</div>
-        <section class="macro-advantage" aria-label="Avantage macroéconomique par instrument"><div class="macro-advantage-title"><b>INDICE D’AVANTAGE MACRO · 8 INSTRUMENTS</b><small>Comparaison des surprises économiques publiées</small></div><div id="macro-advantage-list" class="macro-advantage-list"><p class="macro-empty">Calcul en attente du calendrier…</p></div></section>
-        <div id="calendar-events" class="calendar-events" aria-live="polite"><p>Récupération des événements…</p></div>
-        <p class="data-footnote" id="calendar-updated">Source : BiQuote (calendrier agrégé) · Horaires convertis en heure de Madagascar.</p>
-      </section>
-
-      <div hidden aria-hidden="true">
-        <span id="ema"></span><span id="rsi"></span><span id="macd"></span><span id="atr"></span><span id="explanation"></span>
-        <span id="entry"></span><span id="sl"></span><span id="tp"></span>
-        <span id="winrate"></span><span id="expectancy"></span><span id="trades"></span><span id="sample"></span><span id="confidence"></span><span id="pf"></span><span id="netr"></span><span id="backtest-note"></span>
-        <button id="clear" type="button"></button><div id="history"></div>
-      </div>
-    </main>
-    <footer>Trend Detector IA · Démonstration technique · Aucun ordre envoyé</footer>
-  </div>
+<body class="home-page">
+<div class="home-wrap">
+<header class="home-nav">
+<a class="home-brand" href="index.html"><span class="home-brand-mark">↗</span><span>TREND-DETECTOR-IA<small>LABORATOIRE FOREX</small></span></a>
+<nav class="home-links" aria-label="Navigation"><a href="#fonctionnement">Découvrir</a><a class="nav-cta" href="laboratoire.html">Ouvrir le laboratoire ↗</a></nav>
+</header>
+<main>
+<section class="hero">
+<div class="hero-copy">
+<div class="kicker"><i></i> LABORATOIRE DE SURVEILLANCE FOREX</div>
+<h1>Comprendre le marché.<span>Détecter la tendance.</span></h1>
+<div class="hero-lead">Une vision claire de tes signaux Forex, réunie dans un seul espace.</div>
+<p>Surveille 8 instruments, observe les confirmations M5, M15 et H1, puis consulte les résultats de chaque détection. Un outil d'analyse technique en mode démonstration.</p>
+<div class="hero-actions"><a class="primary-cta" href="laboratoire.html">⌁ Accéder au laboratoire <span>→</span></a><a class="secondary-cta" href="#fonctionnement">Découvrir les fonctionnalités ↓</a></div>
 </div>
-<script src="app.js?v=refonte-20261204"></script>
-</body>
-</html>
+<div class="hero-visual" aria-label="Aperçu graphique de l'analyse de marché">
+<div class="hero-glass">
+<div class="glass-top"><span>APERÇU DU MARCHÉ · M5</span><span class="live-chip">● SURVEILLANCE</span></div>
+<div class="mini-chart">
+<svg viewBox="0 0 420 155" preserveAspectRatio="none" aria-hidden="true">
+<defs><linearGradient id="lineGlow" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#26c9ff" stop-opacity=".3"/><stop offset="1" stop-color="#26c9ff" stop-opacity="0"/></linearGradient></defs>
+<path d="M0 122 C25 117 29 92 53 98 S83 121 106 94 S142 85 164 73 S190 96 212 63 S251 71 272 44 S306 56 329 29 S367 41 390 15 L420 8 L420 155 L0 155Z" fill="url(#lineGlow)"/>
+<path d="M0 122 C25 117 29 92 53 98 S83 121 106 94 S142 85 164 73 S190 96 212 63 S251 71 272 44 S306 56 329 29 S367 41 390 15 L420 8" fill="none" stroke="#39d2ff" stroke-width="3"/>
+<path d="M0 137 C25 132 29 108 53 113 S83 136 106 109 S142 100 164 88 S190 111 212 78 S251 86 272 59 S306 71 329 44 S367 56 390 30 L420 23" fill="none" stroke="#ff6c79" stroke-width="2" opacity=".9"/>
+<circle cx="390" cy="15" r="5" fill="#57f1bc"/><circle cx="390" cy="15" r="11" fill="#57f1bc" opacity=".16"/>
+</svg></div>
+<div class="glass-stats"><div><small>INSTRUMENTS</small><b>08</b></div><div><small>UNITÉ PRINCIPALE</small><b>M5</b></div><div><small>MODE</small><b>DÉMO</b></div></div>
+</div></div>
+</section>
+<section id="fonctionnement" class="feature-grid">
+<article class="feature-card"><div class="feature-icon">◎</div><h3>8 instruments suivis</h3><p>7 paires Forex et XAU/USD regroupés dans le même radar.</p></article>
+<article class="feature-card"><div class="feature-icon">⌁</div><h3>Analyse automatique</h3><p>Surveillance M5 et lecture complémentaire des unités M15 et H1.</p></article>
+<article class="feature-card"><div class="feature-icon">◷</div><h3>Signaux évalués</h3><p>Les détections sont suivies puis classées dans l'historique.</p></article>
+<article class="feature-card"><div class="feature-icon">◇</div><h3>Lecture transparente</h3><p>Stratégies visibles, états clairs et aucun ordre envoyé au marché.</p></article>
+</section>
+<div class="bottom-band"><div><strong>Ton espace d'analyse Forex est prêt.</strong><br><span>Entre dans le laboratoire pour consulter les données et les détections.</span></div><a class="primary-cta" href="laboratoire.html">Entrer maintenant →</a></div>
+</main>
+<footer class="home-footer"><span>© 2026 TREND-DETECTOR-IA · Démonstration technique</span><span>Photo de gros plan : <a href="https://unsplash.com/photos/a-close-up-of-a-screen-tcJ6sJTtTWI" target="_blank" rel="noopener">Anne Nygård / Unsplash</a></span><span>Aucun ordre de trading n'est exécuté.</span></footer>
+</div>
+</body></html>
