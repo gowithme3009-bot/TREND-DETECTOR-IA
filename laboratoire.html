@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071426">
+<meta name="description" content="Trend Detector IA — laboratoire pédagogique d'analyse Forex M5.">
+<title>Trend Detector IA — Laboratoire Forex</title>
+<link rel="stylesheet" href="styles.css?v=homepage-20261204">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="index.html" aria-label="Retour à l’accueil Trend Detector IA">
+      <span class="brand-mark">↗</span>
+      <span class="brand-name">TREND<span>DETECTOR</span><b>IA</b></span>
+      <small>LABORATOIRE FOREX</small>
+    </a>
+    <div class="sidebar-caption">ESPACE DE TRAVAIL</div>
+    <nav class="side-nav" aria-label="Navigation principale">
+      <a class="side-link active" href="#accueil"><span>⌂</span> Vue d'ensemble</a>
+      <a class="side-link" href="#resultats"><span>◎</span> Radar de tendances</a>
+      <a class="side-link" href="#strategie"><span>✦</span> Stratégies</a>
+      <a class="side-link" href="#predictions-panel"><span>◷</span> Prédictions en cours</a>
+      <a class="side-link" href="#history-panel"><span>▤</span> Historique</a>
+      <a class="side-link" href="#surveillance"><span>◉</span> Surveillance</a>
+      <a class="side-link" href="#market-variation"><span>↕</span> Variation du marché</a>
+      <a class="side-link" href="#economic-calendar"><span>▦</span> Calendrier économique</a>
+    </nav>
+    <div class="sidebar-note"><span class="pulse-dot"></span><b>Laboratoire actif</b><small>Analyse éducative · M5</small></div>
+    <div class="sidebar-foot">Analyse · Vérifie · Confirme<br><span>Aucun ordre n'est exécuté</span></div>
+  </aside>
+
+  <div class="workspace" id="accueil">
+    <header class="topbar">
+      <div><span class="eyebrow">CENTRE DE CONTRÔLE · FOREX</span><h1>Trend Detector <span>IA</span></h1><p class="top-subtitle">Surveillance Forex automatique</p></div>
+      <div class="header-actions"><a class="home-back" href="index.html">⌂ Accueil</a><button id="theme-toggle" class="theme-toggle" type="button">☀ Mode clair</button><div class="status"><i></i> DÉMO</div></div>
+    </header>
+
+    <main>
+      <section class="dashboard-strip" aria-label="Indicateurs du laboratoire">
+        <article class="stat-card"><span class="stat-icon blue">▥</span><div><small>INSTRUMENTS SURVEILLÉS</small><strong>8</strong><span>7 paires Forex + XAU/USD</span></div></article>
+        <article class="stat-card"><span class="stat-icon green">⌁</span><div><small>ÉTAT DU SCAN</small><strong id="direction">—</strong><span id="signal-note">En attente</span></div></article>
+        <article class="stat-card"><span class="stat-icon violet">◷</span><div><small>BOUGIES ANALYSÉES</small><strong id="bars">—</strong><span id="updated">Mise à jour en attente</span></div></article>
+        <article class="stat-card"><span class="stat-icon cyan">↗</span><div><small>DERNIER PRIX</small><strong id="price">—</strong><span id="pair-label">7 paires + XAU/USD</span></div></article>
+      </section>
+      
+
+      <section class="macro-safety-alert" id="macro-safety-alert" role="status" aria-live="polite"><strong>FILTRE MACROÉCONOMIQUE · IMPACT ÉLEVÉ</strong><span id="macro-safety-message">Chargement des annonces majeures…</span></section>
+      
+      
+
+      <section class="panel controls simple-controls">
+        <div><p class="eyebrow">SCAN AUTOMATIQUE</p><h3>Prédictions automatiques · M5 + M15 + H1</h3></div>
+        <label>Coût estimé (pips)<input id="cost" type="number" min="0" max="10" step="0.1" value="1.2"></label>
+        <button id="analyze">Analyser les 8 instruments <span aria-hidden="true">↗</span></button>
+      </section>
+      <div id="status" class="statusline main-status" role="status">Scan automatique en cours…</div>
+      <div class="scan-tools"><span id="scan-countdown" role="status">Prochain scan : préparation…</span><button id="export-history" class="secondary" type="button">↓ Exporter CSV</button></div>
+
+      <section class="panel results-panel" id="resultats">
+        <div class="section-head"><div><p class="eyebrow">RADAR · DÉTECTIONS AUTOMATIQUES</p><h3>Résultats par paire</h3></div><span class="tag" id="source">M5</span></div>
+        <div id="auto-results" class="history">En attente du scan.</div>
+      </section>
+
+      <nav class="signal-tabs" aria-label="Sections des signaux">
+        <button id="predictions-tab" class="signal-tab active" type="button" aria-selected="true">Prédictions <span id="predictions-count">0</span></button>
+        <button id="history-tab" class="signal-tab" type="button" aria-selected="false">Historique <span id="completed-count">0</span></button>
+      </nav>
+      <section id="predictions-panel" class="panel detection-history-panel signal-panel">
+        <div class="section-head"><div><p class="eyebrow">SIGNAUX À SUIVRE</p><h3>Prédictions en cours</h3></div><span class="tag">SURVEILLANCE</span></div>
+        <div id="predictions-list" class="detection-history-list" aria-live="polite">Aucune prédiction en cours.</div>
+      </section>
+      <section id="history-panel" class="panel detection-history-panel signal-panel" hidden>
+        <div class="section-head"><div><p class="eyebrow">RÉSULTATS ÉVALUÉS</p><h3>Historique des détections</h3></div><button id="clear-detection-history" class="secondary" type="button">Effacer les résultats terminés</button></div>
+        <div id="reliability-summary" class="reliability-summary" aria-live="polite"></div>
+        <div class="evaluation-chart-panel"><div class="evaluation-chart-heading"><b>Diagramme d’évaluation</b><small>Résultats des signaux enregistrés sur le téléphone</small></div><div id="evaluation-chart" class="evaluation-chart" role="img" aria-label="Diagramme des signaux gagnés, perdus et neutres"></div></div>
+        <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
+      </section>
+      <section class="panel alert-panel" id="surveillance">
+        <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Moteur multi-unités · 8 instruments</h3></div>
+        <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
+        <p id="monitor-log" class="muted">Analyse M5, M15 et H1 · aucun ordre envoyé.</p>
+      </section>
+      <section class="panel calendar-panel" id="economic-calendar" hidden>
+        <div class="section-head">
+          <div><p class="eyebrow">MACROÉCONOMIE · ÉVÉNEMENTS PLANIFIÉS</p><h3>Calendrier économique</h3><small class="muted">Événements USD, EUR, GBP, JPY, CHF, CAD, AUD et NZD</small></div>
+          <button id="refresh-calendar" class="secondary" type="button">↻ Actualiser</button>
+        </div>
+        <div class="calendar-toolbar">
+          <span class="calendar-zone">Heures affichées : Madagascar (UTC+3)</span>
+          <span class="calendar-high-only">★ Impact élevé uniquement</span>
+          <label class="calendar-toggle"><input type="checkbox" id="calendar-upcoming-only" checked> À venir uniquement</label>
+        </div>
+        <div id="calendar-status" class="statusline" role="status">Chargement du calendrier économique…</div>
+        <section class="macro-advantage" aria-label="Avantage macroéconomique par instrument"><div class="macro-advantage-title"><b>INDICE D’AVANTAGE MACRO · 8 INSTRUMENTS</b><small>Comparaison des surprises économiques publiées</small></div><div id="macro-advantage-list" class="macro-advantage-list"><p class="macro-empty">Calcul en attente du calendrier…</p></div></section>
+        <div id="calendar-events" class="calendar-events" aria-live="polite"><p>Récupération des événements…</p></div>
+        <p class="data-footnote" id="calendar-updated">Source : BiQuote (calendrier agrégé) · Horaires convertis en heure de Madagascar.</p>
+      </section>
+
+      <div hidden aria-hidden="true">
+        <span id="ema"></span><span id="rsi"></span><span id="macd"></span><span id="atr"></span><span id="explanation"></span>
+        <span id="entry"></span><span id="sl"></span><span id="tp"></span>
+        <span id="winrate"></span><span id="expectancy"></span><span id="trades"></span><span id="sample"></span><span id="confidence"></span><span id="pf"></span><span id="netr"></span><span id="backtest-note"></span>
+        <button id="clear" type="button"></button><div id="history"></div>
+      </div>
+    </main>
+    <footer>Trend Detector IA · Démonstration technique · Aucun ordre envoyé</footer>
+  </div>
+</div>
+<script src="app.js?v=homepage-20261204"></script>
+</body>
+</html>
