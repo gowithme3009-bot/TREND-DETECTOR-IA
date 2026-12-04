@@ -32,7 +32,7 @@
 
   <div class="workspace" id="accueil">
     <header class="topbar">
-      <div><span class="eyebrow">CENTRE DE CONTRÔLE · FOREX</span><h1>Trend Detector <span>IA</span></h1><p class="top-subtitle">Votre laboratoire d'analyse technique en temps réel</p></div>
+      <div><span class="eyebrow">CENTRE DE CONTRÔLE · FOREX</span><h1>Trend Detector <span>IA</span></h1><p class="top-subtitle">Surveillance Forex automatique</p></div>
       <div class="header-actions"><button id="theme-toggle" class="theme-toggle" type="button">☀ Mode clair</button><div class="status"><i></i> DÉMO</div></div>
     </header>
 
@@ -43,25 +43,18 @@
         <article class="stat-card"><span class="stat-icon violet">◷</span><div><small>BOUGIES ANALYSÉES</small><strong id="bars">—</strong><span id="updated">Mise à jour en attente</span></div></article>
         <article class="stat-card"><span class="stat-icon cyan">↗</span><div><small>DERNIER PRIX</small><strong id="price">—</strong><span id="pair-label">7 paires + XAU/USD</span></div></article>
       </section>
-
-      <section class="hero-banner" id="strategie" aria-label="Stratégie active">
-        <div class="hero-symbol">◎</div><div class="hero-copy"><span class="eyebrow">RADAR DE TENDANCES FOREX</span><h2>Analyse sélective, décisions éclairées</h2><p>Stratégie principale « Plus sûre » · Confirmation sur bougies M5 clôturées</p></div>
-        <div class="hero-live"><i></i> Système opérationnel</div>
-      </section>
+      <section class="strategy-card workflow-card" aria-label="Fonctionnement du laboratoire"><img class="workflow-infographic" src="assets/strategy-infographic.svg?v=9" alt="Fonctionnement du laboratoire en six étapes"></section>
 
       <section class="macro-safety-alert" id="macro-safety-alert" role="status" aria-live="polite"><strong>FILTRE MACROÉCONOMIQUE · IMPACT ÉLEVÉ</strong><span id="macro-safety-message">Chargement des annonces majeures…</span></section>
+      
       <section class="strategy-gallery" aria-label="Les deux stratégies actives">
         <article class="strategy-card strategy-card-safe">
-          <div class="strategy-card-heading"><div><p class="eyebrow">STRATÉGIE 1 · PRIORITAIRE</p><h2>RSI 30/70 renforcée</h2></div><span class="strategy-pill safe-pill">Confirmation maximale</span></div>
-          <p><strong>Haussier :</strong> RSI bleu franchit 30 vers le haut ; MACD rouge et RSI bleu montent presque parallèlement.</p>
-          <p><strong>Baissier :</strong> RSI bleu franchit 70 vers le bas ; MACD rouge et RSI bleu descendent presque parallèlement.</p>
-          <p><strong>Confirmations :</strong> bougie précédente de sens opposé ; première bougie de confirmation avec un corps plus grand ; deuxième bougie dans le même sens ; tendances M15 et H1 alignées. Signal plus sélectif, sans garantie de gain.</p>
+          <div class="strategy-card-heading"><h2>Stratégie 1 · RSI 30/70 renforcée</h2><span class="strategy-pill safe-pill">Prioritaire</span></div>
+          <img src="assets/strategie-rsi-30-70-renforcee.svg?v=1" alt="Illustration de la stratégie RSI 30/70 renforcée">
         </article>
         <article class="strategy-card">
-          <div class="strategy-card-heading"><div><p class="eyebrow">STRATÉGIE 2 · SECONDAIRE</p><h2>Zone RSI 30–70</h2></div><span class="strategy-pill">Confirmation allégée</span></div>
-          <p><strong>Haussier :</strong> RSI reste entre 30 et 70 ; MACD rouge et RSI bleu montent presque parallèlement ; deux bougies haussières confirment le mouvement.</p>
-          <p><strong>Baissier :</strong> RSI reste entre 30 et 70 ; MACD rouge et RSI bleu descendent presque parallèlement ; deux bougies baissières confirment le mouvement.</p>
-          <p>Cette stratégie ne demande pas le franchissement 30/70 ni l'accord obligatoire des tendances M15 et H1.</p>
+          <div class="strategy-card-heading"><h2>Stratégie 2 · Zone RSI 30–70</h2><span class="strategy-pill">Secondaire</span></div>
+          <img src="assets/strategie-zone-rsi-30-70.svg?v=1" alt="Illustration de la stratégie Zone RSI 30 à 70">
         </article>
       </section>
 
@@ -94,28 +87,10 @@
       </section>
       <section class="panel alert-panel" id="surveillance">
         <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Moteur multi-unités · 8 instruments</h3></div>
-        <p class="muted">H1 (40 points) + M15 (35 points) + M5 (25 points) · seuil de prédiction : 75/100 · contrôle automatique à chaque clôture M5.</p>
         <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
         <p id="monitor-log" class="muted">Analyse M5, M15 et H1 · aucun ordre envoyé.</p>
       </section>
-
-      
-      <section class="panel market-panel" id="market-variation">
-        <div class="section-head">
-          <div><p class="eyebrow">MARCHÉ · DONNÉES DE COURS</p><h3>Variation du marché</h3><small class="muted">Variation depuis l'ouverture journalière · 8 instruments surveillés</small></div>
-          <button id="refresh-market" class="secondary" type="button">↻ Actualiser</button>
-        </div>
-        <div class="market-summary" id="market-summary" aria-live="polite">Chargement des cotations…</div>
-        <div class="market-table-wrap">
-          <table class="market-table">
-            <thead><tr><th>Instrument</th><th>Dernier prix</th><th>Variation jour</th><th>Amplitude jour</th><th>État du marché</th></tr></thead>
-            <tbody id="market-rows"><tr><td colspan="5">Chargement des données de marché…</td></tr></tbody>
-          </table>
-        </div>
-        <p class="data-footnote" id="market-updated">Source : BiQuote · En attente de la première mise à jour.</p>
-      </section>
-
-      <section class="panel calendar-panel" id="economic-calendar">
+      <section class="panel calendar-panel" id="economic-calendar" hidden>
         <div class="section-head">
           <div><p class="eyebrow">MACROÉCONOMIE · ÉVÉNEMENTS PLANIFIÉS</p><h3>Calendrier économique</h3><small class="muted">Événements USD, EUR, GBP, JPY, CHF, CAD, AUD et NZD</small></div>
           <button id="refresh-calendar" class="secondary" type="button">↻ Actualiser</button>
@@ -138,7 +113,7 @@
         <button id="clear" type="button"></button><div id="history"></div>
       </div>
     </main>
-    <footer>Trend Detector IA · Analyse technique · Aucun ordre envoyé · Les résultats historiques ne garantissent pas les résultats futurs</footer>
+    <footer>Trend Detector IA · Démonstration technique · Aucun ordre envoyé</footer>
   </div>
 </div>
 <script src="app.js?v=c503ed9"></script>
