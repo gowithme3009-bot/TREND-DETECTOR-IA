@@ -284,7 +284,12 @@ async function fetchMonitorTimeframe(symbol,interval,stepMs){
  if(new Set(bars.map(x=>new Date(x.time).getTime())).size!==bars.length)throw new Error(interval+' : bougies dupliquées');
  if(bars.length<60)throw new Error(interval+' : historique insuffisant');
  const stamps=bars.slice(-3).map(x=>new Date(x.time).getTime());
- if(stamps.some(x=>!Number.isFinite(x))||stamps[1]-stamps[0]!==stepMs||stamps[2]-stamps[1]!==stepMs)throw new Error(interval+' : continuité des bougies invalide');
+ if(stamps.some(x=>!Number.isFinite(x)))throw new Error(interval+' : horodatage invalide');
+ // BiQuote peut omettre un créneau H1 sur XAU/USD. Tolérance limitée à un seul créneau manquant,
+ // uniquement sur H1 de l'or ; les bougies restent triées, uniques et la fraîcheur reste contrôlée.
+ const maxGap= symbol==='XAUUSD'&&interval==='1h' ? stepMs*2 : stepMs;
+ const gaps=[stamps[1]-stamps[0],stamps[2]-stamps[1]];
+ if(gaps.some(gap=>gap<stepMs||gap>maxGap||gap%stepMs!==0))throw new Error(interval+' : continuité des bougies invalide');
  const closeStamp=stamps[2]+stepMs,age=(Date.now()-closeStamp)/1000;
  if(closeStamp-Date.now()>120000||age>stepMs/1000*2.5)throw new Error(interval+' : dernière clôture trop ancienne');
  return bars;
