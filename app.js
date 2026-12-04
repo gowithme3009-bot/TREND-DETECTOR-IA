@@ -323,8 +323,8 @@ function monitorConditions(macd,r,bars=[]){
  const parallelUp=normalizedMacdRsiParallel(macd,r,'HAUSSIÈRE');
  const parallelDown=normalizedMacdRsiParallel(macd,r,'BAISSIÈRE');
  // Stratégie 1 : franchissement depuis la zone extrême ; 30/70 s'applique au RSI.
- const crossedUp=before<30&&last>=30;
- const crossedDown=before>70&&last<=70;
+ const crossedUp=before<=30&&last>30;
+ const crossedDown=before>=70&&last<70;
  result.bullish_30_70=crossedUp&&parallelUp&&bullishCandles;
  result.bearish_30_70=crossedDown&&parallelDown&&bearishCandles;
  // Stratégie 2 : même séquence et parallélisme, sans bloquer les franchissements 30/70.
