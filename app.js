@@ -105,7 +105,7 @@ function renderPredictionHistory(){
  const active=[...new Map(activeAll.map(x=>[x.pair,x])).values()];
  const nonEvaluable=[];
  const count=$('predictions-count');if(count)count.textContent=String(active.length);
- if(!active.length&&!nonEvaluable.length){root.textContent='Aucun signal ne remplit actuellement le filtre strict : score 100/100 et accord H1, M15 et M5. Les signaux moins confirmés restent exclus de cette vue.';return;}
+ if(!active.length&&!nonEvaluable.length){root.textContent='Aucune prédiction confirmée pour le moment. Les stratégies RSI 30/70 renforcée et zone 30–70 sont surveillées sur M5 ; la stratégie prioritaire exige aussi l’accord de M15 et H1.';return;}
  [...active,...nonEvaluable].slice(0,50).forEach(item=>{
   const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed')+(['principale_zone','rsi_30_70','zone_30_70'].includes(item.strategy)?' zone-30-70 flash-window':'');
   if(['principale_zone','rsi_30_70','zone_30_70'].includes(item.strategy)){const candleStamp=new Date(item.candleTime??item.time).getTime();if(Number.isFinite(candleStamp))row.dataset.signalClose=String(candleStamp+300000);}
@@ -117,6 +117,7 @@ function renderPredictionHistory(){
   const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR');
   row.append(top,detail,levels,time);appendHistorySchematic(row,item);root.append(row);
  });
+ renderDetectorTimers();
 }
 function renderDetectionHistory(){
  const root=$('detection-history-list');if(!root)return;
