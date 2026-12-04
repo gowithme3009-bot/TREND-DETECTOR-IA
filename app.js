@@ -337,7 +337,7 @@ async function monitorOnePair(label,symbol){
  if(!Number.isFinite(stamp)||closeStamp-Date.now()>120*1000||age>900)throw new Error('dernière bougie clôturée trop ancienne ou date invalide');
  const closes=bars.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=bars.length-1;
  if([mac.main[i],mac.main[i-1],mac.main[i-2],mac.signal[i],mac.signal[i-1],mac.signal[i-2],r[i],r[i-1],r[i-2]].some(v=>v===null||!Number.isFinite(v)))throw new Error('indicateurs indisponibles');
- const c=monitorConditions(mac.main,r,bars),state=monitorState.pairs[label]||(monitorState.pairs[label]={last:{}});state.episodes=state.episodes||{};const episodeConditions={'rsi_30_70_HAUSSIÈRE':c.bullish_30_70,'rsi_30_70_BAISSIÈRE':c.bearish_30_70,'zone_30_70_HAUSSIÈRE':c.zone_bullish,'zone_30_70_BAISSIÈRE':c.zone_bearish};Object.entries(episodeConditions).forEach(([key,active])=>{if(!active)state.episodes[key]=false;});
+ const c=monitorConditions(mac.main,r,bars),state=monitorState.pairs[label]||(monitorState.pairs[label]={episodes:{}});state.episodes=state.episodes||{};delete state.last;const episodeConditions={'rsi_30_70_HAUSSIÈRE':c.bullish_30_70,'rsi_30_70_BAISSIÈRE':c.bearish_30_70,'zone_30_70_HAUSSIÈRE':c.zone_bullish,'zone_30_70_BAISSIÈRE':c.zone_bearish};Object.entries(episodeConditions).forEach(([key,active])=>{if(!active)state.episodes[key]=false;});
  const rv=r[i].toFixed(2),h1=timeframeBias(h1Bars),m15=timeframeBias(m15Bars),m5=timeframeBias(m5Bars);
  const scored=multiTimeframeScore(h1,m15,m5),direction=scored.direction,score=scored.score;
  const stage=(strategy,detail,signalDirection,metadata={})=>{
@@ -346,13 +346,11 @@ async function monitorOnePair(label,symbol){
   // Verrouille cette configuration jusqu'à ce qu'elle disparaisse réellement.
   // Cela évite de recréer une alerte à chaque nouvelle bougie M5.
   state.episodes[episodeKey]=true;
-  const key=strategy+'_'+signalDirection+'_'+bars[i].time;
   // Une seule prédiction ouverte par paire, toutes stratégies confondues.
   const activeForPair=detectionHistory.some(item=>item.pair===label&&item.status==='EN COURS');
   if(activeForPair)return;
   saveDetection(label,detail,signalDirection,r[i],bars[i].time,bars[i].close,strategy,metadata);
   monitorNotify(label+' — prédiction '+signalDirection,detail+'. Référence M5 : '+bars[i].close+'. Aucun ordre envoyé.');
-  state.last[key]=bars[i].time;
  };
  const macroGuard=macroSignalGuard(label);
  // Priorité 1 : franchissement RSI 30/70, MACD rouge + RSI bleu parallèles,
