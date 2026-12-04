@@ -19,7 +19,7 @@ function price(v,p){return Number(v).toFixed(p.includes('XAU')?2:p.includes('JPY
 function displayTest(t){$('trades').textContent=t.n;$('sample').textContent=t.n<30?'Échantillon trop faible':'Échantillon historique uniquement';$('winrate').textContent=t.n?(t.win*100).toFixed(1)+' %':'—';$('expectancy').textContent=t.n?t.avg.toFixed(2)+' R':'—';$('confidence').textContent=t.ci?(t.ci[0]*100).toFixed(1)+'–'+(t.ci[1]*100).toFixed(1)+' %':'—';$('pf').textContent=t.pf===Infinity?'∞':t.pf===null?'—':t.pf.toFixed(2);$('netr').textContent=t.n?t.net.toFixed(2)+' R':'—';$('backtest-note').textContent=t.n<30?'Moins de 30 trades : taux de gain trop instable pour être interprété.':'Intervalle de Wilson à 95 % sur cet échantillon uniquement ; il ne prédit pas les performances futures.';}
 async function analyze(manual=false){if(analysisBusy){if(manual){manualScanQueued=true;$('status').textContent='Analyse en cours · nouvelle analyse complète demandée, elle démarrera juste après.';}return;}analysisBusy=true;let completedPairs=0;const cost=Number($('cost').value),btn=$('analyze');if(!Number.isFinite(cost)||cost<0||cost>10){$('status').textContent='Coût invalide : valeur attendue entre 0 et 10 pips.';analysisBusy=false;return;}btn.disabled=false;$('status').textContent='Analyse des 8 instruments M5…';try{const scans=await Promise.all(Object.entries(pairs).map(async([pair,symbol])=>{try{const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval=5m&limit=500',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.bars))throw Error('Format OHLC invalide');const b=data.bars.filter(q=>!q.isOpen&&isValidOHLCBar(q)).map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close})).sort((a,c)=>new Date(a.time)-new Date(c.time));const uniqueTimes=new Set(b.map(q=>new Date(q.time).getTime()));if(uniqueTimes.size!==b.length)throw Error('Bougies M5 dupliquées · analyse refusée');validateRecentM5Continuity(b,3);if(b.length<230)throw Error('Historique insuffisant');const latestCloseTime=new Date(b[b.length-1].time).getTime()+5*60*1000;if(!Number.isFinite(latestCloseTime))throw Error('Horodatage de bougie M5 invalide');if(latestCloseTime-Date.now()>2*60*1000)throw Error('Horodatage M5 dans le futur · analyse refusée');if(Date.now()-latestCloseTime>15*60*1000)throw Error('Données M5 trop anciennes · dernier cours clôturé indisponible');const x=calc(b),i=b.length-1,last=b[i],rules=monitorConditions(x.line,x.r,b),bull=rules.zone_bullish,bear=rules.zone_bearish,s=bull&&!bear?1:bear&&!bull?-1:0;const labels=[rules.zone_bullish?'STRATÉGIE UNIQUE · RSI 30-70 haussière · bougies validées':'',rules.zone_bearish?'STRATÉGIE UNIQUE · RSI 30-70 baissière · bougies validées':''].filter(Boolean);return {pair,b,x,i,last,rules,s,labels,xatr:x.a[i],error:null};}catch(e){return {pair,error:e.message};}finally{completedPairs++;$('status').textContent='Analyse complète des 8 instruments · '+completedPairs+'/8 terminée(s)…';}}));const valid=scans.filter(x=>!x.error),signals=valid.filter(x=>x.labels.length),errors=scans.filter(x=>x.error);
 // Les résultats du scan manuel sont informatifs ; seules les règles du moniteur synchronisé créent des prédictions.
-$('auto-results').innerHTML=scans.map(x=>{const hasSignal=!x.error&&x.labels.length>0;const cls=x.error?'unavailable':!hasSignal?'neutral':x.s===1?'bullish':x.s===-1?'bearish':'mixed';const status=x.error?'DONNÉES INDISPONIBLES':!hasSignal?'AUCUNE DÉTECTION':x.s===1?'CONDITIONS HAUSSIÈRES PRÉSENTES':x.s===-1?'CONDITIONS BAISSIÈRES PRÉSENTES':'CONDITIONS MIXTES';const candleClose=!x.error?new Date(x.last.time).getTime()+5*60*1000:0;const candleAge=!x.error?Math.max(0,Math.floor((Date.now()-candleClose)/60000)):null;const candleCloseUtc=!x.error?new Date(candleClose).toISOString().replace('T',' ').replace('.000Z',' UTC'):'';const rsiValue=hasSignal?x.x.r[x.i].toFixed(2):(!x.error&&x.x.r[x.i]!==null?x.x.r[x.i].toFixed(2):"—");const quality=x.error?"Contrôle impossible":hasSignal?"Conditions présentes sur la dernière clôture M5 · "+x.labels.length+" règle(s) validée(s)":"Clôture M5 confirmée · aucune règle complète";return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):' · Aucune configuration complète active'))+'</div><small class="detection-quality">'+quality+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small></article>';}).join('');renderDetectorTimers();$('bars').textContent=valid.length+'/8';$('updated').textContent='Scan UTC : '+new Date().toISOString().slice(11,19);$('source').textContent='Source : BiQuote · M5 · horodatages UTC';$('pair-label').textContent=signals.length+' paire(s) avec condition détectée(s)';$('signal-note').textContent=signals.length?signals.length+' signal(aux) technique(s) détecté(s)':'Aucune des 6 règles déclenchée';$('direction').textContent=signals.length?(signals.length===1?(signals[0].s===1?'HAUSSIÈRE':signals[0].s===-1?'BAISSIÈRE':'MIXTE'):'VOIR LES RÉSULTATS'):'NEUTRE';$('direction').style.color=signals.some(x=>x.s===1)?'var(--green)':signals.some(x=>x.s===-1)?'var(--red)':'var(--amber)';const chosen=signals[0]||valid[0];if(chosen){const {pair,b,x,i,last,s}=chosen;$('price').textContent=price(last.close,pair);$('ema').textContent=x.e50[i]>x.e200[i]?'EMA50 au-dessus EMA200':x.e50[i]<x.e200[i]?'EMA50 sous EMA200':'Neutre';$('rsi').textContent=x.r[i].toFixed(2);$('macd').textContent='Bleu '+x.line[i].toFixed(6)+' · Rouge '+x.sig[i].toFixed(6)+' · Hist. '+x.hist[i].toFixed(6);$('atr').textContent=price(x.a[i],pair);$('explanation').textContent='Paire affichée automatiquement : '+pair+'. Dernière bougie clôturée UTC : '+new Date(new Date(last.time).getTime()+300000).toISOString()+'. Indicateurs calculés sur '+b.length+' bougies M5 clôturées.';$('entry').textContent=price(last.close,pair);$('sl').textContent=s?price(last.close-s*1.5*x.a[i],pair):'—';$('tp').textContent=s?price(last.close+s*3*x.a[i],pair):'—';displayTest(test(b,x,pair,cost));}else{$('price').textContent='—';$('ema').textContent=$('rsi').textContent=$('macd').textContent=$('atr').textContent='—';$('explanation').textContent='Aucune donnée exploitable pour afficher les indicateurs.';}if(errors.length===7)throw Error('Aucune paire n’a pu être analysée.');$('status').textContent='Scan terminé : '+valid.length+'/8 instruments analysés, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');}catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}finally{btn.disabled=false;analysisBusy=false;if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else if(autoRefreshEnabled&&autoRefreshTimer===null){autoRefreshTimer=scheduleM5(()=>{autoRefreshTimer=null;analyze();});$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}if(autoRefreshEnabled)nextScanAt=nextM5CheckAt();}}
+$('auto-results').innerHTML=scans.map(x=>{const hasSignal=!x.error&&x.labels.length>0;const cls=x.error?'unavailable':!hasSignal?'neutral':x.s===1?'bullish':x.s===-1?'bearish':'mixed';const status=x.error?'DONNÉES INDISPONIBLES':!hasSignal?'AUCUNE DÉTECTION':x.s===1?'CONDITIONS HAUSSIÈRES PRÉSENTES':x.s===-1?'CONDITIONS BAISSIÈRES PRÉSENTES':'CONDITIONS MIXTES';const candleClose=!x.error?new Date(x.last.time).getTime()+5*60*1000:0;const candleAge=!x.error?Math.max(0,Math.floor((Date.now()-candleClose)/60000)):null;const candleCloseUtc=!x.error?new Date(candleClose).toISOString().replace('T',' ').replace('.000Z',' UTC'):'';const rsiValue=hasSignal?x.x.r[x.i].toFixed(2):(!x.error&&x.x.r[x.i]!==null?x.x.r[x.i].toFixed(2):"—");const quality=x.error?"Contrôle impossible":hasSignal?"Conditions présentes sur la dernière clôture M5 · "+x.labels.length+" règle(s) validée(s)":"Clôture M5 confirmée · aucune règle complète";return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):' · Aucune configuration complète active'))+'</div><small class="detection-quality">'+quality+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small></article>';}).join('');renderDetectorTimers();$('bars').textContent=valid.length+'/8';$('updated').textContent='Scan UTC : '+new Date().toISOString().slice(11,19);$('source').textContent='Source : BiQuote · M5 · horodatages UTC';$('pair-label').textContent=signals.length+' paire(s) avec condition détectée(s)';$('signal-note').textContent=signals.length?signals.length+' signal(aux) technique(s) détecté(s)':'Aucune configuration complète détectée';$('direction').textContent=signals.length?(signals.length===1?(signals[0].s===1?'HAUSSIÈRE':signals[0].s===-1?'BAISSIÈRE':'MIXTE'):'VOIR LES RÉSULTATS'):'NEUTRE';$('direction').style.color=signals.some(x=>x.s===1)?'var(--green)':signals.some(x=>x.s===-1)?'var(--red)':'var(--amber)';const chosen=signals[0]||valid[0];if(chosen){const {pair,b,x,i,last,s}=chosen;$('price').textContent=price(last.close,pair);$('ema').textContent=x.e50[i]>x.e200[i]?'EMA50 au-dessus EMA200':x.e50[i]<x.e200[i]?'EMA50 sous EMA200':'Neutre';$('rsi').textContent=x.r[i].toFixed(2);$('macd').textContent='Bleu '+x.line[i].toFixed(6)+' · Rouge '+x.sig[i].toFixed(6)+' · Hist. '+x.hist[i].toFixed(6);$('atr').textContent=price(x.a[i],pair);$('explanation').textContent='Paire affichée automatiquement : '+pair+'. Dernière bougie clôturée UTC : '+new Date(new Date(last.time).getTime()+300000).toISOString()+'. Indicateurs calculés sur '+b.length+' bougies M5 clôturées.';$('entry').textContent=price(last.close,pair);$('sl').textContent=s?price(last.close-s*1.5*x.a[i],pair):'—';$('tp').textContent=s?price(last.close+s*3*x.a[i],pair):'—';displayTest(test(b,x,pair,cost));}else{$('price').textContent='—';$('ema').textContent=$('rsi').textContent=$('macd').textContent=$('atr').textContent='—';$('explanation').textContent='Aucune donnée exploitable pour afficher les indicateurs.';}if(errors.length===7)throw Error('Aucune paire n’a pu être analysée.');$('status').textContent='Scan terminé : '+valid.length+'/8 instruments analysés, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');}catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}finally{btn.disabled=false;analysisBusy=false;if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else if(autoRefreshEnabled&&autoRefreshTimer===null){autoRefreshTimer=scheduleM5(()=>{autoRefreshTimer=null;analyze();});$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}if(autoRefreshEnabled)nextScanAt=nextM5CheckAt();}}
 
 const DETECTOR_CANDLE_MS=5*60*1000;
 function renderDetectorTimers(){
@@ -109,7 +109,8 @@ function renderPredictionHistory(){
   return score===100&&tf.H1===x.direction&&tf.M15===x.direction&&tf.M5===x.direction;
  });
  // Une seule prédiction très confirmée par paire ; les autres restent conservées et évaluées dans l'historique.
- const active=[...new Map(activeAll.map(x=>[x.pair,x])).values()];
+ const seenPairs=new Set();
+ const active=activeAll.filter(item=>{if(seenPairs.has(item.pair))return false;seenPairs.add(item.pair);return true;});
  const nonEvaluable=[];
  const count=$('predictions-count');if(count)count.textContent=String(active.length);
  if(!active.length&&!nonEvaluable.length){root.textContent='Aucune prédiction confirmée pour le moment. Les stratégies RSI 30/70 renforcée et zone 30–70 sont surveillées sur M5 ; la stratégie prioritaire exige aussi l’accord de M15 et H1.';return;}
@@ -180,9 +181,8 @@ function evaluateDetectionHistory(pair,bars,macd,signal,rsiValues){
   const start=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());
   if(start<0){keep.push(item);continue;}
   const legacyZone=item.strategy==='principale_zone';
-  const newConfirmed=['rsi_30_70','zone_30_70'].includes(item.strategy);
-  // Les stratégies actives sont évaluées à la clôture de la 3e bougie M5 suivant le signal.
-  const resultIndex=start+3;
+  const resultOffset=['rsi_30_70','zone_30_70'].includes(item.strategy)?1:legacyZone?2:3;
+  const resultIndex=start+resultOffset;
   if(resultIndex>=bars.length){keep.push(item);continue;}
   const sign=item.direction==='HAUSSIÈRE'?1:-1;
   if(legacyZone){
@@ -207,7 +207,7 @@ function evaluateDetectionHistory(pair,bars,macd,signal,rsiValues){
   }
   const finalBar=bars[resultIndex],movement=sign*(finalBar.close-item.entry);
   item.status=movement>0?'GAGNÉE':movement<0?'PERDUE':'NEUTRE';
-  item.closedAt=finalBar.time;item.finalClose=finalBar.close;item.resultCandle=3;
+  item.closedAt=finalBar.time;item.finalClose=finalBar.close;item.resultCandle=resultOffset;
   changed=true;keep.push(item);
  }
  if(changed){detectionHistory=keep.slice(0,100);persistDetectionHistory();renderPredictionHistory();renderDetectionHistory();}
@@ -321,13 +321,11 @@ function monitorConditions(macd,r,bars=[]){
  const parallelDown=normalizedMacdRsiParallel(macd,r,'BAISSIÈRE');
  const crossedUp=before<=30&&last>30;
  const crossedDown=before>=70&&last<70;
- // Stratégie prioritaire : franchissement RSI + parallélisme MACD/RSI + deux bougies de confirmation strictes.
  result.bullish_30_70=crossedUp&&parallelUp&&previousBody<0&&firstBody>Math.abs(previousBody)&&secondBody>0;
  result.bearish_30_70=crossedDown&&parallelDown&&previousBody>0&&firstBody<0&&Math.abs(firstBody)>previousBody&&secondBody<0;
- // Stratégie secondaire : RSI reste entre 30 et 70, parallélisme et deux bougies dans le même sens.
- const inZone=last>30&&last<70;
- result.zone_bullish=inZone&&parallelUp&&firstBody>0&&secondBody>0;
- result.zone_bearish=inZone&&parallelDown&&firstBody<0&&secondBody<0;
+ const inZone=last>=30&&last<=70;
+ result.zone_bullish=inZone&&parallelUp&&previousBody<0&&firstBody>Math.abs(previousBody)&&secondBody>0;
+ result.zone_bearish=inZone&&parallelDown&&previousBody>0&&firstBody<0&&Math.abs(firstBody)>previousBody&&secondBody<0;
  return result;
 }
 async function monitorOnePair(label,symbol){
@@ -383,7 +381,7 @@ async function monitorTick(){
     catch(e){return {label,ok:false,message:e.message};}
   }));
   const errors=results.filter(x=>!x.ok),checked=results.filter(x=>x.ok).length;
-  const macroBlocked=results.filter(x=>x.ok&&x.message.includes('NOUVELLE PRÉDICTION BLOQUÉE')).length;
+  const macroBlocked=results.filter(x=>x.ok&&x.message.includes('PRÉDICTION BLOQUÉE')).length;
   const details=errors.map(x=>x.label+' : '+x.message);
   monitorStatus('Surveillance active · '+checked+'/8 instruments contrôlés · '+macroBlocked+' en attente du filtre macro · contrôle UTC '+new Date().toISOString()+(details.length?' · Erreurs : '+details.join(' | '):''));
 }
@@ -480,7 +478,7 @@ function renderMarketRows(rows){
  const root=$('market-rows');if(!root)return;root.replaceChildren();
  // Cotations affichées uniquement si valides, fraîches (moins de 5 min) et marché ouvert.
  const trustedRows=rows.filter(item=>item.quote&&!item.error&&!item.closed&&!item.stale);
- if(!trustedRows.length){root.append(safeText('tr','','Aucune cotation suffisamment récente et fiable pour le moment.'));return;}
+ if(!trustedRows.length){root.append(marketMessageRow('Aucune cotation suffisamment récente et fiable pour le moment.'));return;}
  trustedRows.forEach(item=>{
   const tr=document.createElement('tr');
   const pairCell=document.createElement('td');pairCell.append(safeText('b','',item.pair),safeText('small','market-instrument-name',marketNames[item.pair]||''));
@@ -498,6 +496,10 @@ function renderMarketRows(rows){
   if(item.quote?.timestamp&&Number.isFinite(Date.parse(item.quote.timestamp)))stateCell.append(safeText('small','market-instrument-name',new Date(item.quote.timestamp).toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · Madagascar'));
   tr.append(pairCell,priceCell,changeCell,rangeCell,stateCell);root.append(tr);
  });
+}
+function marketMessageRow(text){
+ const tr=document.createElement('tr'),cell=safeText('td','market-note',text);
+ cell.colSpan=5;tr.append(cell);return tr;
 }
 async function loadMarketVariation(){
  if(marketBusy||document.hidden)return;marketBusy=true;
@@ -522,7 +524,7 @@ async function loadMarketVariation(){
   const available=rows.filter(x=>x.quote&&!x.error&&!x.closed&&!x.stale).length;
   marketLoadedAt=Date.now();
   const updated=$('market-updated');if(updated)updated.textContent='Source : BiQuote · '+available+'/8 cotations reçues · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Variation masquée si marché fermé ou cotation ancienne.';
- }catch(error){const root=$('market-rows');if(root)root.replaceChildren(safeText('tr','','Erreur de chargement : '+error.message));}
+ }catch(error){const root=$('market-rows');if(root)root.replaceChildren(marketMessageRow('Erreur de chargement : '+error.message));}
  finally{marketBusy=false;if(button)button.disabled=false;}
 }
 function calendarImportanceLabel(value){return value==='high'?'Élevé':value==='medium'?'Moyen':value==='low'?'Faible':'Non précisé';}
