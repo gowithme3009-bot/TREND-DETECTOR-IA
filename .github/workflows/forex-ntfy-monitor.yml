@@ -8,8 +8,9 @@ on:
       - "tests/**"
       - ".github/workflows/forex-ntfy-monitor.yml"
   schedule:
-    # Décalé de 2 minutes après la clôture M5 pour éviter le pic de charge à xx:00.
-    - cron: "2-59/5 * * * 1-5"
+    # UTC : dimanche-vendredi couvre aussi la réouverture du Forex dimanche à 17 h New York.
+    # Le script suspend les contrôles pendant la fermeture hebdomadaire ; aucun scan OHLC le samedi.
+    - cron: "2-59/5 * * * 0-5"
   workflow_dispatch:
     inputs:
       test_notification:
