@@ -96,6 +96,22 @@ def timeframe_bias(bars):
     return "HAUSSIÈRE" if up else "BAISSIÈRE" if down else "NEUTRE"
 
 
+def higher_timeframe_agreement(symbol):
+    """Le filtre M15/H1 protège la stratégie principale sans désactiver la secondaire M5."""
+    try:
+        m15_bars = fetch_timeframe_bars(symbol, "15m", 900)
+        h1_bars = fetch_timeframe_bars(symbol, "1h", 3600)
+        m15_direction = timeframe_bias(m15_bars)
+        h1_direction = timeframe_bias(h1_bars)
+        return (
+            m15_direction == h1_direction == "HAUSSIÈRE",
+            m15_direction == h1_direction == "BAISSIÈRE",
+            "",
+        )
+    except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError, KeyError, TypeError) as exc:
+        return False, False, str(exc)
+
+
 def macro_signal_guard(pair, events, loaded_at, now=None):
     """Même blocage macro que le web : événements majeurs liés à la paire, calendrier frais."""
     current = now or datetime.now(timezone.utc)
@@ -759,11 +775,13 @@ def inspect_pair(symbol, label, state, macro_events=None, calendar_loaded_at=Non
     macro_blocked, macro_reason = macro_signal_guard(
         symbol, macro_events or [], calendar_loaded_at
     )
-    m15_bars = fetch_timeframe_bars(symbol, "15m", 900)
-    h1_bars = fetch_timeframe_bars(symbol, "1h", 3600)
-    m15_direction, h1_direction = timeframe_bias(m15_bars), timeframe_bias(h1_bars)
-    higher_frames_agree_bull = m15_direction == h1_direction == "HAUSSIÈRE"
-    higher_frames_agree_bear = m15_direction == h1_direction == "BAISSIÈRE"
+    higher_frames_agree_bull, higher_frames_agree_bear, higher_frame_error = higher_timeframe_agreement(symbol)
+    if higher_frame_error:
+        print(
+            label + " : filtre M15/H1 indisponible (" + higher_frame_error
+            + ") ; stratégie principale suspendue, stratégie secondaire M5 conservée.",
+            file=sys.stderr,
+        )
     conditions["bullish_30_70"] = conditions.get("bullish_30_70", False) and higher_frames_agree_bull
     conditions["bearish_30_70"] = conditions.get("bearish_30_70", False) and higher_frames_agree_bear
     if macro_blocked:
