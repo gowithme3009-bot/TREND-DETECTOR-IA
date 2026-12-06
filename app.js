@@ -568,29 +568,29 @@ function renderMarketSummary(rows){
 }
 function renderMarketRows(rows){
  const root=$('market-rows');if(!root)return;root.replaceChildren();
- // Cotations affichées uniquement si valides, fraîches (moins de 5 min) et marché ouvert.
- const trustedRows=rows.filter(item=>item.quote&&!item.error&&!item.closed&&!item.stale);
- if(!trustedRows.length){root.append(safeText('tr','','Aucune cotation suffisamment récente et fiable pour le moment.'));return;}
- trustedRows.forEach(item=>{
+ rows.forEach(item=>{
   const tr=document.createElement('tr');
   const pairCell=document.createElement('td');pairCell.append(safeText('b','',item.pair),safeText('small','market-instrument-name',marketNames[item.pair]||''));
-  const priceCell=safeText('td','market-price',item.quote?formatMarketPrice(item.quote.mid??item.quote.bid,item.pair):'Indisponible');
+  const trusted=!!item.quote&&!item.error&&!item.stale&&!item.closed;
+  const priceCell=safeText('td','market-price',trusted?formatMarketPrice(item.quote.mid??item.quote.bid,item.pair):'—');
   const changeCell=document.createElement('td');
   if(item.closed)changeCell.append(safeText('span','market-neutral','Marché fermé'));
-  else if(item.stale)changeCell.append(safeText('span','market-neutral','Cours ancien'));
+  else if(item.stale)changeCell.append(safeText('span','market-neutral','Cours ancien · variation masquée'));
+  else if(item.error)changeCell.append(safeText('span','market-neutral','Indisponible'));
   else if(item.change===null)changeCell.append(safeText('span','market-neutral','Non disponible'));
   else changeCell.append(safeText('strong',item.change>0?'market-positive':item.change<0?'market-negative':'market-neutral',formatPercent(item.change)));
   const rangeCell=document.createElement('td');
   const high=Number(item.quote?.high),low=Number(item.quote?.low),mid=Number(item.quote?.mid);
-  rangeCell.textContent=!item.closed&&Number.isFinite(high)&&Number.isFinite(low)&&mid>0?formatPercent((high-low)/mid*100):'—';
+  rangeCell.textContent=trusted&&Number.isFinite(high)&&Number.isFinite(low)&&mid>0?formatPercent((high-low)/mid*100):'—';
   const stateCell=document.createElement('td');
-  stateCell.append(safeText('span',item.error?'market-neutral':item.closed?'market-neutral':item.stale?'market-neutral':'market-open',item.error?'Indisponible':item.closed?'Fermé · dernier cours':item.stale?'Cours ancien':'Ouvert'));
+  const state=item.closed?'Marché fermé':item.stale?'Cours ancien':item.error?'Indisponible':trusted?'Ouvert':'Non confirmé';
+  stateCell.append(safeText('span',trusted?'market-open':'market-neutral',state));
   if(item.quote?.timestamp&&Number.isFinite(Date.parse(item.quote.timestamp)))stateCell.append(safeText('small','market-instrument-name',new Date(item.quote.timestamp).toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · Madagascar'));
   tr.append(pairCell,priceCell,changeCell,rangeCell,stateCell);root.append(tr);
  });
 }
 async function loadMarketVariation(){
- if(isForexWeekend()){const updated=$('market-updated');if(updated)updated.textContent=WEEKEND_PAUSE_MESSAGE;return;}
+ if(isForexWeekend()){renderMarketSummary([]);renderMarketRows(MARKET_WATCH.map(([pair])=>({pair,quote:null,change:null,closed:true,stale:false,error:null})));const updated=$('market-updated');if(updated)updated.textContent=WEEKEND_PAUSE_MESSAGE+' · aucun cours présenté comme actuel.';return;}
  if(marketBusy||document.hidden)return;marketBusy=true;
  const button=$('refresh-market');if(button)button.disabled=true;
  try{
