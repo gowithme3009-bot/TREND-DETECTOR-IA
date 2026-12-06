@@ -6,6 +6,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 import urllib.error
 import urllib.request
+import urllib.parse
 import unicodedata
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -45,6 +46,103 @@ def get_json(url):
     req = urllib.request.Request(url, headers={"User-Agent": "TREND-DETECTOR-IA/1.0"})
     with urllib.request.urlopen(req, timeout=25) as response:
         return json.loads(response.read().decode("utf-8"))
+
+
+API_ROOT = "https://biquote.io/api"
+PAIR_CURRENCIES = {
+    "EURUSD": {"EUR", "USD"}, "GBPUSD": {"GBP", "USD"},
+    "USDJPY": {"USD", "JPY"}, "AUDUSD": {"AUD", "USD"},
+    "USDCHF": {"USD", "CHF"}, "USDCAD": {"USD", "CAD"},
+    "NZDUSD": {"NZD", "USD"}, "XAUUSD": {"USD"},
+}
+MACRO_MAX_AGE_SECONDS = 20 * 60
+MACRO_BEFORE_SECONDS = 60 * 60
+MACRO_AFTER_SECONDS = 30 * 60
+
+
+def fetch_timeframe_bars(symbol, interval, step_seconds, now=None):
+    """Récupère uniquement des bougies clôturées, fraîches et cohérentes pour M15/H1."""
+    payload = get_json(f"{API_ROOT}/{symbol}/ohlc?interval={interval}&limit=220")
+    raw_bars = payload.get("bars") if isinstance(payload, dict) else None
+    bars = prepare_closed_bars(raw_bars)
+    if len(bars) < 60:
+        raise RuntimeError(f"historique {interval} insuffisant")
+    stamps = []
+    for bar in bars[-3:]:
+        stamp = datetime.fromisoformat(bar["openTime"].replace("Z", "+00:00"))
+        stamps.append(stamp.astimezone(timezone.utc).timestamp())
+    gaps = [round(stamps[i] - stamps[i - 1]) for i in (1, 2)]
+    allowed_gap = step_seconds * (2 if symbol == "XAUUSD" and interval == "1h" else 1)
+    if any(gap < step_seconds or gap > allowed_gap or gap % step_seconds for gap in gaps):
+        raise RuntimeError(f"continuité {interval} invalide")
+    current = now or datetime.now(timezone.utc)
+    close_time = stamps[-1] + step_seconds
+    age = current.timestamp() - close_time
+    if close_time - current.timestamp() > 120 or age > step_seconds * 2.5:
+        raise RuntimeError(f"dernière clôture {interval} trop ancienne ou future")
+    return bars
+
+
+def timeframe_bias(bars):
+    """Reproduit le biais web : EMA20/EMA50, clôture vs EMA20 et RSI14."""
+    closes = [float(bar["close"]) for bar in bars]
+    fast, slow, values_rsi = ema(closes, 20), ema(closes, 50), rsi(closes, 14)
+    index = len(bars) - 1
+    if index < 50 or any(values is None or values[index] is None for values in (fast, slow, values_rsi)):
+        raise RuntimeError("indicateurs multi-unités insuffisants")
+    up = fast[index] > slow[index] and closes[index] > fast[index] and values_rsi[index] >= 50
+    down = fast[index] < slow[index] and closes[index] < fast[index] and values_rsi[index] <= 50
+    return "HAUSSIÈRE" if up else "BAISSIÈRE" if down else "NEUTRE"
+
+
+def macro_signal_guard(pair, events, loaded_at, now=None):
+    """Même blocage macro que le web : événements majeurs liés à la paire, calendrier frais."""
+    current = now or datetime.now(timezone.utc)
+    if loaded_at is None or (current - loaded_at).total_seconds() > MACRO_MAX_AGE_SECONDS or not events:
+        return True, "calendrier économique indisponible ou non actualisé"
+    currencies = PAIR_CURRENCIES.get(pair, set())
+    local_today = current.astimezone(ZoneInfo("Indian/Antananarivo")).date()
+    for event in events:
+        if str(event.get("importance", "")).lower() != "high":
+            continue
+        if str(event.get("currency", "")).upper() not in currencies:
+            continue
+        try:
+            stamp = datetime.fromisoformat(str(event.get("time", "")).replace("Z", "+00:00"))
+            stamp = stamp.astimezone(timezone.utc)
+        except (ValueError, TypeError):
+            continue
+        if event.get("timeMode") == "exact":
+            delta = (stamp - current).total_seconds()
+            if -MACRO_AFTER_SECONDS <= delta <= MACRO_BEFORE_SECONDS:
+                return True, f"annonce majeure {event.get('currency')} · {event.get('name', 'événement')}"
+        elif stamp.astimezone(ZoneInfo("Indian/Antananarivo")).date() == local_today:
+            return True, f"annonce majeure {event.get('currency')} · horaire non confirmé"
+    return False, ""
+
+
+def load_macro_calendar(now=None):
+    """Charge le même flux agrégé que le navigateur ; échec = calendrier non fiable."""
+    current = now or datetime.now(timezone.utc)
+    params = urllib.parse.urlencode({
+        "from": (current - timedelta(days=2)).isoformat(),
+        "to": (current + timedelta(days=7)).isoformat(),
+        "limit": 500,
+    })
+    try:
+        payload = get_json(f"{API_ROOT}/calendar?{params}")
+        if not isinstance(payload, list):
+            raise RuntimeError("format calendrier invalide")
+        events = [
+            item for item in payload
+            if isinstance(item, dict)
+            and isinstance(item.get("name"), str)
+            and str(item.get("currency", "")).upper() in {"USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD"}
+            and str(item.get("importance", "")).lower() == "high"
+        ]
+        return events, current
+    except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError, TypeError):
+        return [], None
 
 
 def ema(values, period):
@@ -610,7 +708,7 @@ def active_prediction_conditions(conditions):
     }
 
 
-def inspect_pair(symbol, label, state):
+def inspect_pair(symbol, label, state, macro_events=None, calendar_loaded_at=None):
     data = get_json(API_BASE.format(symbol=symbol))
     if not isinstance(data, dict):
         raise RuntimeError("réponse OHLC invalide (objet attendu)")
@@ -638,6 +736,21 @@ def inspect_pair(symbol, label, state):
 
     conditions = detect_conditions(macd, values_rsi, macd_signal, bars)
     current_rsi = format(values_rsi[i], ".2f")
+    macro_blocked, macro_reason = macro_signal_guard(
+        symbol, macro_events or [], calendar_loaded_at
+    )
+    m15_bars = fetch_timeframe_bars(symbol, "15m", 900)
+    h1_bars = fetch_timeframe_bars(symbol, "1h", 3600)
+    m15_direction, h1_direction = timeframe_bias(m15_bars), timeframe_bias(h1_bars)
+    higher_frames_agree_bull = m15_direction == h1_direction == "HAUSSIÈRE"
+    higher_frames_agree_bear = m15_direction == h1_direction == "BAISSIÈRE"
+    conditions["bullish_30_70"] = conditions.get("bullish_30_70", False) and higher_frames_agree_bull
+    conditions["bearish_30_70"] = conditions.get("bearish_30_70", False) and higher_frames_agree_bear
+    if macro_blocked:
+        for key in ("bullish_30_70", "bearish_30_70", "zone_bullish", "zone_bearish"):
+            conditions[key] = False
+        print(label + " : nouvelles prédictions suspendues — " + macro_reason)
+    
     signal_rules = [
         ("bullish_30_70", "HAUSSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
         ("bearish_30_70", "BAISSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
@@ -676,10 +789,13 @@ def main():
         return
     all_states = load_state()
     errors = []
+    macro_events, macro_loaded_at = load_macro_calendar()
+    if macro_loaded_at is None or not macro_events:
+        print("Calendrier économique indisponible ou vide : nouvelles prédictions suspendues par précaution.", file=sys.stderr)
     for symbol, label in SYMBOLS.items():
         pair_state = all_states.setdefault(symbol, default_pair_state())
         try:
-            inspect_pair(symbol, label, pair_state)
+            inspect_pair(symbol, label, pair_state, macro_events, macro_loaded_at)
         except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError, KeyError, TypeError) as exc:
             message = label + " : " + str(exc)
             errors.append(message)
