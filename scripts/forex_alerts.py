@@ -48,7 +48,7 @@ def get_json(url):
         return json.loads(response.read().decode("utf-8"))
 
 
-# Synchronisation des filtres M15/H1 et macro avec le moniteur du navigateur.
+# Synchronisation des filtres M15/H1 et macro avec le moniteur du navigateur. Tests de parité corrigés.
 API_ROOT = "https://biquote.io/api"
 PAIR_CURRENCIES = {
     "EURUSD": {"EUR", "USD"}, "GBPUSD": {"GBP", "USD"},
