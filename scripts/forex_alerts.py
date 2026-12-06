@@ -747,7 +747,7 @@ def inspect_pair(symbol, label, state, macro_events=None, calendar_loaded_at=Non
     if len(bars) < 40:
         raise RuntimeError("historique M5 insuffisant : " + str(len(bars)) + " bougies clôturées")
     validate_latest_bar_freshness(bars)
-    validate_recent_m5_continuity(bars, 3)
+    validate_recent_m5_continuity(bars, 5)
 
     closes = [bar["close"] for bar in bars]
     fast, slow = ema(closes, 12), ema(closes, 26)
