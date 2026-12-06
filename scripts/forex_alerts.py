@@ -75,7 +75,15 @@ def fetch_timeframe_bars(symbol, interval, step_seconds, now=None):
     gaps = [round(stamps[i] - stamps[i - 1]) for i in (1, 2)]
     allowed_gap = step_seconds * (2 if symbol == "XAUUSD" and interval == "1h" else 1)
     if any(gap < step_seconds or gap > allowed_gap or gap % step_seconds for gap in gaps):
-        raise RuntimeError(f"continuité {interval} invalide")
+        recent_times = " ; ".join(
+            datetime.fromtimestamp(stamp, timezone.utc).isoformat()
+            for stamp in stamps
+        )
+        raise RuntimeError(
+            f"continuité {interval} invalide "
+            + "(écarts secondes : " + ", ".join(map(str, gaps))
+            + " ; horodatages UTC : " + recent_times + ")"
+        )
     current = now or datetime.now(timezone.utc)
     close_time = stamps[-1] + step_seconds
     age = current.timestamp() - close_time
