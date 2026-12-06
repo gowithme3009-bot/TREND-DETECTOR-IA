@@ -693,8 +693,17 @@ def validate_recent_m5_continuity(bars, count=3):
         if parsed.tzinfo is None:
             raise RuntimeError("horodatage M5 sans fuseau horaire dans la séquence récente")
         stamps.append(parsed.astimezone(timezone.utc).timestamp())
-    if any(round(stamps[i] - stamps[i - 1]) != 300 for i in range(1, len(stamps))):
-        raise RuntimeError("bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation")
+    gaps = [round(stamps[i] - stamps[i - 1], 3) for i in range(1, len(stamps))]
+    if any(gap != 300 for gap in gaps):
+        recent_times = " ; ".join(
+            datetime.fromtimestamp(stamp, timezone.utc).isoformat()
+            for stamp in stamps
+        )
+        raise RuntimeError(
+            "bougies M5 manquantes ou intervalle différent de 5 minutes "
+            + "(écarts secondes : " + ", ".join(map(str, gaps))
+            + " ; horodatages UTC : " + recent_times + ")"
+        )
     return stamps
 
 
