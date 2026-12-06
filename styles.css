@@ -846,3 +846,69 @@ body[data-theme="light"] .signal-tabs{backdrop-filter:blur(12px)}
 .bullish-text{color:#38e88c}.bearish-text{color:#ff737e}
 .strategy-footnote{font-size:12px;color:var(--muted);margin:14px 0 0}
 @media(max-width:650px){.strategy-rules{grid-template-columns:1fr}.strategy-image{border-radius:10px}}
+
+
+/* Refonte finale du laboratoire : hiérarchie, lisibilité et adaptation mobile. */
+.dashboard-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+.stat-card{min-width:0;display:flex;align-items:center;gap:12px;padding:15px}
+.stat-card>div{min-width:0;display:grid;gap:3px}
+.stat-card small{line-height:1.35}
+.stat-card strong{font-size:clamp(19px,2vw,27px);line-height:1.2}
+.stat-card div>span{font-size:11px;line-height:1.35}
+.market-table-wrap{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.market-table{width:100%;min-width:660px;border-collapse:collapse;font-size:12px}
+.market-table th,.market-table td{padding:12px 13px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+.market-table th{font-size:10px;letter-spacing:.7px;color:var(--cyan);background:rgba(56,189,248,.07)}
+.market-table tbody tr:last-child td{border-bottom:0}
+.market-table td small{display:block;font-size:10px;margin-top:2px}
+.market-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:14px 0}
+.market-kpi{min-width:0;display:grid;gap:5px;padding:12px;border:1px solid var(--line);border-radius:11px;background:rgba(56,189,248,.045)}
+.market-kpi small{font-size:9px;letter-spacing:.6px}
+.market-kpi strong{font-size:16px;overflow-wrap:anywhere}
+.market-kpi.positive strong,.market-positive{color:var(--green)}
+.market-kpi.negative strong,.market-negative{color:var(--red)}
+.market-kpi.neutral strong,.market-neutral{color:var(--muted)}
+.market-open{color:var(--green)}
+.market-note,.data-footnote{font-size:11px;line-height:1.5;color:var(--muted)}
+.strategy-panel{overflow:hidden}
+.strategy-panel .strategy-image{max-height:460px;object-fit:contain}
+.strategy-panel .strategy-rules>div{min-height:116px;align-content:start}
+#strategie-2{border-color:rgba(56,189,248,.34)}
+#strategie-2 .tag{color:var(--cyan)}
+.calendar-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.calendar-toolbar label{display:flex;align-items:center;gap:7px;min-width:0}
+.calendar-toolbar input{width:auto}
+.calendar-events{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.calendar-event{min-width:0}
+.history-entry,.detection-row{overflow-wrap:anywhere}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #7dd3fc;outline-offset:3px}
+body[data-theme="light"] .market-kpi{background:#eff9ff;border-color:#c4e5f6}
+body[data-theme="light"] .market-table th{background:#e4f5ff}
+body[data-theme="light"] .market-table td{border-color:#d7eaf5}
+body[data-theme="light"] .strategy-rules>div{background:#eff9ff}
+@media(max-width:1100px){
+ .market-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:850px){
+ .dashboard-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .calendar-events{grid-template-columns:1fr}
+ .market-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:720px){
+ .dashboard-strip{gap:8px}
+ .stat-card{padding:10px;gap:8px;min-height:76px}
+ .stat-card strong{font-size:18px}
+ .stat-card small{font-size:8px}
+ .stat-card div>span{font-size:9px}
+ .market-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .market-kpi{padding:9px}
+ .market-kpi strong{font-size:14px}
+ .strategy-panel .strategy-image{max-height:none}
+ .strategy-panel .strategy-rules>div{min-height:0}
+ .calendar-toolbar{align-items:flex-start}
+}
+@media(max-width:360px){
+ .dashboard-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat-card{display:block}
+ .stat-icon{margin-bottom:5px}
+}
