@@ -912,3 +912,6 @@ body[data-theme="light"] .strategy-rules>div{background:#eff9ff}
  .stat-card{display:block}
  .stat-icon{margin-bottom:5px}
 }
+
+/* Sections masquées dans l'interface simplifiée : logique de sécurité conservée dans app.js */
+.ui-hidden-section{display:none!important}
