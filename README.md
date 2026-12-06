@@ -89,7 +89,8 @@ GitHub Actions n'est pas un serveur temps réel : le cron de 5 minutes peut êtr
 
 
 ## Historique enrichi
-- Chaque signal conserve un schéma en chandeliers construit à partir des 5 dernières bougies OHLC M5 réellement reçues au moment de la détection.
-- Les valeurs numériques RSI 14, MACD bleu et ligne de signal rouge sont affichées dans chaque fiche et archivées avec un score de conformité de stratégie sur 100 (quatre contrôles de 25 points : RSI orienté dans sa zone, lignes MACD parallèles, deux bougies dans le sens du signal, MACD sans croisement).
-- L'évolution après cinq nouvelles bougies clôturées est affichée séparément du résultat stop/objectif suivi jusqu'à 48 bougies. Les deux mesures ne sont pas confondues.
-- Le score décrit le respect des critères techniques, pas une probabilité de gain. Les schémas ne sont pas des captures d'écran du terminal MT5.
+- Chaque signal conserve un schéma en chandeliers construit à partir des bougies OHLC M5 réellement reçues et du modèle confirmé (4 ou 5 bougies).
+- Les valeurs RSI(14), MACD bleu et ligne signal rouge sont archivées avec le sens M15/H1/M5 et un score d'alignement multi-unités sur 100. Ce score n'est ni un score de conformité des règles ni une probabilité de gain.
+- Le résultat du signal est évalué à la clôture de la troisième bougie M5 suivant la détection. Les prédictions en cours et les résultats terminés restent séparés.
+- Le graphique de fiabilité ne mélange que les résultats des deux stratégies actives et masque le taux avant 30 cas gagnés/perdus. Les anciennes entrées restent conservées dans la liste historique, sans être mélangées aux statistiques actuelles.
+- Les schémas sont générés à partir des OHLC archivés ; ils ne sont pas des captures d'écran du terminal MT5.
