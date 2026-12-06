@@ -257,12 +257,14 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
         return False
     macd = [item[0] for item in pairs]
     rsi_series = [item[1] for item in pairs]
-    macd_min, rsi_min = min(macd), min(rsi_series)
-    macd_range, rsi_range = max(macd) - macd_min, max(rsi_series) - rsi_min
-    if macd_range <= 0 or rsi_range <= 0:
+    macd_mean = sum(macd) / len(macd)
+    rsi_mean = sum(rsi_series) / len(rsi_series)
+    macd_std = math.sqrt(sum((value - macd_mean) ** 2 for value in macd) / len(macd))
+    rsi_std = math.sqrt(sum((value - rsi_mean) ** 2 for value in rsi_series) / len(rsi_series))
+    if macd_std <= 1e-12 or rsi_std <= 1e-12:
         return False
-    macd_norm = [(value - macd_min) / macd_range for value in macd]
-    rsi_norm = [(value - rsi_min) / rsi_range for value in rsi_series]
+    macd_norm = [(value - macd_mean) / macd_std for value in macd]
+    rsi_norm = [(value - rsi_mean) / rsi_std for value in rsi_series]
     gaps = [m - r for m, r in zip(macd_norm, rsi_norm)]
     last_gaps = gaps[-3:]
     same_side = all(gap != 0 and (gap > 0) == (last_gaps[0] > 0) for gap in last_gaps)
