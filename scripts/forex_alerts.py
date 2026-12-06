@@ -282,43 +282,6 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
     )
     return parallel and (len(pairs) < 5 or (same_side and visible_gap and gap_not_closing))
 
-def normalized_macd_lines_parallel(macd_values, signal_values, direction):
-    """Valide deux lignes MACD presque parallèles, sans croisement ni écart qui se referme."""
-    if signal_values is None or len(macd_values) != len(signal_values):
-        return False
-    pairs = []
-    for main_value, signal_value in zip(macd_values, signal_values):
-        try:
-            main, signal = float(main_value), float(signal_value)
-        except (TypeError, ValueError):
-            continue
-        if math.isfinite(main) and math.isfinite(signal):
-            pairs.append((main, signal))
-    pairs = pairs[-20:]
-    if len(pairs) < 3 or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
-        return False
-    main = [item[0] for item in pairs]
-    signal = [item[1] for item in pairs]
-    gaps = [a - b for a, b in pairs]
-    scale = max(main) - min(main)
-    if scale <= 0:
-        return False
-    sign = 1 if direction == "HAUSSIÈRE" else -1
-    last_gaps = gaps[-3:]
-    same_side = all(g != 0 and (g > 0) == (last_gaps[0] > 0) for g in last_gaps)
-    visible_gap = abs(last_gaps[2]) >= 0.10 * scale
-    gap_tolerance = max(scale * 1e-9, 1e-12)
-    gap_stable = abs(last_gaps[2]) + gap_tolerance >= abs(last_gaps[1]) and abs(last_gaps[1]) + gap_tolerance >= abs(last_gaps[0])
-    main_slopes = [main[-2] - main[-3], main[-1] - main[-2]]
-    signal_slopes = [signal[-2] - signal[-3], signal[-1] - signal[-2]]
-    parallel = all(
-        sign * m > 0 and sign * s > 0
-        and abs(m - s) <= 0.25 * max(abs(m), abs(s))
-        for m, s in zip(main_slopes, signal_slopes)
-    )
-    return same_side and visible_gap and gap_stable and parallel
-
-
 def confirm_candle_pattern(bars, direction):
     """Modèles validés à 4 ou 5 bougies, mèches presque alignées comme le dessin."""
     sign = 1 if direction == "HAUSSIÈRE" else -1 if direction == "BAISSIÈRE" else 0
