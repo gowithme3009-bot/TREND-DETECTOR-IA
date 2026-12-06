@@ -197,6 +197,27 @@ class TestCanonicalStrategyParity(unittest.TestCase):
         ]
         self.assertTrue(confirm_candle_pattern(bars, "HAUSSIÈRE"))
 
+    def test_bullish_five_candle_right_pattern(self):
+        bars = [
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
+            self._bar(11, 11.2), self._bar(11.2, 11.0), self._bar(11.0, 11.3),
+        ]
+        self.assertTrue(confirm_candle_pattern(bars, "HAUSSIÈRE"))
+
+    def test_bearish_five_candle_right_pattern(self):
+        bars = [
+            self._bar(10, 10.1, high=10.3), self._bar(10.1, 9, high=10.29),
+            self._bar(9, 8.8), self._bar(8.8, 9.0), self._bar(9.0, 8.7),
+        ]
+        self.assertTrue(confirm_candle_pattern(bars, "BAISSIÈRE"))
+
+    def test_incomplete_three_candle_model_never_confirms(self):
+        bullish = [
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
+            self._bar(11, 11.1),
+        ]
+        self.assertFalse(confirm_candle_pattern(bullish, "HAUSSIÈRE"))
+
     def test_bearish_four_candle_pattern_is_inverse(self):
         bars = [
             self._bar(10, 10.1, high=10.3), self._bar(10.1, 9, high=10.29),
