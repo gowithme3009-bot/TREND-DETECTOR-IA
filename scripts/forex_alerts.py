@@ -263,7 +263,12 @@ def candidate_confirmation_status(candidate, bars, macd, macd_signal):
     previous, first, second = bars[start], bars[start + 1], bars[start + 2]
     first_body = float(first["close"]) - float(first["open"])
     second_body = float(second["close"]) - float(second["open"])
-    tolerance = max(abs(float(previous["close"])) * 1e-8, 1e-10)
+    previous_range = float(previous["high"]) - float(previous["low"])
+    first_range = float(first["high"]) - float(first["low"])
+    price_scale = max(abs(float(previous["close"])), abs(float(first["close"])), 1.0)
+    # Même règle que le laboratoire web : mèches presque alignées, avec 15 %
+    # de la plus petite amplitude comme tolérance (et un plancher numérique).
+    tolerance = max(min(previous_range, first_range) * 0.15, price_scale * 1e-8)
     if direction == "HAUSSIÈRE":
         first_extremes_valid = (
             abs(float(first["low"]) - float(previous["low"])) <= tolerance
