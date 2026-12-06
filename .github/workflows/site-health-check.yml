@@ -38,8 +38,9 @@ jobs:
           curl --fail --silent --show-error --location "$BASE/app.js" -o app.js
           curl --fail --silent --show-error --location "$BASE/styles.css" -o styles.css
           node --check app.js
+          node tests/test_strategy_candles.js
           test -s styles.css
-          echo "JavaScript et CSS accessibles ; syntaxe JavaScript valide."
+          echo "JavaScript, tests des deux modèles de bougies et CSS accessibles."
 
       - name: Vérifier la fraîcheur et la continuité M5, M15 et H1 sur les 8 instruments
         run: |
