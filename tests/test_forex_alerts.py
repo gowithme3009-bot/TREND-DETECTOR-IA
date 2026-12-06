@@ -223,7 +223,7 @@ class TestCanonicalStrategyParity(unittest.TestCase):
         self.assertFalse(normalized_macd_lines_parallel([0.1, 0.2, 0.3], [0.0, 0.25, 0.35], "HAUSSIÈRE"))
 
     def test_parallel_macd_lines_reject_closing_gap(self):
-        self.assertFalse(normalized_macd_lines_parallel([0.1, 0.2, 0.3], [0.0, 0.08, 0.18], "HAUSSIÈRE"))
+        self.assertFalse(normalized_macd_lines_parallel([0.1, 0.2, 0.3], [-0.1, 0.01, 0.12], "HAUSSIÈRE"))
 
     def test_active_strategy_does_not_use_rsi_macd_parallelism_when_signal_line_disagrees(self):
         bars = [
