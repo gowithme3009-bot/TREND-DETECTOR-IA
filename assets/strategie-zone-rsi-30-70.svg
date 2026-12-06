@@ -1,11 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-labelledby="t d">
-<title id="t">Stratégie 2 — Zone RSI 30–70</title><desc id="d">Illustration des signaux haussier et baissier lorsque le RSI reste dans la zone 30 à 70 et que les courbes MACD rouge et RSI bleu évoluent presque parallèlement.</desc>
-<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#071426"/><stop offset="1" stop-color="#172b48"/></linearGradient><filter id="g"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-<rect width="1200" height="700" rx="28" fill="url(#bg)"/><text x="55" y="72" fill="#fff" font-family="Arial" font-size="43" font-weight="800">STRATÉGIE 2 · <tspan fill="#ffd34d">ZONE RSI 30–70</tspan></text>
-<g font-family="Arial" font-weight="700"><rect x="55" y="105" width="520" height="52" rx="14" fill="#07583c"/><text x="315" y="140" fill="#fff" font-size="28" text-anchor="middle">HAUSSIÈRE ↗</text><rect x="625" y="105" width="520" height="52" rx="14" fill="#681b30"/><text x="885" y="140" fill="#fff" font-size="28" text-anchor="middle">BAISSIÈRE ↘</text></g>
-<g fill="#10243c" stroke="#355a7c" stroke-width="2"><rect x="55" y="180" width="520" height="330" rx="18"/><rect x="625" y="180" width="520" height="330" rx="18"/></g>
-<g stroke="#45617d" stroke-width="2" stroke-dasharray="8 8"><path d="M80 250H550M80 420H550M650 250H1120M650 420H1120"/></g>
-<g font-family="Arial" fill="#b8d7f1" font-size="20" font-weight="700"><text x="85" y="238">RSI 70</text><text x="85" y="410">RSI 30</text><text x="655" y="238">RSI 70</text><text x="655" y="410">RSI 30</text></g>
-<g fill="none" stroke-width="9" stroke-linecap="round" filter="url(#g)"><path d="M110 430L190 405 270 380 350 350 430 325 520 290" stroke="#ff5367"/><path d="M110 450L190 425 270 400 350 370 430 345 520 310" stroke="#45b9ff"/><path d="M680 285L760 315 840 345 920 375 1000 405 1090 435" stroke="#ff5367"/><path d="M680 305L760 335 840 365 920 395 1000 425 1090 455" stroke="#45b9ff"/></g>
-<g font-family="Arial" font-size="22" font-weight="700"><text x="90" y="475" fill="#ff7587">MACD rouge monte</text><text x="330" y="475" fill="#62c7ff">RSI bleu monte</text><text x="660" y="475" fill="#ff7587">MACD rouge descend</text><text x="920" y="475" fill="#62c7ff">RSI bleu descend</text></g>
-<g font-family="Arial" font-size="24" font-weight="700"><rect x="55" y="545" width="520" height="100" rx="16" fill="#0b3b2d" stroke="#32e69b" stroke-width="2"/><text x="315" y="587" fill="#fff" text-anchor="middle">RSI entre 30 et 70</text><text x="315" y="620" fill="#9fffd1" text-anchor="middle">2 bougies haussières</text><rect x="625" y="545" width="520" height="100" rx="16" fill="#451c2a" stroke="#ff6c82" stroke-width="2"/><text x="885" y="587" fill="#fff" text-anchor="middle">RSI entre 30 et 70</text><text x="885" y="620" fill="#ffc0cb" text-anchor="middle">2 bougies baissières</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="t d">
+<title id="t">Stratégie 2 — RSI entre 30 et 70 et lignes MACD parallèles</title>
+<desc id="d">Deux cas M5, haussier et baissier. Les lignes MACD bleue et rouge évoluent dans le même sens, restent presque parallèles, ne se croisent pas et gardent un écart visible. Le RSI reste entre 30 et 70. Modèle de bougies complet à quatre ou cinq bougies clôturées.</desc>
+<defs>
+ <linearGradient id="bg2" x2="0" y2="1"><stop stop-color="#10213a"/><stop offset="1" stop-color="#071426"/></linearGradient>
+ <linearGradient id="panel2" x2="1" y2="1"><stop stop-color="#172d49"/><stop offset="1" stop-color="#0d1b30"/></linearGradient>
+ <filter id="glow2"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1200" height="760" rx="28" fill="url(#bg2)"/>
+<text x="55" y="70" fill="#f5f9ff" font-family="Arial,sans-serif" font-size="43" font-weight="800">STRATÉGIE 2 · <tspan fill="#ffd34d">RSI 30–70</tspan></text>
+<text x="58" y="108" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="21">Continuation M5 · confirmation par les deux lignes MACD et le modèle de bougies complet</text>
+<g transform="translate(42 145)">
+ <rect width="548" height="450" rx="20" fill="url(#panel2)" stroke="#28694f" stroke-width="2"/>
+ <text x="28" y="48" fill="#4ce09b" font-family="Arial,sans-serif" font-size="28" font-weight="800">HAUSSIÈRE ↗</text>
+ <text x="30" y="83" fill="#d9e8f7" font-family="Arial,sans-serif" font-size="18">RSI strictement entre 30 et 70</text>
+ <rect x="28" y="105" width="492" height="118" rx="12" fill="#09172a" stroke="#294361"/>
+ <path d="M55 195 L165 177 L275 157 L385 136 L492 116" fill="none" stroke="#35a7ff" stroke-width="7" stroke-linecap="round" filter="url(#glow2)"/>
+ <path d="M55 213 L165 195 L275 175 L385 154 L492 134" fill="none" stroke="#ff667d" stroke-width="7" stroke-linecap="round"/>
+ <text x="56" y="246" fill="#35a7ff" font-family="Arial,sans-serif" font-size="16" font-weight="700">MACD bleu ↗</text>
+ <text x="270" y="246" fill="#ff8192" font-family="Arial,sans-serif" font-size="16" font-weight="700">Signal rouge ↗</text>
+ <text x="28" y="285" fill="#eaf4ff" font-family="Arial,sans-serif" font-size="17">Même direction · presque parallèles · pas de croisement</text>
+ <text x="28" y="316" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="16">Écart visible et stable, sans resserrement</text>
+ <g transform="translate(54 340)">
+  <path d="M0 55 V7 M58 55 V0 M116 55 V12 M174 55 V19" stroke="#43d69b" stroke-width="3"/>
+  <rect x="-10" y="25" width="20" height="30" rx="3" fill="#ff7185"/>
+  <rect x="48" y="7" width="20" height="38" rx="3" fill="#43d69b"/>
+  <rect x="106" y="22" width="20" height="18" rx="3" fill="#43d69b"/>
+  <rect x="164" y="19" width="20" height="28" rx="3" fill="#43d69b"/>
+  <text x="220" y="28" fill="#dce9f7" font-family="Arial,sans-serif" font-size="15">Modèle gauche : 4 bougies</text>
+  <text x="220" y="53" fill="#dce9f7" font-family="Arial,sans-serif" font-size="15">ou droit : 5 bougies</text>
+ </g>
+</g>
+<g transform="translate(610 145)">
+ <rect width="548" height="450" rx="20" fill="url(#panel2)" stroke="#8a3d50" stroke-width="2"/>
+ <text x="28" y="48" fill="#ff8798" font-family="Arial,sans-serif" font-size="28" font-weight="800">BAISSIÈRE ↘</text>
+ <text x="30" y="83" fill="#d9e8f7" font-family="Arial,sans-serif" font-size="18">RSI strictement entre 30 et 70</text>
+ <rect x="28" y="105" width="492" height="118" rx="12" fill="#09172a" stroke="#294361"/>
+ <path d="M55 116 L165 136 L275 156 L385 176 L492 196" fill="none" stroke="#35a7ff" stroke-width="7" stroke-linecap="round" filter="url(#glow2)"/>
+ <path d="M55 134 L165 154 L275 174 L385 194 L492 214" fill="none" stroke="#ff667d" stroke-width="7" stroke-linecap="round"/>
+ <text x="56" y="246" fill="#35a7ff" font-family="Arial,sans-serif" font-size="16" font-weight="700">MACD bleu ↘</text>
+ <text x="270" y="246" fill="#ff8192" font-family="Arial,sans-serif" font-size="16" font-weight="700">Signal rouge ↘</text>
+ <text x="28" y="285" fill="#eaf4ff" font-family="Arial,sans-serif" font-size="17">Même direction · presque parallèles · pas de croisement</text>
+ <text x="28" y="316" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="16">Écart visible et stable, sans resserrement</text>
+ <g transform="translate(54 340)">
+  <path d="M0 0 V48 M58 0 V55 M116 0 V43 M174 0 V36" stroke="#ff7185" stroke-width="3"/>
+  <rect x="-10" y="8" width="20" height="30" rx="3" fill="#43d69b"/>
+  <rect x="48" y="8" width="20" height="38" rx="3" fill="#ff7185"/>
+  <rect x="106" y="18" width="20" height="25" rx="3" fill="#ff7185"/>
+  <rect x="164" y="9" width="20" height="27" rx="3" fill="#ff7185"/>
+  <text x="220" y="28" fill="#dce9f7" font-family="Arial,sans-serif" font-size="15">Modèle gauche : 4 bougies</text>
+  <text x="220" y="53" fill="#dce9f7" font-family="Arial,sans-serif" font-size="15">ou droit : 5 bougies</text>
+ </g>
+</g>
+<rect x="43" y="620" width="1115" height="94" rx="16" fill="#0a1729" stroke="#35506e"/>
+<text x="68" y="656" fill="#f4f8ff" font-family="Arial,sans-serif" font-size="18" font-weight="700">RÈGLE COMMUNE</text>
+<text x="68" y="687" fill="#c3d5e8" font-family="Arial,sans-serif" font-size="16">La dernière bougie du modèle doit être clôturée. Les mèches des deux premières sont presque alignées ;</text>
+<text x="68" y="710" fill="#c3d5e8" font-family="Arial,sans-serif" font-size="16">la 2e a un corps plus grand que la 1re. Aucune taille imposée aux bougies suivantes.</text>
+</svg>
