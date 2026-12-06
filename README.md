@@ -10,26 +10,36 @@ Application pédagogique d'analyse Forex, mobile-first, sans connexion à un cou
 - Backtest chronologique : premières 70 % des bougies réservées à la période antérieure, dernières 30 % au test hors échantillon. Une position à la fois ; si stop et objectif sont touchés dans la même bougie, le stop est compté en premier.
 - Coût estimé réglable en pips ; intervalle de Wilson à 95 % pour le taux de gain historique.
 
-## Stratégie active de prédiction — « Plus sûre »
+## Stratégies actives du laboratoire — deux stratégies uniquement
 
-Le déclenchement des prédictions du laboratoire et du moniteur ntfy est réservé à la configuration RSI 30–70 validée sur bougies M5 clôturées :
+Les deux stratégies sont évaluées sur des bougies M5 **clôturées**. Aucun signal ne peut être émis sur une bougie en formation.
 
-- Bougie précédente de polarité opposée.
-- Première bougie de confirmation dans le sens prévu, avec un corps plus grand que celui de la bougie précédente.
-- Deuxième bougie de confirmation dans le même sens.
-- MACD principal et ligne signal progressant dans le même sens et presque parallèlement sur les deux intervalles, sans croisement et avec un écart visible qui ne se referme pas.
-- RSI(14) compris entre 30 et 70 sur la bougie de confirmation.
+### Conditions MACD communes
+- MACD principal (bleu) et ligne signal (rouge) doivent évoluer dans le même sens : tous deux montent pour une hausse, tous deux baissent pour une baisse.
+- Les deux lignes restent presque parallèles, sans croisement.
+- Leur écart doit rester visible et ne pas se refermer.
+- Les deux modèles de bougies validés sont acceptés : modèle gauche à 4 bougies ou modèle droit à 5 bougies. Les extrémités des mèches des deux premières bougies sont presque alignées. La deuxième bougie a un corps plus grand que la première ; les bougies suivantes respectent la séquence de couleur définie. La dernière bougie clôturée termine et confirme le modèle.
 
-La prédiction est émise uniquement après la clôture de la deuxième bougie de confirmation. La troisième bougie clôturée sert à classer le résultat par rapport au prix de référence ; le suivi s'arrête ensuite. Un simple franchissement RSI 30/70, isolé, n'est pas un déclencheur de prédiction.
+### Stratégie 1 — principale RSI 30/70
+- **HAUSSIÈRE :** RSI(14) remonte depuis sous 30 et franchit 30 vers le haut ; MACD bleu/rouge haussiers et parallèles ; modèle haussier de 4 ou 5 bougies clôturées.
+- **BAISSIÈRE :** RSI(14) redescend depuis au-dessus de 70 et franchit 70 vers le bas ; MACD bleu/rouge baissiers et parallèles ; modèle baissier de 4 ou 5 bougies clôturées.
+- Le filtre de tendance M15 et H1 doit être d'accord avec le sens du signal. Si les données M15/H1 sont indisponibles, la stratégie principale est suspendue.
 
-### Règle complémentaire — MACD parallèle et RSI extrême
+### Stratégie 2 — secondaire RSI 30–70
+- **HAUSSIÈRE :** RSI(14) strictement entre 30 et 70, MACD bleu/rouge montants et parallèles, modèle haussier complet.
+- **BAISSIÈRE :** RSI(14) strictement entre 30 et 70, MACD bleu/rouge descendants et parallèles, modèle baissier complet.
+- La confirmation est M5. Une panne du filtre M15/H1 ne bloque pas cette stratégie.
+- Il n'existe pas de troisième stratégie active.
 
-- **BAISSIÈRE :** MACD principal (bleu) et ligne signal (rouge) orientés à la baisse et presque parallèles sur deux intervalles M5 clôturés, sans croisement ni resserrement de leur écart, avec RSI(14) strictement supérieur à 70.
-- **HAUSSIÈRE :** les deux lignes MACD orientées à la hausse et presque parallèles sur deux intervalles M5 clôturés, sans croisement ni resserrement de leur écart, avec RSI(14) strictement inférieur à 30.
-- Les deux intervalles clôturés constituent les deux confirmations ; la prédiction est envoyée après la deuxième clôture et le résultat est évalué à la clôture de la bougie suivante.
-- RSI exactement égal à 70 ou 30 ne déclenche pas cette règle. Un RSI extrême seul, ou des lignes MACD non parallèles, ne déclenche rien.
+### Modèles de bougies conservés
+- **Haussier gauche (4) :** petite rouge, verte dont le corps dépasse celui de la première, verte, verte.
+- **Haussier droit (5) :** petite rouge, verte plus grande, verte, rouge, verte.
+- **Baissier gauche (4) :** petite verte, rouge dont le corps dépasse celui de la première, rouge, rouge.
+- **Baissier droit (5) :** petite verte, rouge plus grande, rouge, verte, rouge.
+- Les mèches des deux premières bougies doivent avoir leurs extrémités correspondantes presque alignées. Aucun critère supplémentaire de taille n'est imposé aux bougies 3, 4 ou 5.
+- Le signal attend la clôture de la dernière bougie du modèle. Une séquence incomplète n'est jamais confirmée.
 
-Les croisements RSI historiques restent présents dans les fonctions de calcul et certains tests descriptifs, mais ils ne déclenchent plus de nouvelles prédictions. Les anciennes entrées d'historique ne sont pas effacées.
+Les anciennes règles et anciens résultats éventuellement conservés dans l'historique sont des données historiques ; ils ne constituent pas une troisième stratégie active.
 
 ## Modules macroéconomiques
 
@@ -53,13 +63,15 @@ Ouvrir `index.html` ou publier avec GitHub Pages. Aucun secret ni clé API n'est
 ## Sécurité
 Aucun ordre n'est transmis à un courtier. Ne pas utiliser les statistiques pour engager de l'argent réel.
 
-## Alertes automatiques ntfy (EUR/USD M5)
+## Surveillance cloud et alertes ntfy — 8 instruments
 
-- Le workflow `.github/workflows/forex-ntfy-monitor.yml` lance le contrôle environ toutes les 5 minutes via GitHub Actions, sans que le navigateur ou le téléphone reste ouvert.
-- Le script `scripts/forex_alerts.py` lit les chandeliers M5 clôturés sur l'API publique biquote.io, calcule MACD (12,26, EMA) et RSI (14), puis publie les deux alertes définies sur ntfy.
-- Alerte 1 : début d'une baisse simultanée confirmée sur deux comparaisons clôturées, RSI supérieur à 70. Une seule notification est envoyée par épisode.
-- Alerte 2 : RSI franchit 70 vers le bas tandis que le MACD baisse.
-- L'état anti-doublon est conservé dans `data/ntfy-alert-state.json`. Aucun ordre ni compte de courtier n'est utilisé.
+- Le workflow `.github/workflows/forex-ntfy-monitor.yml` contrôle les huit instruments M5 environ toutes les cinq minutes via GitHub Actions. Le calendrier cron peut être retardé par GitHub ; il ne garantit pas une exécution à la seconde près.
+- Le moniteur analyse uniquement les bougies clôturées, contrôle leur fraîcheur et leur continuité, et applique les deux stratégies décrites ci-dessus.
+- La stratégie principale demande aussi l'accord des tendances M15 et H1. Si ces données sont indisponibles, la stratégie principale est suspendue ; la stratégie secondaire M5 peut continuer si ses propres données sont valides.
+- Les notifications ntfy ne sont envoyées que pour les conditions confirmées et sont protégées contre les doublons par instrument, stratégie, sens et bougie.
+- La page web réalise aussi une surveillance dans le navigateur, mais celle-ci nécessite que la page reste ouverte. La surveillance GitHub Actions est indépendante du navigateur et du téléphone.
+- Aucun ordre n'est transmis à un courtier et aucun compte de trading n'est connecté.
+
 
 ### S'abonner sur Android
 
