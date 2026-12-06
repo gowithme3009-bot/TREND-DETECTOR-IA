@@ -61,8 +61,22 @@ MACRO_BEFORE_SECONDS = 60 * 60
 MACRO_AFTER_SECONDS = 30 * 60
 
 
+def is_weekend_session_gap(previous_stamp, current_stamp, step_seconds):
+    """Reconnaît uniquement le saut normal entre la fermeture et la réouverture Forex."""
+    previous = datetime.fromtimestamp(previous_stamp, timezone.utc).astimezone(ZoneInfo("America/New_York"))
+    current = datetime.fromtimestamp(current_stamp, timezone.utc).astimezone(ZoneInfo("America/New_York"))
+    friday_close = previous.replace(hour=17, minute=0, second=0, microsecond=0)
+    sunday_open = current.replace(hour=17, minute=0, second=0, microsecond=0)
+    return (
+        previous.weekday() == 4
+        and current.weekday() == 6
+        and previous + timedelta(seconds=step_seconds) <= friday_close
+        and current >= sunday_open
+    )
+
+
 def fetch_timeframe_bars(symbol, interval, step_seconds, now=None):
-    """Récupère uniquement des bougies clôturées, fraîches et cohérentes pour M15/H1."""
+    """Récupère des bougies clôturées ; autorise le seul intervalle de fermeture hebdomadaire."""
     payload = get_json(f"{API_ROOT}/{symbol}/ohlc?interval={interval}&limit=220")
     raw_bars = payload.get("bars") if isinstance(payload, dict) else None
     bars = prepare_closed_bars(raw_bars)
@@ -71,10 +85,16 @@ def fetch_timeframe_bars(symbol, interval, step_seconds, now=None):
     stamps = []
     for bar in bars[-3:]:
         stamp = datetime.fromisoformat(bar["openTime"].replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            raise RuntimeError(f"horodatage {interval} sans fuseau horaire")
         stamps.append(stamp.astimezone(timezone.utc).timestamp())
     gaps = [round(stamps[i] - stamps[i - 1]) for i in (1, 2)]
-    allowed_gap = step_seconds * (2 if symbol == "XAUUSD" and interval == "1h" else 1)
-    if any(gap < step_seconds or gap > allowed_gap or gap % step_seconds for gap in gaps):
+    invalid_gaps = [
+        gap < step_seconds
+        or (gap != step_seconds and not is_weekend_session_gap(stamps[index], stamps[index + 1], step_seconds))
+        for index, gap in enumerate(gaps)
+    ]
+    if any(invalid_gaps):
         recent_times = " ; ".join(
             datetime.fromtimestamp(stamp, timezone.utc).isoformat()
             for stamp in stamps
@@ -854,6 +874,7 @@ def main():
         return
     all_states = load_state()
     errors = []
+    unavailable = []
     macro_events, macro_loaded_at = load_macro_calendar()
     if macro_loaded_at is None or not macro_events:
         print("Calendrier économique indisponible ou vide : nouvelles prédictions suspendues par précaution.", file=sys.stderr)
@@ -863,13 +884,23 @@ def main():
             inspect_pair(symbol, label, pair_state, macro_events, macro_loaded_at)
         except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError, KeyError, TypeError) as exc:
             message = label + " : " + str(exc)
-            errors.append(message)
-            print("ERREUR " + message, file=sys.stderr)
+            if "dernière bougie trop ancienne" in str(exc):
+                unavailable.append(message)
+                print("INDISPONIBLE " + message + " ; instrument ignoré, aucun signal généré.", file=sys.stderr)
+            else:
+                errors.append(message)
+                print("ERREUR " + message, file=sys.stderr)
         finally:
             all_states[symbol] = pair_state
             save_state(all_states)
 
-    print("Surveillance terminée : " + str(len(SYMBOLS)) + " paires demandées, " + str(len(errors)) + " erreur(s).")
+    print(
+        "Surveillance terminée : " + str(len(SYMBOLS) - len(unavailable) - len(errors))
+        + "/" + str(len(SYMBOLS)) + " instruments exploitables ; "
+        + str(len(unavailable)) + " indisponible(s), " + str(len(errors)) + " erreur(s)."
+    )
+    if unavailable:
+        print("AVERTISSEMENT — données périmées : " + " | ".join(unavailable), file=sys.stderr)
     if errors:
         sys.exit(1)
 
