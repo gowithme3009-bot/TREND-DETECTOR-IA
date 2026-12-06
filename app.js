@@ -330,7 +330,7 @@ function normalizedMacdLinesParallel(mainValues,signalValues,direction){
  if(!sign||scale<=0)return false;
  const last3=gaps.slice(-3),sameSide=last3.every(g=>g!==0&&Math.sign(g)===Math.sign(last3[0]));
  const visibleGap=Math.abs(last3[2])>=.10*scale;
- const gapStable=Math.abs(last3[2])>=Math.abs(last3[1])&&Math.abs(last3[1])>=Math.abs(last3[0]);
+ const gapTolerance=Math.max(scale*1e-9,1e-12),gapStable=Math.abs(last3[2])+gapTolerance>=Math.abs(last3[1])&&Math.abs(last3[1])+gapTolerance>=Math.abs(last3[0]);
  const mainSlopes=[main.at(-2)-main.at(-3),main.at(-1)-main.at(-2)];
  const signalSlopes=[signal.at(-2)-signal.at(-3),signal.at(-1)-signal.at(-2)];
  const parallel=mainSlopes.every((m,i)=>sign*m>0&&sign*signalSlopes[i]>0&&Math.abs(m-signalSlopes[i])<=.25*Math.max(Math.abs(m),Math.abs(signalSlopes[i])));
