@@ -326,7 +326,7 @@ function normalizedMacdRsiParallel(macdValues,rsiValues,direction){
  const ms=[mn.at(-2)-mn.at(-3),mn.at(-1)-mn.at(-2)];
  const rs=[rn.at(-2)-rn.at(-3),rn.at(-1)-rn.at(-2)];
  const parallel=ms.every((v,i)=>sign*v>0&&sign*rs[i]>0&&Math.abs(v-rs[i])<=.35*Math.max(Math.abs(v),Math.abs(rs[i])));
- return sameSide&&visibleGap&&gapStable&&parallel;
+ return parallel&&(pairs.length<5||(sameSide&&visibleGap&&gapStable));
 }
 function normalizedMacdLinesParallel(mainValues,signalValues,direction){
  if(!Array.isArray(mainValues)||!Array.isArray(signalValues)||mainValues.length!==signalValues.length)return false;
