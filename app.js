@@ -328,22 +328,6 @@ function normalizedMacdRsiParallel(macdValues,rsiValues,direction){
  const parallel=ms.every((v,i)=>sign*v>0&&sign*rs[i]>0&&Math.abs(v-rs[i])<=.35*Math.max(Math.abs(v),Math.abs(rs[i])));
  return parallel&&(pairs.length<5||(sameSide&&visibleGap&&gapStable));
 }
-function normalizedMacdLinesParallel(mainValues,signalValues,direction){
- if(!Array.isArray(mainValues)||!Array.isArray(signalValues)||mainValues.length!==signalValues.length)return false;
- const pairs=mainValues.map((main,i)=>({main:Number(main),signal:Number(signalValues[i])}))
-  .filter(x=>Number.isFinite(x.main)&&Number.isFinite(x.signal)).slice(-20);
- if(pairs.length<3)return false;
- const main=pairs.map(x=>x.main),signal=pairs.map(x=>x.signal),gaps=pairs.map(x=>x.main-x.signal);
- const scale=Math.max(...main)-Math.min(...main),sign=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0;
- if(!sign||scale<=0)return false;
- const last3=gaps.slice(-3),sameSide=last3.every(g=>g!==0&&Math.sign(g)===Math.sign(last3[0]));
- const visibleGap=Math.abs(last3[2])>=.10*scale;
- const gapTolerance=Math.max(scale*1e-9,1e-12),gapStable=Math.abs(last3[2])+gapTolerance>=Math.abs(last3[1])&&Math.abs(last3[1])+gapTolerance>=Math.abs(last3[0]);
- const mainSlopes=[main.at(-2)-main.at(-3),main.at(-1)-main.at(-2)];
- const signalSlopes=[signal.at(-2)-signal.at(-3),signal.at(-1)-signal.at(-2)];
- const parallel=mainSlopes.every((m,i)=>sign*m>0&&sign*signalSlopes[i]>0&&Math.abs(m-signalSlopes[i])<=.25*Math.max(Math.abs(m),Math.abs(signalSlopes[i])));
- return sameSide&&visibleGap&&gapStable&&parallel;
-}
 function confirmCandlePattern(bars,direction){
  if(!Array.isArray(bars))return false;
  const sign=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0;
