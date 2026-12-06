@@ -59,8 +59,24 @@ jobs:
               ("15m", 900_000, 2_250),
               ("1h", 3_600_000, 9_000),
           ]
-          now = datetime.now(timezone.utc).timestamp() * 1000
+          now_dt = datetime.now(timezone.utc)
+          now = now_dt.timestamp() * 1000
           failures = []
+
+          # Le Forex est normalement fermé du vendredi 22:00 UTC au dimanche 22:00 UTC.
+          # Pendant cette période, des OHLC anciennes sont attendues et ne signalent
+          # pas une panne de l'API : on conserve les contrôles du site et des stratégies.
+          market_closed = (
+              now_dt.weekday() == 5
+              or (now_dt.weekday() == 6 and now_dt.hour < 22)
+              or (now_dt.weekday() == 4 and now_dt.hour >= 22)
+          )
+          if market_closed:
+              print(
+                  "Marché Forex fermé (week-end) : contrôle de fraîcheur des OHLC "
+                  "ignoré jusqu'à la réouverture. Site et tests de stratégie vérifiés."
+              )
+              raise SystemExit(0)
 
           for symbol in symbols:
               for interval, step_ms, max_age_seconds in intervals:
