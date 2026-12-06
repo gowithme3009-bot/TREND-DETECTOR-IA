@@ -234,6 +234,42 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
     )
 
 
+def normalized_macd_lines_parallel(macd_values, signal_values, direction):
+    """Valide deux lignes MACD presque parallèles, sans croisement ni écart qui se referme."""
+    if signal_values is None or len(macd_values) != len(signal_values):
+        return False
+    pairs = []
+    for main_value, signal_value in zip(macd_values, signal_values):
+        try:
+            main, signal = float(main_value), float(signal_value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(main) and math.isfinite(signal):
+            pairs.append((main, signal))
+    pairs = pairs[-20:]
+    if len(pairs) < 3 or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
+        return False
+    main = [item[0] for item in pairs]
+    signal = [item[1] for item in pairs]
+    gaps = [a - b for a, b in pairs]
+    scale = max(main) - min(main)
+    if scale <= 0:
+        return False
+    sign = 1 if direction == "HAUSSIÈRE" else -1
+    last_gaps = gaps[-3:]
+    same_side = all(g != 0 and (g > 0) == (last_gaps[0] > 0) for g in last_gaps)
+    visible_gap = abs(last_gaps[2]) >= 0.10 * scale
+    gap_stable = abs(last_gaps[2]) >= abs(last_gaps[1]) >= abs(last_gaps[0])
+    main_slopes = [main[-2] - main[-3], main[-1] - main[-2]]
+    signal_slopes = [signal[-2] - signal[-3], signal[-1] - signal[-2]]
+    parallel = all(
+        sign * m > 0 and sign * s > 0
+        and abs(m - s) <= 0.25 * max(abs(m), abs(s))
+        for m, s in zip(main_slopes, signal_slopes)
+    )
+    return same_side and visible_gap and gap_stable and parallel
+
+
 def confirm_candle_pattern(bars, direction):
     """Modèles validés à 4 ou 5 bougies, mèches presque alignées comme le dessin."""
     sign = 1 if direction == "HAUSSIÈRE" else -1 if direction == "BAISSIÈRE" else 0
@@ -274,7 +310,7 @@ def confirm_candle_pattern(bars, direction):
 
 
 def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
-    """Évalue les règles MACD/RSI sur les bougies clôturées."""
+    """Évalue les deux stratégies actives sur M5 clôturé, avec les deux lignes MACD."""
     if len(macd) < 3 or len(rsi_values) < 3:
         raise ValueError("trois valeurs MACD et RSI sont nécessaires")
     recent_macd = macd[-3:]
@@ -284,81 +320,39 @@ def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
 
     macd_down = recent_macd[2] < recent_macd[1]
     rsi_down = recent_rsi[2] < recent_rsi[1]
-    two_steps_down = (
-        macd_down and rsi_down
-        and recent_macd[1] < recent_macd[0]
-        and recent_rsi[1] < recent_rsi[0]
-    )
+    two_steps_down = macd_down and rsi_down and recent_macd[1] < recent_macd[0] and recent_rsi[1] < recent_rsi[0]
     macd_up = recent_macd[2] > recent_macd[1]
     rsi_up = recent_rsi[2] > recent_rsi[1]
-    two_steps_up = (
-        macd_up and rsi_up
-        and recent_macd[1] > recent_macd[0]
-        and recent_rsi[1] > recent_rsi[0]
-    )
+    two_steps_up = macd_up and rsi_up and recent_macd[1] > recent_macd[0] and recent_rsi[1] > recent_rsi[0]
+
+    parallel_up = normalized_macd_lines_parallel(macd, macd_signal, "HAUSSIÈRE")
+    parallel_down = normalized_macd_lines_parallel(macd, macd_signal, "BAISSIÈRE")
+    bullish_pattern = confirm_candle_pattern(bars or [], "HAUSSIÈRE")
+    bearish_pattern = confirm_candle_pattern(bars or [], "BAISSIÈRE")
+    previous_rsi, current_rsi = float(recent_rsi[-2]), float(recent_rsi[-1])
 
     result = {
+        # Anciennes métriques conservées à titre descriptif, jamais comme déclencheurs autonomes.
         "bearish_start": two_steps_down and recent_rsi[2] > 70,
-        "bearish_cross": recent_rsi[1] >= 70 and recent_rsi[2] < 70,
+        "bearish_cross": previous_rsi >= 70 > current_rsi,
         "bullish_start": two_steps_up and recent_rsi[2] < 30,
-        "bullish_cross": recent_rsi[1] <= 30 and recent_rsi[2] > 30,
+        "bullish_cross": previous_rsi <= 30 < current_rsi,
         "macd_down": macd_down,
         "macd_up": macd_up,
         "two_steps_down": two_steps_down,
         "two_steps_up": two_steps_up,
-        "parallel_bullish": False,
-        "parallel_bearish": False,
-        "extreme_bullish": False,
-        "extreme_bearish": False,
+        "parallel_bullish": parallel_up,
+        "parallel_bearish": parallel_down,
+        "extreme_bullish": parallel_up and current_rsi < 30,
+        "extreme_bearish": parallel_down and current_rsi > 70,
+        "bullish_pattern": bullish_pattern,
+        "bearish_pattern": bearish_pattern,
+        "bullish_30_70": previous_rsi <= 30 < current_rsi and parallel_up and bullish_pattern,
+        "bearish_30_70": previous_rsi >= 70 > current_rsi and parallel_down and bearish_pattern,
+        "zone_bullish": 30 < current_rsi < 70 and parallel_up and bullish_pattern,
+        "zone_bearish": 30 < current_rsi < 70 and parallel_down and bearish_pattern,
     }
-
-    # Configuration principale en zone RSI 30-70 : bougie précédente opposée,
-    # première bougie plus longue dans le sens du signal, deuxième en confirmation.
-    result["zone_bullish"] = False
-    result["zone_bearish"] = False
-    if bars is not None and len(bars) >= 3 and macd_signal is not None and len(macd_signal) >= 3:
-        previous, first, second = bars[-3:]
-        recent_signal = macd_signal[-3:]
-        if all(value is not None for value in recent_signal):
-            main_slopes = [recent_macd[1] - recent_macd[0], recent_macd[2] - recent_macd[1]]
-            signal_slopes = [recent_signal[1] - recent_signal[0], recent_signal[2] - recent_signal[1]]
-            parallel_up = all(a > 0 and b > 0 and max(abs(a), abs(b)) > 0 and abs(a-b) <= 0.25*max(abs(a),abs(b)) for a,b in zip(main_slopes,signal_slopes))
-            parallel_down = all(a < 0 and b < 0 and max(abs(a), abs(b)) > 0 and abs(a-b) <= 0.25*max(abs(a),abs(b)) for a,b in zip(main_slopes,signal_slopes))
-            gaps = [a-b for a,b in zip(recent_macd,recent_signal)]
-            no_cross = all(g > 0 for g in gaps) or all(g < 0 for g in gaps)
-            scale_values = [v for v in macd[-20:] if v is not None]
-            scale = max(scale_values)-min(scale_values) if scale_values else 0.0
-            visible_gap = scale > 0 and abs(gaps[-1]) >= 0.10*scale
-            gap_not_closing = abs(gaps[-1]) >= abs(gaps[-2]) >= abs(gaps[-3])
-            parallel_bullish = parallel_up and no_cross and visible_gap and gap_not_closing
-            parallel_bearish = parallel_down and no_cross and visible_gap and gap_not_closing
-            result["parallel_bullish"] = parallel_bullish
-            result["parallel_bearish"] = parallel_bearish
-            result["extreme_bullish"] = parallel_bullish and recent_rsi[-1] < 30
-            result["extreme_bearish"] = parallel_bearish and recent_rsi[-1] > 70
-            prev_body = float(previous["close"])-float(previous["open"])
-            first_body = float(first["close"])-float(first["open"])
-            second_body = float(second["close"])-float(second["open"])
-            common = 30 <= recent_rsi[-1] <= 70 and no_cross and visible_gap and gap_not_closing
-            result["zone_bullish"] = common and parallel_up and prev_body < 0 and first_body > abs(prev_body) and second_body > 0
-            result["zone_bearish"] = common and parallel_down and prev_body > 0 and first_body < 0 and abs(first_body) > prev_body and second_body < 0
-    # Règles canoniques identiques au laboratoire web : RSI + MACD principal,
-    # deux intervalles presque parallèles et modèle complet de 4 ou 5 bougies clôturées.
-    parallel_up = normalized_macd_rsi_parallel(macd, rsi_values, "HAUSSIÈRE")
-    parallel_down = normalized_macd_rsi_parallel(macd, rsi_values, "BAISSIÈRE")
-    bullish_pattern = confirm_candle_pattern(bars or [], "HAUSSIÈRE")
-    bearish_pattern = confirm_candle_pattern(bars or [], "BAISSIÈRE")
-    previous_rsi, current_rsi = float(recent_rsi[-2]), float(recent_rsi[-1])
-    result["bullish_30_70"] = previous_rsi <= 30 < current_rsi and parallel_up and bullish_pattern
-    result["bearish_30_70"] = previous_rsi >= 70 > current_rsi and parallel_down and bearish_pattern
-    result["zone_bullish"] = 30 < current_rsi < 70 and parallel_up and bullish_pattern
-    result["zone_bearish"] = 30 < current_rsi < 70 and parallel_down and bearish_pattern
-    result["parallel_bullish"] = parallel_up
-    result["parallel_bearish"] = parallel_down
-    result["bullish_pattern"] = bullish_pattern
-    result["bearish_pattern"] = bearish_pattern
     return result
-
 
 def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
     request = urllib.request.Request(
@@ -808,7 +802,7 @@ def inspect_pair(symbol, label, state, macro_events=None, calendar_loaded_at=Non
             label + " — " + direction + "\\n"
             + strategy_label + "\\n"
             + "RSI(14) : " + current_rsi + "\\n"
-            + "Confirmation : MACD et RSI presque parallèles ; " + pattern + "\\n"
+            + "Confirmation : lignes MACD bleue et rouge presque parallèles ; " + pattern + "\\n"
             + "Clôture M5 : " + str(bar_time) + "\\n"
             + "Surveillance technique uniquement. Aucun ordre envoyé."
         )
