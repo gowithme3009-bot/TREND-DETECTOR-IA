@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
@@ -501,3 +502,39 @@ class TestForexWeekendSchedule(unittest.TestCase):
     def test_monday_is_open(self):
         now = datetime(2026, 12, 7, 9, 0, tzinfo=ZoneInfo("America/New_York"))
         self.assertFalse(is_forex_weekend(now))
+
+class TestMacroCalendarFallback(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
+        self.events = [{
+            "name": "Test USD event", "currency": "USD",
+            "importance": "high", "timeMode": "exact",
+            "time": "2026-12-07T13:00:00Z",
+        }]
+
+    @patch("scripts.forex_alerts.get_json")
+    def test_uses_fallback_when_primary_request_raises(self, get_json_mock):
+        from scripts.forex_alerts import load_macro_calendar
+        get_json_mock.side_effect = [RuntimeError("primary unavailable"), self.events]
+        events, loaded_at = load_macro_calendar(self.now)
+        self.assertEqual(events, self.events)
+        self.assertEqual(loaded_at, self.now)
+        self.assertEqual(get_json_mock.call_count, 2)
+        self.assertIn("/calendar/upcoming?", get_json_mock.call_args_list[1].args[0])
+
+    @patch("scripts.forex_alerts.get_json")
+    def test_uses_fallback_when_primary_has_no_usable_major_events(self, get_json_mock):
+        from scripts.forex_alerts import load_macro_calendar
+        get_json_mock.side_effect = [[{"name": "low impact", "currency": "USD", "importance": "low"}], self.events]
+        events, loaded_at = load_macro_calendar(self.now)
+        self.assertEqual(events, self.events)
+        self.assertEqual(loaded_at, self.now)
+
+    @patch("scripts.forex_alerts.get_json")
+    def test_fails_closed_when_both_calendar_sources_fail(self, get_json_mock):
+        from scripts.forex_alerts import load_macro_calendar
+        get_json_mock.side_effect = [RuntimeError("primary unavailable"), RuntimeError("fallback unavailable")]
+        events, loaded_at = load_macro_calendar(self.now)
+        self.assertEqual(events, [])
+        self.assertIsNone(loaded_at)
+
