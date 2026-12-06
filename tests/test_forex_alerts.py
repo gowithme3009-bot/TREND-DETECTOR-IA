@@ -201,6 +201,16 @@ class TestCanonicalStrategyParity(unittest.TestCase):
                 "low": min(opening, closing)-0.2 if low is None else low,
                 "high": max(opening, closing)+0.2 if high is None else high}
 
+    def test_candle_pattern_rejects_nonconsecutive_m5_timestamps(self):
+        bars = [
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
+            self._bar(11, 11.1), self._bar(11.1, 11.2),
+        ]
+        start = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+        for index, bar in enumerate(bars):
+            bar["openTime"] = (start + timedelta(minutes=5 * (index + (1 if index >= 2 else 0)))).isoformat()
+        self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
+
     def test_bullish_four_candle_pattern_matches_web_rule(self):
         bars = [
             self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
