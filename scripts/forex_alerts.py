@@ -243,24 +243,44 @@ def rsi(values, period=14):
 
 
 def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
-    """Même calcul normalisé que normalizedMacdRsiParallel() dans app.js."""
-    macd = [float(v) for v in macd_values[-20:] if v is not None and math.isfinite(float(v))]
-    rsi_series = [float(v) for v in rsi_values[-20:] if v is not None and math.isfinite(float(v))]
-    if len(macd) < 3 or len(rsi_series) < 3:
+    """Compare RSI bleu et MACD rouge après normalisation indépendante des échelles."""
+    pairs = []
+    for macd_value, rsi_value in zip(macd_values, rsi_values):
+        try:
+            macd_value, rsi_value = float(macd_value), float(rsi_value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(macd_value) and math.isfinite(rsi_value):
+            pairs.append((macd_value, rsi_value))
+    pairs = pairs[-20:]
+    if len(pairs) < 3 or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
         return False
-    macd_range = max(macd) - min(macd)
-    rsi_range = max(rsi_series) - min(rsi_series)
+    macd = [item[0] for item in pairs]
+    rsi_series = [item[1] for item in pairs]
+    macd_min, rsi_min = min(macd), min(rsi_series)
+    macd_range, rsi_range = max(macd) - macd_min, max(rsi_series) - rsi_min
     if macd_range <= 0 or rsi_range <= 0:
         return False
-    macd_slopes = [(macd[-2]-macd[-3])/macd_range, (macd[-1]-macd[-2])/macd_range]
-    rsi_slopes = [(rsi_series[-2]-rsi_series[-3])/rsi_range, (rsi_series[-1]-rsi_series[-2])/rsi_range]
-    sign = 1 if direction == "HAUSSIÈRE" else -1
-    return all(
-        sign * m > 0 and sign * r > 0
-        and abs(m-r) <= 0.35 * max(abs(m), abs(r))
-        for m, r in zip(macd_slopes, rsi_slopes)
+    macd_norm = [(value - macd_min) / macd_range for value in macd]
+    rsi_norm = [(value - rsi_min) / rsi_range for value in rsi_series]
+    gaps = [m - r for m, r in zip(macd_norm, rsi_norm)]
+    last_gaps = gaps[-3:]
+    same_side = all(gap != 0 and (gap > 0) == (last_gaps[0] > 0) for gap in last_gaps)
+    visible_gap = abs(last_gaps[-1]) >= 0.08
+    tolerance = 1e-9
+    gap_not_closing = (
+        abs(last_gaps[2]) + tolerance >= abs(last_gaps[1])
+        and abs(last_gaps[1]) + tolerance >= abs(last_gaps[0])
     )
-
+    macd_slopes = [macd_norm[-2] - macd_norm[-3], macd_norm[-1] - macd_norm[-2]]
+    rsi_slopes = [rsi_norm[-2] - rsi_norm[-3], rsi_norm[-1] - rsi_norm[-2]]
+    sign = 1 if direction == "HAUSSIÈRE" else -1
+    parallel = all(
+        sign * macd_slope > 0 and sign * rsi_slope > 0
+        and abs(macd_slope - rsi_slope) <= 0.35 * max(abs(macd_slope), abs(rsi_slope))
+        for macd_slope, rsi_slope in zip(macd_slopes, rsi_slopes)
+    )
+    return same_side and visible_gap and gap_not_closing and parallel
 
 def normalized_macd_lines_parallel(macd_values, signal_values, direction):
     """Valide deux lignes MACD presque parallèles, sans croisement ni écart qui se referme."""
@@ -471,7 +491,7 @@ def candidate_confirmation_status(candidate, bars, macd, rsi_values):
         valid = (prev_body < 0 and first_body > abs(prev_body) and second_body > 0) if direction == "HAUSSIÈRE" else (prev_body > 0 and first_body < 0 and abs(first_body) > prev_body and second_body < 0)
         if not valid or not (30 <= float(candidate.get("rsi") or 0) <= 70):
             return "INVALID"
-        return "VALID" if normalized_macd_rsi_parallel(macd[start-1:start+2], rsi_values[start-1:start+2], direction) else "INVALID"
+        return "VALID" if normalized_macd_rsi_parallel(macd[:start+2], rsi_values[:start+2], direction) else "INVALID"
     if strategy == "parallele_extreme":
         if start < 1:
             return "INVALID"
@@ -498,7 +518,7 @@ def candidate_confirmation_status(candidate, bars, macd, rsi_values):
         first_extremes_valid = abs(float(first["high"]) - float(previous["high"])) <= tolerance and float(first["low"]) < float(previous["low"])
     if not first_extremes_valid or sign * first_body <= 0 or sign * second_body <= 0:
         return "INVALID"
-    return "VALID" if normalized_macd_rsi_parallel(macd[start+1:start+3], rsi_values[start+1:start+3], direction) else "INVALID"
+    return "VALID" if normalized_macd_rsi_parallel(macd[:start+3], rsi_values[:start+3], direction) else "INVALID"
 
 def candidate_result(candidate, bars, macd, rsi_values):
     """Évalue le résultat uniquement à la clôture de la troisième bougie après l'entrée."""
