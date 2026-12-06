@@ -368,8 +368,8 @@ def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
     rsi_up = recent_rsi[2] > recent_rsi[1]
     two_steps_up = macd_up and rsi_up and recent_macd[1] > recent_macd[0] and recent_rsi[1] > recent_rsi[0]
 
-    parallel_up = normalized_macd_lines_parallel(macd, macd_signal, "HAUSSIÈRE")
-    parallel_down = normalized_macd_lines_parallel(macd, macd_signal, "BAISSIÈRE")
+    parallel_up = normalized_macd_rsi_parallel(macd, rsi_values, "HAUSSIÈRE")
+    parallel_down = normalized_macd_rsi_parallel(macd, rsi_values, "BAISSIÈRE")
     bullish_pattern = confirm_candle_pattern(bars or [], "HAUSSIÈRE")
     bearish_pattern = confirm_candle_pattern(bars or [], "BAISSIÈRE")
     previous_rsi, current_rsi = float(recent_rsi[-2]), float(recent_rsi[-1])
@@ -449,8 +449,8 @@ def _parallel_pair(main_prev, main_now, signal_prev, signal_now, direction):
     )
 
 
-def candidate_confirmation_status(candidate, bars, macd, macd_signal):
-    """Valide les deux confirmations ; la stratégie principale n’exige pas d’inversion de polarité préalable."""
+def candidate_confirmation_status(candidate, bars, macd, rsi_values):
+    """Valide les confirmations avec les courbes RSI bleue et MACD rouge."""
     start = candidate.get("start_index")
     if not isinstance(start, int) or start < 0:
         return "INVALID"
@@ -458,53 +458,32 @@ def candidate_confirmation_status(candidate, bars, macd, macd_signal):
     confirmation_index = start + (1 if strategy in ("principale_zone", "parallele_extreme") else 2)
     if confirmation_index >= len(bars):
         return "WAIT"
-
+    direction = candidate.get("direction")
     if strategy == "principale_zone":
         if start < 1:
             return "INVALID"
         if start + 1 >= len(bars):
             return "WAIT"
         previous, first, second = bars[start - 1], bars[start], bars[start + 1]
-        prev_body = float(previous["close"])-float(previous["open"])
-        first_body = float(first["close"])-float(first["open"])
-        second_body = float(second["close"])-float(second["open"])
-        direction = candidate["direction"]
-        if direction == "HAUSSIÈRE":
-            valid = prev_body < 0 and first_body > abs(prev_body) and second_body > 0
-        else:
-            valid = prev_body > 0 and first_body < 0 and abs(first_body) > prev_body and second_body < 0
+        prev_body = float(previous["close"]) - float(previous["open"])
+        first_body = float(first["close"]) - float(first["open"])
+        second_body = float(second["close"]) - float(second["open"])
+        valid = (prev_body < 0 and first_body > abs(prev_body) and second_body > 0) if direction == "HAUSSIÈRE" else (prev_body > 0 and first_body < 0 and abs(first_body) > prev_body and second_body < 0)
         if not valid or not (30 <= float(candidate.get("rsi") or 0) <= 70):
             return "INVALID"
-        if not _parallel_pair(macd[start-1], macd[start], macd_signal[start-1], macd_signal[start], direction):
-            return "INVALID"
-        if not _parallel_pair(macd[start], macd[start+1], macd_signal[start], macd_signal[start+1], direction):
-            return "INVALID"
-        return "VALID"
+        return "VALID" if normalized_macd_rsi_parallel(macd[start-1:start+2], rsi_values[start-1:start+2], direction) else "INVALID"
     if strategy == "parallele_extreme":
         if start < 1:
             return "INVALID"
-        direction = candidate.get("direction")
         try:
             signal_rsi = float(candidate.get("rsi"))
         except (TypeError, ValueError):
             return "INVALID"
-        if direction == "BAISSIÈRE":
-            threshold_valid = signal_rsi > 70
-        elif direction == "HAUSSIÈRE":
-            threshold_valid = signal_rsi < 30
-        else:
+        if not ((direction == "BAISSIÈRE" and signal_rsi > 70) or (direction == "HAUSSIÈRE" and signal_rsi < 30)):
             return "INVALID"
-        if not threshold_valid:
-            return "INVALID"
-        if not _parallel_pair(macd[start-1], macd[start], macd_signal[start-1], macd_signal[start], direction):
-            return "INVALID"
-        if not _parallel_pair(macd[start], macd[start+1], macd_signal[start], macd_signal[start+1], direction):
-            return "INVALID"
-        return "VALID"
+        return "VALID" if normalized_macd_rsi_parallel(macd[start-1:start+2], rsi_values[start-1:start+2], direction) else "INVALID"
     if strategy != "principale":
         return "INVALID"
-
-    direction = candidate["direction"]
     sign = 1 if direction == "HAUSSIÈRE" else -1
     previous, first, second = bars[start], bars[start + 1], bars[start + 2]
     first_body = float(first["close"]) - float(first["open"])
@@ -512,30 +491,16 @@ def candidate_confirmation_status(candidate, bars, macd, macd_signal):
     previous_range = float(previous["high"]) - float(previous["low"])
     first_range = float(first["high"]) - float(first["low"])
     price_scale = max(abs(float(previous["close"])), abs(float(first["close"])), 1.0)
-    # Même règle que le laboratoire web : mèches presque alignées, avec 15 %
-    # de la plus petite amplitude comme tolérance (et un plancher numérique).
     tolerance = max(min(previous_range, first_range) * 0.15, price_scale * 1e-8)
     if direction == "HAUSSIÈRE":
-        first_extremes_valid = (
-            abs(float(first["low"]) - float(previous["low"])) <= tolerance
-            and float(first["high"]) > float(previous["high"])
-        )
+        first_extremes_valid = abs(float(first["low"]) - float(previous["low"])) <= tolerance and float(first["high"]) > float(previous["high"])
     else:
-        first_extremes_valid = (
-            abs(float(first["high"]) - float(previous["high"])) <= tolerance
-            and float(first["low"]) < float(previous["low"])
-        )
+        first_extremes_valid = abs(float(first["high"]) - float(previous["high"])) <= tolerance and float(first["low"]) < float(previous["low"])
     if not first_extremes_valid or sign * first_body <= 0 or sign * second_body <= 0:
         return "INVALID"
-    if not _parallel_pair(
-        macd[start + 1], macd[start + 2],
-        macd_signal[start + 1], macd_signal[start + 2], direction,
-    ):
-        return "INVALID"
-    return "VALID"
+    return "VALID" if normalized_macd_rsi_parallel(macd[start+1:start+3], rsi_values[start+1:start+3], direction) else "INVALID"
 
-
-def candidate_result(candidate, bars, macd, rsi_values, macd_signal):
+def candidate_result(candidate, bars, macd, rsi_values):
     """Évalue le résultat uniquement à la clôture de la troisième bougie après l'entrée."""
     start = candidate.get("start_index")
     if not isinstance(start, int) or start < 0:
@@ -543,7 +508,7 @@ def candidate_result(candidate, bars, macd, rsi_values, macd_signal):
     result_index = start + (2 if candidate.get("strategy") in ("principale_zone", "parallele_extreme") else 3)
     if result_index >= len(bars):
         return "WAIT", None
-    if candidate_confirmation_status(candidate, bars, macd, macd_signal) != "VALID":
+    if candidate_confirmation_status(candidate, bars, macd, rsi_values) != "VALID":
         return "INVALID", None
 
     direction = candidate["direction"]
@@ -584,7 +549,7 @@ def evaluate_pending_candidates(state, bars, macd, rsi_values, macd_signal):
         if start_index is None:
             continue
         candidate["start_index"] = start_index
-        confirmation = candidate_confirmation_status(candidate, bars, macd, macd_signal)
+        confirmation = candidate_confirmation_status(candidate, bars, macd, rsi_values)
         if confirmation == "WAIT":
             remaining.append(candidate)
             continue
@@ -612,7 +577,7 @@ def evaluate_pending_candidates(state, bars, macd, rsi_values, macd_signal):
                       tags="chart_with_upwards_trend,warning" if candidate["direction"] == "HAUSSIÈRE" else "chart_with_downwards_trend,warning")
             candidate["prediction_sent"] = True
             print(candidate["label"] + " : notification de prédiction envoyée après deux confirmations.")
-        status, final_close = candidate_result(candidate, bars, macd, rsi_values, macd_signal)
+        status, final_close = candidate_result(candidate, bars, macd, rsi_values)
         if status == "WAIT":
             remaining.append(candidate)
             continue
@@ -855,7 +820,7 @@ def inspect_pair(symbol, label, state, macro_events=None, calendar_loaded_at=Non
             label + " — " + direction + "\\n"
             + strategy_label + "\\n"
             + "RSI(14) : " + current_rsi + "\\n"
-            + "Confirmation : lignes MACD bleue et rouge presque parallèles ; " + pattern + "\\n"
+            + "Confirmation : RSI bleu et MACD rouge presque parallèles, sans croisement ni écart qui se referme ; " + pattern + "\\n"
             + "Clôture M5 : " + str(bar_time) + "\\n"
             + "Surveillance technique uniquement. Aucun ordre envoyé."
         )
