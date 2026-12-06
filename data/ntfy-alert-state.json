@@ -89,6 +89,7 @@
     "first_bull_alert_active": false,
     "last_cross_above_30": "",
     "last_parallel_bullish": "",
-    "last_parallel_bearish": ""
+    "last_parallel_bearish": "",
+    "sent_signal_keys": []
   }
 }
