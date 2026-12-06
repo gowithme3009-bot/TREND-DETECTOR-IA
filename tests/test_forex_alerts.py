@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 
-from scripts.forex_alerts import active_prediction_conditions, candidate_confirmation_status, candidate_result, detect_conditions, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
+from scripts.forex_alerts import active_prediction_conditions, candidate_confirmation_status, candidate_result, detect_conditions, is_forex_weekend, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
 
 
 
@@ -380,3 +380,30 @@ class TestThirdCandleOutcome(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class TestForexWeekendSchedule(unittest.TestCase):
+    def test_friday_before_1700_new_york_is_open(self):
+        now = datetime(2026, 12, 4, 16, 59, tzinfo=ZoneInfo("America/New_York"))
+        self.assertFalse(is_forex_weekend(now))
+
+    def test_friday_at_1700_new_york_is_closed(self):
+        now = datetime(2026, 12, 4, 17, 0, tzinfo=ZoneInfo("America/New_York"))
+        self.assertTrue(is_forex_weekend(now))
+
+    def test_saturday_is_closed(self):
+        now = datetime(2026, 12, 5, 12, 0, tzinfo=ZoneInfo("America/New_York"))
+        self.assertTrue(is_forex_weekend(now))
+
+    def test_sunday_before_1700_new_york_is_closed(self):
+        now = datetime(2026, 12, 6, 16, 59, tzinfo=ZoneInfo("America/New_York"))
+        self.assertTrue(is_forex_weekend(now))
+
+    def test_sunday_at_1700_new_york_reopens(self):
+        now = datetime(2026, 12, 6, 17, 0, tzinfo=ZoneInfo("America/New_York"))
+        self.assertFalse(is_forex_weekend(now))
+
+    def test_monday_is_open(self):
+        now = datetime(2026, 12, 7, 9, 0, tzinfo=ZoneInfo("America/New_York"))
+        self.assertFalse(is_forex_weekend(now))
