@@ -41,45 +41,80 @@ jobs:
           test -s styles.css
           echo "JavaScript et CSS accessibles ; syntaxe JavaScript valide."
 
-      - name: Vérifier la disponibilité des données BiQuote sur les 8 instruments
+      - name: Vérifier la fraîcheur et la continuité M5, M15 et H1 sur les 8 instruments
         run: |
           python3 - <<'PY'
           import json
-          import time
           import urllib.request
           from datetime import datetime, timezone
 
           symbols = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD",
                      "USDCHF", "USDCAD", "NZDUSD", "XAUUSD"]
+          intervals = [
+              ("5m", 300_000, 900),
+              ("15m", 900_000, 2_250),
+              ("1h", 3_600_000, 9_000),
+          ]
+          now = datetime.now(timezone.utc).timestamp() * 1000
           failures = []
 
           for symbol in symbols:
-              url = f"https://biquote.io/api/{symbol}/ohlc?interval=5m&limit=5"
-              request = urllib.request.Request(
-                  url, headers={"User-Agent": "TrendDetectorIA-HealthCheck/1.0"}
-              )
-              try:
-                  with urllib.request.urlopen(request, timeout=20) as response:
-                      if response.status != 200:
-                          raise RuntimeError(f"HTTP {response.status}")
-                      payload = json.loads(response.read().decode("utf-8"))
-                  bars = payload.get("bars")
-                  if not isinstance(bars, list) or not bars:
-                      raise RuntimeError("Historique OHLC absent ou invalide")
-                  last = bars[-1]
-                  values = [float(last[k]) for k in ("open", "high", "low", "close")]
-                  if not all(v > 0 for v in values):
-                      raise RuntimeError("Valeurs OHLC non positives")
-                  o, h, l, c = values
-                  if h < max(o, c, l) or l > min(o, c, h):
-                      raise RuntimeError("Cohérence OHLC invalide")
-                  print(f"OK {symbol}: données OHLC reçues")
-              except Exception as exc:
-                  failures.append(f"{symbol}: {exc}")
-                  print(f"ÉCHEC {symbol}: {exc}")
+              for interval, step_ms, max_age_seconds in intervals:
+                  url = (f"https://biquote.io/api/{symbol}/ohlc"
+                         f"?interval={interval}&limit=8")
+                  request = urllib.request.Request(
+                      url, headers={"User-Agent": "TrendDetectorIA-HealthCheck/1.0"}
+                  )
+                  try:
+                      with urllib.request.urlopen(request, timeout=20) as response:
+                          if response.status != 200:
+                              raise RuntimeError(f"HTTP {response.status}")
+                          payload = json.loads(response.read().decode("utf-8"))
+                      raw_bars = payload.get("bars")
+                      if not isinstance(raw_bars, list):
+                          raise RuntimeError("Historique OHLC absent ou invalide")
+
+                      bars = [bar for bar in raw_bars if bar.get("isOpen") is False]
+                      bars.sort(key=lambda bar: str(bar.get("openTime", "")))
+                      if len(bars) < 3:
+                          raise RuntimeError("Moins de 3 bougies clôturées")
+
+                      recent = bars[-3:]
+                      stamps = []
+                      for bar in recent:
+                          stamp_text = bar.get("openTime")
+                          if not isinstance(stamp_text, str):
+                              raise RuntimeError("Horodatage absent")
+                          stamp = datetime.fromisoformat(
+                              stamp_text.replace("Z", "+00:00")
+                          ).timestamp() * 1000
+                          stamps.append(stamp)
+                          values = [float(bar[key]) for key in ("open", "high", "low", "close")]
+                          o, h, low, close = values
+                          if not all(value > 0 for value in values):
+                              raise RuntimeError("Valeurs OHLC non positives")
+                          if h < max(o, close, low) or low > min(o, close, h):
+                              raise RuntimeError("Cohérence OHLC invalide")
+
+                      gaps = [stamps[1] - stamps[0], stamps[2] - stamps[1]]
+                      allowed_gap = step_ms * 2 if symbol == "XAUUSD" and interval == "1h" else step_ms
+                      if any(gap < step_ms or gap > allowed_gap or gap % step_ms for gap in gaps):
+                          raise RuntimeError("Bougies récentes discontinues")
+
+                      close_time = stamps[-1] + step_ms
+                      age_seconds = (now - close_time) / 1000
+                      if age_seconds < -120:
+                          raise RuntimeError("Dernière clôture dans le futur")
+                      if age_seconds > max_age_seconds:
+                          raise RuntimeError(f"Données trop anciennes ({int(age_seconds)} s)")
+
+                      print(f"OK {symbol} {interval}: 3 bougies clôturées, cohérentes et fraîches")
+                  except Exception as exc:
+                      failures.append(f"{symbol} {interval}: {exc}")
+                      print(f"ÉCHEC {symbol} {interval}: {exc}")
 
           print("Contrôle UTC:", datetime.now(timezone.utc).isoformat())
           if failures:
-              raise SystemExit("Données indisponibles ou invalides pour: " + "; ".join(failures))
-          print("Les 8 instruments ont répondu correctement.")
+              raise SystemExit("Contrôles en échec: " + "; ".join(failures))
+          print("Les 24 contrôles M5/M15/H1 ont réussi.")
           PY
