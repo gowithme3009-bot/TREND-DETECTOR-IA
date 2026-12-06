@@ -280,7 +280,7 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
         and abs(macd_slope - rsi_slope) <= 0.35 * max(abs(macd_slope), abs(rsi_slope))
         for macd_slope, rsi_slope in zip(macd_slopes, rsi_slopes)
     )
-    return same_side and visible_gap and gap_not_closing and parallel
+    return parallel and (len(pairs) < 5 or (same_side and visible_gap and gap_not_closing))
 
 def normalized_macd_lines_parallel(macd_values, signal_values, direction):
     """Valide deux lignes MACD presque parallèles, sans croisement ni écart qui se referme."""
@@ -520,7 +520,7 @@ def candidate_confirmation_status(candidate, bars, macd, rsi_values):
         return "INVALID"
     return "VALID" if normalized_macd_rsi_parallel(macd[:start+3], rsi_values[:start+3], direction) else "INVALID"
 
-def candidate_result(candidate, bars, macd, rsi_values):
+def candidate_result(candidate, bars, macd, rsi_values, _legacy_macd_signal=None):
     """Évalue le résultat uniquement à la clôture de la troisième bougie après l'entrée."""
     start = candidate.get("start_index")
     if not isinstance(start, int) or start < 0:
