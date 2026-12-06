@@ -20,8 +20,8 @@ const bullishRight = [
   {open:10, high:10.1, low:9.7, close:9.8},
   {open:9.8, high:10.7, low:9.7, close:10.5}
 ];
-const bearishLeft = bullishLeft.map(x => ({open:22-x.close, high:22-x.low, low:22-x.high, close:22-x.open}));
-const bearishRight = bullishRight.map(x => ({open:22-x.close, high:22-x.low, low:22-x.high, close:22-x.open}));
+const bearishLeft = bullishLeft.map(x => ({open:22-x.open, high:22-x.high, low:22-x.low, close:22-x.close}));
+const bearishRight = bullishRight.map(x => ({open:22-x.open, high:22-x.high, low:22-x.low, close:22-x.close}));
 
 assert.equal(confirmCandlePattern(bullishLeft, 'HAUSSIÈRE'), true, 'Modèle gauche haussier accepté');
 assert.equal(confirmCandlePattern(bullishRight, 'HAUSSIÈRE'), true, 'Modèle droite haussier accepté');
