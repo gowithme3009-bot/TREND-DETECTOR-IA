@@ -123,33 +123,45 @@ def macro_signal_guard(pair, events, loaded_at, now=None):
 
 
 def load_macro_calendar(now=None):
-    """Charge le même flux agrégé que le navigateur ; échec = calendrier non fiable."""
+    """Charge le calendrier comme le web : secours si erreur, réponse vide ou inutilisable."""
     current = now or datetime.now(timezone.utc)
+    currencies = {"USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD"}
     params = urllib.parse.urlencode({
         "from": (current - timedelta(days=2)).isoformat(),
         "to": (current + timedelta(days=7)).isoformat(),
         "limit": 500,
     })
-    try:
-        payload = get_json(f"{API_ROOT}/calendar?{params}")
+    fallback = urllib.parse.urlencode({"importance": "high", "limit": 200})
+
+    def usable_events(payload):
         if not isinstance(payload, list):
-            raise RuntimeError("format calendrier invalide")
-        if not payload:
-            fallback = urllib.parse.urlencode({"importance": "high", "limit": 200})
-            payload = get_json(f"{API_ROOT}/calendar/upcoming?{fallback}")
-        if not isinstance(payload, list) or not payload:
-            raise RuntimeError("calendrier principal et flux de secours indisponibles")
-        events = [
+            return []
+        return [
             item for item in payload
             if isinstance(item, dict)
-            and isinstance(item.get("name"), str)
-            and str(item.get("currency", "")).upper() in {"USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD"}
+            and isinstance(item.get("name"), str) and item["name"].strip()
+            and str(item.get("currency", "")).upper() in currencies
             and str(item.get("importance", "")).lower() == "high"
+            and isinstance(item.get("time"), str) and item["time"].strip()
         ]
+
+    try:
+        try:
+            primary = get_json(f"{API_ROOT}/calendar?{params}")
+        except Exception:
+            primary = None
+        events = usable_events(primary)
         if not events:
-            raise RuntimeError("aucune annonce majeure exploitable dans le calendrier")
+            try:
+                backup = get_json(f"{API_ROOT}/calendar/upcoming?{fallback}")
+            except Exception:
+                backup = None
+            events = usable_events(backup)
+        if not events:
+            return [], None
         return events, current
-    except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError, TypeError):
+    except Exception:
+        # Toute anomalie du calendrier doit suspendre les nouveaux signaux.
         return [], None
 
 
