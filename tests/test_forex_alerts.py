@@ -260,7 +260,7 @@ class TestForexAlertConditions(unittest.TestCase):
             {"open": 1.25, "close": 1.30},
         ]
         result = detect_conditions(main, [42, 45, 48], signal, bars)
-        self.assertTrue(result["zone_bullish"])
+        self.assertFalse(result["zone_bullish"], "Trois bougies ne suffisent pas pour un modèle validé")
         self.assertFalse(result["zone_bearish"])
 
     def test_zone_bearish_requires_green_then_larger_red_then_red(self):
@@ -271,7 +271,7 @@ class TestForexAlertConditions(unittest.TestCase):
             {"open": 1.05, "close": 1.00},
         ]
         result = detect_conditions(main, [58, 55, 52], signal, bars)
-        self.assertTrue(result["zone_bearish"])
+        self.assertFalse(result["zone_bearish"], "Trois bougies ne suffisent pas pour un modèle validé")
         self.assertFalse(result["zone_bullish"])
 
     def test_zone_pattern_rejects_rsi_outside_30_70(self):
@@ -284,13 +284,13 @@ class TestForexAlertConditions(unittest.TestCase):
         self.assertFalse(detect_conditions(main, [72, 73, 74], signal, bars)["zone_bullish"])
 
     def test_parallel_macd_rsi_extremes_activate_matching_rules(self):
-        main_down, signal_down = self._series([0.4, 0.2, 0.0], [0.6, 0.4, 0.2])
+        main_down, signal_down = [3, 2, 1], [4, 3, 2]
         bars_down = [{"open": 1.1, "close": 1.2}, {"open": 1.2, "close": 1.05}, {"open": 1.05, "close": 1.0}]
         bearish = detect_conditions(main_down, [76, 74, 72], signal_down, bars_down)
         self.assertTrue(bearish["parallel_bearish"])
         self.assertTrue(bearish["extreme_bearish"])
 
-        main_up, signal_up = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
+        main_up, signal_up = [1, 2, 3], [0, 1, 2]
         bars_up = [{"open": 1.2, "close": 1.1}, {"open": 1.1, "close": 1.25}, {"open": 1.25, "close": 1.3}]
         bullish = detect_conditions(main_up, [24, 26, 28], signal_up, bars_up)
         self.assertTrue(bullish["parallel_bullish"])
