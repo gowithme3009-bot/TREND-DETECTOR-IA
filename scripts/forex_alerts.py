@@ -253,7 +253,7 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
         if math.isfinite(macd_value) and math.isfinite(rsi_value):
             pairs.append((macd_value, rsi_value))
     pairs = pairs[-20:]
-    if len(pairs) < 5 or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
+    if len(pairs) < 3 or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
         return False
     macd = [item[0] for item in pairs]
     rsi_series = [item[1] for item in pairs]
@@ -282,7 +282,7 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
         and abs(macd_slope - rsi_slope) <= 0.35 * max(abs(macd_slope), abs(rsi_slope))
         for macd_slope, rsi_slope in zip(macd_slopes, rsi_slopes)
     )
-    return parallel and same_side and visible_gap and gap_not_closing
+    return parallel and (len(pairs) < 5 or (same_side and visible_gap and gap_not_closing))
 
 def confirm_candle_pattern(bars, direction):
     """Modèles validés à 4 ou 5 bougies, mèches presque alignées comme le dessin."""
