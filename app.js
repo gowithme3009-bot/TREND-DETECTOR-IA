@@ -315,10 +315,10 @@ function normalizedMacdRsiParallel(macdValues,rsiValues,direction){
   .filter(x=>Number.isFinite(x.m)&&Number.isFinite(x.r)).slice(-20);
  if(pairs.length<3)return false;
  const m=pairs.map(x=>x.m),r=pairs.map(x=>x.r);
- const mMin=Math.min(...m),rMin=Math.min(...r),mRange=Math.max(...m)-mMin,rRange=Math.max(...r)-rMin;
+ const mMean=avg(m),rMean=avg(r),mStd=Math.sqrt(avg(m.map(v=>(v-mMean)**2))),rStd=Math.sqrt(avg(r.map(v=>(v-rMean)**2)));
  const sign=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0;
- if(!sign||mRange<=0||rRange<=0)return false;
- const mn=m.map(v=>(v-mMin)/mRange),rn=r.map(v=>(v-rMin)/rRange);
+ if(!sign||mStd<=1e-12||rStd<=1e-12)return false;
+ const mn=m.map(v=>(v-mMean)/mStd),rn=r.map(v=>(v-rMean)/rStd);
  const gaps=mn.map((v,i)=>v-rn[i]),last3=gaps.slice(-3);
  const sameSide=last3.every(g=>g!==0&&Math.sign(g)===Math.sign(last3[0]));
  const visibleGap=Math.abs(last3[2])>=.08;
