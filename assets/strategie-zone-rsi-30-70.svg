@@ -20,14 +20,15 @@
  <text x="270" y="246" fill="#ff8192" font-family="Arial,sans-serif" font-size="16" font-weight="700">Signal rouge ↗</text>
  <text x="28" y="285" fill="#eaf4ff" font-family="Arial,sans-serif" font-size="17">Même direction · presque parallèles · pas de croisement</text>
  <text x="28" y="316" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="16">Écart visible et stable, sans resserrement</text>
- <g transform="translate(54 340)">
-  <path d="M0 55 V7 M58 55 V0 M116 55 V12 M174 55 V19" stroke="#43d69b" stroke-width="3"/>
-  <rect x="-10" y="25" width="20" height="30" rx="3" fill="#ff7185"/>
-  <rect x="48" y="7" width="20" height="38" rx="3" fill="#43d69b"/>
-  <rect x="106" y="22" width="20" height="18" rx="3" fill="#43d69b"/>
-  <rect x="164" y="19" width="20" height="28" rx="3" fill="#43d69b"/>
-  <text x="220" y="28" fill="#dce9f7" font-family="Arial,sans-serif" font-size="15">Modèle gauche : 4 bougies</text>
-  <text x="220" y="53" fill="#dce9f7" font-family="Arial,sans-serif" font-size="15">ou droit : 5 bougies</text>
+ <g transform="translate(48 340)">
+  <path d="M0 55 V7 M48 55 V0 M96 55 V12 M144 55 V15 M192 55 V10" stroke="#43d69b" stroke-width="3"/>
+  <rect x="-9" y="25" width="18" height="30" rx="3" fill="#ff7185"/>
+  <rect x="39" y="7" width="18" height="38" rx="3" fill="#43d69b"/>
+  <rect x="87" y="22" width="18" height="18" rx="3" fill="#43d69b"/>
+  <rect x="135" y="15" width="18" height="28" rx="3" fill="#ff7185"/>
+  <rect x="183" y="10" width="18" height="35" rx="3" fill="#43d69b"/>
+  <text x="230" y="18" fill="#dce9f7" font-family="Arial,sans-serif" font-size="14">Gauche 4 : R–V–V–V</text>
+  <text x="230" y="44" fill="#dce9f7" font-family="Arial,sans-serif" font-size="14">Droite 5 : R–V–V–R–V</text>
  </g>
 </g>
 <g transform="translate(610 145)">
@@ -41,14 +42,15 @@
  <text x="270" y="246" fill="#ff8192" font-family="Arial,sans-serif" font-size="16" font-weight="700">Signal rouge ↘</text>
  <text x="28" y="285" fill="#eaf4ff" font-family="Arial,sans-serif" font-size="17">Même direction · presque parallèles · pas de croisement</text>
  <text x="28" y="316" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="16">Écart visible et stable, sans resserrement</text>
- <g transform="translate(54 340)">
-  <path d="M0 0 V48 M58 0 V55 M116 0 V43 M174 0 V36" stroke="#ff7185" stroke-width="3"/>
-  <rect x="-10" y="8" width="20" height="30" rx="3" fill="#43d69b"/>
-  <rect x="48" y="8" width="20" height="38" rx="3" fill="#ff7185"/>
-  <rect x="106" y="18" width="20" height="25" rx="3" fill="#ff7185"/>
-  <rect x="164" y="9" width="20" height="27" rx="3" fill="#ff7185"/>
-  <text x="220" y="28" fill="#dce9f7" font-family="Arial,sans-serif" font-size="15">Modèle gauche : 4 bougies</text>
-  <text x="220" y="53" fill="#dce9f7" font-family="Arial,sans-serif" font-size="15">ou droit : 5 bougies</text>
+ <g transform="translate(48 340)">
+  <path d="M0 0 V48 M48 0 V55 M96 0 V43 M144 0 V42 M192 0 V50" stroke="#ff7185" stroke-width="3"/>
+  <rect x="-9" y="8" width="18" height="30" rx="3" fill="#43d69b"/>
+  <rect x="39" y="8" width="18" height="38" rx="3" fill="#ff7185"/>
+  <rect x="87" y="18" width="18" height="25" rx="3" fill="#ff7185"/>
+  <rect x="135" y="12" width="18" height="30" rx="3" fill="#43d69b"/>
+  <rect x="183" y="9" width="18" height="36" rx="3" fill="#ff7185"/>
+  <text x="230" y="18" fill="#dce9f7" font-family="Arial,sans-serif" font-size="14">Gauche 4 : V–R–R–R</text>
+  <text x="230" y="44" fill="#dce9f7" font-family="Arial,sans-serif" font-size="14">Droite 5 : V–R–R–V–R</text>
  </g>
 </g>
 <rect x="43" y="620" width="1115" height="94" rx="16" fill="#0a1729" stroke="#35506e"/>
