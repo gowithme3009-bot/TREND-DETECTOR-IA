@@ -18,6 +18,7 @@ SYMBOLS = {
     "USDCHF": "USD/CHF",
     "USDCAD": "USD/CAD",
     "NZDUSD": "NZD/USD",
+    "XAUUSD": "XAU/USD",
 }
 API_BASE = "https://biquote.io/api/{symbol}/ohlc?interval=5m&limit=100"
 NTFY_TOPIC = "trend-detector-eurusd-a3719549093ab95ffe114547e230a247"
@@ -77,6 +78,65 @@ def rsi(values, period=14):
         losses = (losses * (period - 1) + max(-delta, 0.0)) / period
         out[index] = 100.0 if losses == 0 else 100.0 - 100.0 / (1.0 + gains / losses)
     return out
+
+
+def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
+    """Même calcul normalisé que normalizedMacdRsiParallel() dans app.js."""
+    macd = [float(v) for v in macd_values[-20:] if v is not None and math.isfinite(float(v))]
+    rsi_series = [float(v) for v in rsi_values[-20:] if v is not None and math.isfinite(float(v))]
+    if len(macd) < 3 or len(rsi_series) < 3:
+        return False
+    macd_range = max(macd) - min(macd)
+    rsi_range = max(rsi_series) - min(rsi_series)
+    if macd_range <= 0 or rsi_range <= 0:
+        return False
+    macd_slopes = [(macd[-2]-macd[-3])/macd_range, (macd[-1]-macd[-2])/macd_range]
+    rsi_slopes = [(rsi_series[-2]-rsi_series[-3])/rsi_range, (rsi_series[-1]-rsi_series[-2])/rsi_range]
+    sign = 1 if direction == "HAUSSIÈRE" else -1
+    return all(
+        sign * m > 0 and sign * r > 0
+        and abs(m-r) <= 0.35 * max(abs(m), abs(r))
+        for m, r in zip(macd_slopes, rsi_slopes)
+    )
+
+
+def confirm_candle_pattern(bars, direction):
+    """Modèles validés à 4 ou 5 bougies, mèches presque alignées comme le dessin."""
+    sign = 1 if direction == "HAUSSIÈRE" else -1 if direction == "BAISSIÈRE" else 0
+    if not sign or not isinstance(bars, list):
+        return False
+
+    def valid(bar):
+        try:
+            o, h, low, c = (float(bar[k]) for k in ("open", "high", "low", "close"))
+            return all(math.isfinite(v) for v in (o, h, low, c)) and h >= max(o, c, low) and low <= min(o, c, h)
+        except (KeyError, TypeError, ValueError):
+            return False
+
+    def body(bar):
+        return sign * (float(bar["close"]) - float(bar["open"]))
+
+    def aligned(a, b):
+        range_a = float(a["high"]) - float(a["low"])
+        range_b = float(b["high"]) - float(b["low"])
+        price_scale = max(abs(float(a["close"])), abs(float(b["close"])), 1.0)
+        tolerance = max(min(range_a, range_b) * 0.15, price_scale * 1e-8)
+        difference = abs(float(a["low" if sign > 0 else "high"]) - float(b["low" if sign > 0 else "high"]))
+        return difference <= tolerance
+
+    if len(bars) >= 4:
+        a, b, c, d = bars[-4:]
+        if all(valid(x) for x in (a, b, c, d)):
+            sizes = [body(x) for x in (a, b, c, d)]
+            if sizes[0] < 0 < sizes[1] and abs(sizes[1]) > abs(sizes[0]) and aligned(a, b) and sizes[2] > 0 and sizes[3] > 0:
+                return True
+    if len(bars) >= 5:
+        a, b, c, d, e = bars[-5:]
+        if all(valid(x) for x in (a, b, c, d, e)):
+            sizes = [body(x) for x in (a, b, c, d, e)]
+            if sizes[0] < 0 < sizes[1] and abs(sizes[1]) > abs(sizes[0]) and aligned(a, b) and sizes[2] > 0 and sizes[3] < 0 and sizes[4] > 0:
+                return True
+    return False
 
 
 def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
@@ -148,6 +208,21 @@ def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
             common = 30 <= recent_rsi[-1] <= 70 and no_cross and visible_gap and gap_not_closing
             result["zone_bullish"] = common and parallel_up and prev_body < 0 and first_body > abs(prev_body) and second_body > 0
             result["zone_bearish"] = common and parallel_down and prev_body > 0 and first_body < 0 and abs(first_body) > prev_body and second_body < 0
+    # Règles canoniques identiques au laboratoire web : RSI + MACD principal,
+    # deux intervalles presque parallèles et modèle complet de 4 ou 5 bougies clôturées.
+    parallel_up = normalized_macd_rsi_parallel(macd, rsi_values, "HAUSSIÈRE")
+    parallel_down = normalized_macd_rsi_parallel(macd, rsi_values, "BAISSIÈRE")
+    bullish_pattern = confirm_candle_pattern(bars or [], "HAUSSIÈRE")
+    bearish_pattern = confirm_candle_pattern(bars or [], "BAISSIÈRE")
+    previous_rsi, current_rsi = float(recent_rsi[-2]), float(recent_rsi[-1])
+    result["bullish_30_70"] = previous_rsi <= 30 < current_rsi and parallel_up and bullish_pattern
+    result["bearish_30_70"] = previous_rsi >= 70 > current_rsi and parallel_down and bearish_pattern
+    result["zone_bullish"] = 30 < current_rsi < 70 and parallel_up and bullish_pattern
+    result["zone_bearish"] = 30 < current_rsi < 70 and parallel_down and bearish_pattern
+    result["parallel_bullish"] = parallel_up
+    result["parallel_bearish"] = parallel_down
+    result["bullish_pattern"] = bullish_pattern
+    result["bearish_pattern"] = bearish_pattern
     return result
 
 
@@ -562,47 +637,37 @@ def inspect_pair(symbol, label, state):
         macd_signal[index] = signal_value
 
     conditions = detect_conditions(macd, values_rsi, macd_signal, bars)
-    active = active_prediction_conditions(conditions)
-    macd_down = conditions["macd_down"]
-    macd_up = conditions["macd_up"]
-    two_steps_down = conditions["two_steps_down"]
-    two_steps_up = conditions["two_steps_up"]
-
-    state.setdefault("first_alert_active", False)
-    state.setdefault("last_cross_below_70", "")
-    state.setdefault("first_bull_alert_active", False)
-    state.setdefault("last_cross_above_30", "")
-    state.setdefault("last_parallel_bullish", "")
-    state.setdefault("last_parallel_bearish", "")
     current_rsi = format(values_rsi[i], ".2f")
-
-    # Évaluer d'abord les signaux provisoires issus de bougies antérieures.
-    evaluate_pending_candidates(state, bars, macd, values_rsi, macd_signal)
-
-    # Les croisements RSI seuls sont conservés comme métriques descriptives,
-    # mais ne déclenchent plus de prédiction. Seule la stratégie PLUS SÛRE ci-dessous est active.
-
-    # Configuration principale complémentaire en zone RSI 30-70.
-    if conditions["zone_bullish"]:
-        stage_candidate(state, "main_zone_bullish_" + str(bar_time), label, "HAUSSIÈRE", "principale_zone",
-            "RSI 30-70 ; MACD parallèle haussier ; rouge puis grande verte puis verte de confirmation",
-            i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
-    if conditions["zone_bearish"]:
-        stage_candidate(state, "main_zone_bearish_" + str(bar_time), label, "BAISSIÈRE", "principale_zone",
-            "RSI 30-70 ; MACD parallèle baissier ; verte puis grande rouge puis rouge de confirmation",
-            i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
-
-    # Règle complémentaire : MACD principal et ligne signal parallèles sur deux intervalles clôturés.
-    if active["bullish_extreme"]:
-        stage_candidate(state, "parallel_extreme_bullish_" + str(bar_time), label, "HAUSSIÈRE", "parallele_extreme",
-            "MACD bleu/rouge parallèles à la hausse sur deux intervalles ; RSI(14) < 30",
-            i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
-    if active["bearish_extreme"]:
-        stage_candidate(state, "parallel_extreme_bearish_" + str(bar_time), label, "BAISSIÈRE", "parallele_extreme",
-            "MACD bleu/rouge parallèles à la baisse sur deux intervalles ; RSI(14) > 70",
-            i - 1, bars, entry_index=i, rsi_value=values_rsi[i])
-
-    print("Contrôle terminé : " + label + " M5, source BiQuote, bougie clôturée " + bar_time + " UTC, RSI(14) " + current_rsi + ".")
+    signal_rules = [
+        ("bullish_30_70", "HAUSSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
+        ("bearish_30_70", "BAISSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
+        ("zone_bullish", "HAUSSIÈRE", "zone_30_70", "STRATÉGIE SECONDAIRE RSI 30–70"),
+        ("zone_bearish", "BAISSIÈRE", "zone_30_70", "STRATÉGIE SECONDAIRE RSI 30–70"),
+    ]
+    state.setdefault("sent_signal_keys", [])
+    sent_keys = set(state["sent_signal_keys"])
+    for condition_key, direction, strategy_key, strategy_label in signal_rules:
+        if not conditions.get(condition_key):
+            continue
+        signal_key = "|".join((strategy_key, direction, str(bar_time)))
+        if signal_key in sent_keys:
+            continue
+        pattern = "modèle gauche 4 bougies" if confirm_candle_pattern(bars[-4:], direction) else "modèle droit 5 bougies"
+        message = (
+            label + " — " + direction + "\\n"
+            + strategy_label + "\\n"
+            + "RSI(14) : " + current_rsi + "\\n"
+            + "Confirmation : MACD et RSI presque parallèles ; " + pattern + "\\n"
+            + "Clôture M5 : " + str(bar_time) + "\\n"
+            + "Surveillance technique uniquement. Aucun ordre envoyé."
+        )
+        send_ntfy(label + " — " + direction + " — " + strategy_label, message,
+                  tags="chart_with_upwards_trend,warning" if direction == "HAUSSIÈRE" else "chart_with_downwards_trend,warning")
+        sent_keys.add(signal_key)
+        print(label + " : notification " + direction + " envoyée (" + strategy_label + ").")
+    state["sent_signal_keys"] = sorted(sent_keys)[-200:]
+    print("Contrôle terminé : " + label + " M5, source BiQuote, bougie clôturée " + bar_time
+          + " UTC, RSI(14) " + current_rsi + ".")
 
 
 def main():
