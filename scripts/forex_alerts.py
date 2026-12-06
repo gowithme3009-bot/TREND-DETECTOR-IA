@@ -295,15 +295,29 @@ def confirm_candle_pattern(bars, direction):
         difference = abs(float(a["low" if sign > 0 else "high"]) - float(b["low" if sign > 0 else "high"]))
         return difference <= tolerance
 
+    def contiguous(candidate):
+        # Les tests unitaires sans horodatage restent neutres ; en production, une séquence datée
+        # doit impérativement être composée de bougies M5 consécutives.
+        if not all(isinstance(bar.get("openTime"), str) for bar in candidate):
+            return True
+        try:
+            stamps = [
+                datetime.fromisoformat(bar["openTime"].replace("Z", "+00:00")).astimezone(timezone.utc).timestamp()
+                for bar in candidate
+            ]
+        except (ValueError, TypeError):
+            return False
+        return all(round(stamps[i] - stamps[i - 1]) == 300 for i in range(1, len(stamps)))
+
     if len(bars) >= 4:
         a, b, c, d = bars[-4:]
-        if all(valid(x) for x in (a, b, c, d)):
+        if contiguous((a, b, c, d)) and all(valid(x) for x in (a, b, c, d)):
             sizes = [body(x) for x in (a, b, c, d)]
             if sizes[0] < 0 < sizes[1] and abs(sizes[1]) > abs(sizes[0]) and aligned(a, b) and sizes[2] > 0 and sizes[3] > 0:
                 return True
     if len(bars) >= 5:
         a, b, c, d, e = bars[-5:]
-        if all(valid(x) for x in (a, b, c, d, e)):
+        if contiguous((a, b, c, d, e)) and all(valid(x) for x in (a, b, c, d, e)):
             sizes = [body(x) for x in (a, b, c, d, e)]
             if sizes[0] < 0 < sizes[1] and abs(sizes[1]) > abs(sizes[0]) and aligned(a, b) and sizes[2] > 0 and sizes[3] < 0 and sizes[4] > 0:
                 return True
@@ -756,7 +770,8 @@ def inspect_pair(symbol, label, state, macro_events=None, calendar_loaded_at=Non
     if len(bars) < 40:
         raise RuntimeError("historique M5 insuffisant : " + str(len(bars)) + " bougies clôturées")
     validate_latest_bar_freshness(bars)
-    validate_recent_m5_continuity(bars, 5)
+    # La continuité est vérifiée sur chaque modèle candidat de 4/5 bougies clôturées.
+    # Un trou plus ancien dans les données ne doit pas faire échouer tout le scan de la paire.
 
     closes = [bar["close"] for bar in bars]
     fast, slow = ema(closes, 12), ema(closes, 26)
