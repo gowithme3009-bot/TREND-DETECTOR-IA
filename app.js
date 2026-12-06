@@ -321,20 +321,31 @@ function normalizedMacdRsiParallel(macdValues,rsiValues,direction){
  return ms.every((v,i)=>sign*v>0&&sign*rs[i]>0&&Math.abs(v-rs[i])<=.35*Math.max(Math.abs(v),Math.abs(rs[i])));
 }
 function confirmCandlePattern(bars,direction){
- if(!Array.isArray(bars)||bars.length<4)return false;
- // Les quatre bougies reçues sont déjà clôturées ; la quatrième est le verdict.
- const [a,b,c,d]=bars.slice(-4);
- const body=x=>x.close-x.open;
- const sign=direction==='HAUSSIÈRE'?1:-1;
- const first=sign*body(a),second=sign*body(b),third=sign*body(c),last=sign*body(d);
- // Modèle gauche : bougie initiale opposée, puis trois bougies de reprise/progression.
- const progressive=first<0&&second>0&&third>0&&last>0&&
-  sign*b.close<sign*c.close&&sign*c.close<sign*d.close;
- // Modèle droite : reprise, petit repli, puis dernière bougie forte qui dépasse la reprise.
- const pullback=first<0&&second>0&&third<0&&last>0&&
-  Math.abs(body(c))<Math.abs(body(b))&&sign*d.close>sign*b.close&&
-  (direction==='HAUSSIÈRE'?d.close>c.high:d.close<c.low);
- return progressive||pullback;
+ if(!Array.isArray(bars))return false;
+ const sign=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0;
+ if(!sign)return false;
+ const body=x=>sign*(Number(x.close)-Number(x.open));
+ const valid=x=>x&&[x.open,x.high,x.low,x.close].every(v=>Number.isFinite(Number(v)));
+ // Modèle gauche : 4 bougies clôturées. La 1re est opposée et petite,
+ // la 2e est dans le sens attendu et plus grande. Les 3e et 4e sont libres en longueur.
+ if(bars.length>=4){
+  const [a,b,c,d]=bars.slice(-4);
+  if([a,b,c,d].every(valid)){
+   const x=[a,b,c,d].map(body);
+   if(x[0]<0&&x[1]>0&&Math.abs(x[1])>Math.abs(x[0])&&x[2]>0&&x[3]>0)return true;
+  }
+ }
+ // Modèle droit : 5 bougies clôturées. La 1re est opposée et petite,
+ // la 2e est dans le sens attendu et plus grande, la 3e progresse,
+ // la 4e est un repli opposé et la 5e donne le verdict. Longueurs 3 à 5 libres.
+ if(bars.length>=5){
+  const [a,b,c,d,e]=bars.slice(-5);
+  if([a,b,c,d,e].every(valid)){
+   const x=[a,b,c,d,e].map(body);
+   if(x[0]<0&&x[1]>0&&Math.abs(x[1])>Math.abs(x[0])&&x[2]>0&&x[3]<0&&x[4]>0)return true;
+  }
+ }
+ return false;
 }
 function monitorConditions(macd,r,bars=[]){
  const n=r.length,last=r[n-1],before=r[n-2];
@@ -346,7 +357,7 @@ function monitorConditions(macd,r,bars=[]){
  const crossedDown=before>=70&&last<70;
  const bullishCandles=confirmCandlePattern(bars,'HAUSSIÈRE');
  const bearishCandles=confirmCandlePattern(bars,'BAISSIÈRE');
- // PRINCIPALE : franchissement 30/70, parallélisme et verdict de la 4e bougie M5 clôturée.
+ // PRINCIPALE : franchissement 30/70, parallélisme et verdict de la dernière bougie du modèle M5 clôturé.
  result.bullish_30_70=crossedUp&&parallelUp&&bullishCandles;
  result.bearish_30_70=crossedDown&&parallelDown&&bearishCandles;
  // SECONDAIRE : RSI dans la zone 30–70, sans niveau de franchissement imposé.
@@ -383,13 +394,13 @@ async function monitorOnePair(label,symbol){
  };
  const macroGuard=macroSignalGuard(label);
  // Priorité 1 : franchissement RSI 30/70, MACD rouge + RSI bleu parallèles,
- // deux bougies strictes et accord obligatoire des tendances M15 + H1.
+ // modèle gauche à 4 ou droit à 5 bougies et accord obligatoire des tendances M15 + H1.
  const higherFramesAgree=h1.direction===direction&&m15.direction===direction;
  if(!macroGuard.blocked&&c.bullish_30_70&&higherFramesAgree)
   stage('rsi_30_70','STRATÉGIE RSI 30/70 RENFORCÉE · MACD rouge + RSI bleu parallèles · franchissement 30 · modèle gauche/droite · verdict dernière bougie M5 · M15 et H1 alignés','HAUSSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
  else if(!macroGuard.blocked&&c.bearish_30_70&&higherFramesAgree)
-  stage('rsi_30_70','STRATÉGIE RSI 30/70 RENFORCÉE · MACD rouge + RSI bleu parallèles · franchissement 70 · 2 bougies strictes · M15 et H1 alignés','BAISSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
- // Priorité 2 : zone RSI 30–70, confirmation plus légère (deux bougies orientées).
+  stage('rsi_30_70','STRATÉGIE RSI 30/70 RENFORCÉE · MACD rouge + RSI bleu parallèles · franchissement 70 · modèle de 4 ou 5 bougies · M15 et H1 alignés','BAISSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
+ // Priorité 2 : zone RSI 30–70, confirmation par modèle gauche à 4 ou droit à 5 bougies.
  else if(!macroGuard.blocked&&c.zone_bullish)
   stage('zone_30_70','STRATÉGIE ZONE 30–70 · MACD rouge + RSI bleu parallèles · modèle gauche/droite · dernière bougie haussière clôturée','HAUSSIÈRE',{score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction}});
  else if(!macroGuard.blocked&&c.zone_bearish)
