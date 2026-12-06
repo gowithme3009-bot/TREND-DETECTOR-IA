@@ -21,6 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Récupérer le dépôt pour exécuter les tests locaux
+        uses: actions/checkout@v4
+
       - name: Vérifier la page publiée
         run: |
           set -euo pipefail
