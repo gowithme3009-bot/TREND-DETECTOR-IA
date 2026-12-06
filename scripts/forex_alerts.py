@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 import unicodedata
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 SYMBOLS = {
     "EURUSD": "EUR/USD",
@@ -23,6 +24,20 @@ NTFY_TOPIC = "trend-detector-eurusd-a3719549093ab95ffe114547e230a247"
 STATE_PATH = Path("data/ntfy-alert-state.json")
 MAX_CLOSED_BAR_AGE_SECONDS = 15 * 60
 MAX_FUTURE_BAR_SECONDS = 2 * 60
+
+
+def is_forex_weekend(now=None):
+    """Retourne True entre vendredi 17 h et dimanche 17 h, heure de New York."""
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        raise ValueError("now doit inclure un fuseau horaire")
+    market_time = current.astimezone(ZoneInfo("America/New_York"))
+    minutes = market_time.hour * 60 + market_time.minute
+    return (
+        market_time.weekday() == 5
+        or (market_time.weekday() == 4 and minutes >= 17 * 60)
+        or (market_time.weekday() == 6 and minutes < 17 * 60)
+    )
 
 
 def get_json(url):
