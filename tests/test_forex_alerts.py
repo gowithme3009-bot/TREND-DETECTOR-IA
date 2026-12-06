@@ -288,6 +288,24 @@ class TestThirdCandleOutcome(unittest.TestCase):
         candidate["rsi"] = 70
         self.assertEqual(candidate_confirmation_status(candidate, bars, macd, signal), "INVALID")
 
+    def test_main_strategy_accepts_small_wick_alignment_tolerance(self):
+        bars = [
+            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
+            {"open": 1.1010, "high": 1.1020, "low": 1.0997, "close": 1.1018},
+            {"open": 1.1018, "high": 1.1030, "low": 1.1016, "close": 1.1028},
+        ]
+        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 0}
+        self.assertEqual(candidate_confirmation_status(candidate, bars, [0.001, 0.002, 0.003], [0.0, 0.001, 0.002]), "VALID")
+
+    def test_main_strategy_rejects_wick_extremes_too_far_apart(self):
+        bars = [
+            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
+            {"open": 1.1010, "high": 1.1020, "low": 1.1005, "close": 1.1018},
+            {"open": 1.1018, "high": 1.1030, "low": 1.1016, "close": 1.1028},
+        ]
+        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 0}
+        self.assertEqual(candidate_confirmation_status(candidate, bars, [0.001, 0.002, 0.003], [0.0, 0.001, 0.002]), "INVALID")
+
     def test_main_strategy_does_not_require_previous_candle_polarity_inversion(self):
         # La bougie précédente est déjà haussière : cela ne doit pas bloquer le signal.
         bars = [
