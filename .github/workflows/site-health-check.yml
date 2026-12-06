@@ -1,0 +1,85 @@
+name: Vérification automatique du laboratoire
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Deploy Trend Detector IA to GitHub Pages"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-health-check
+  cancel-in-progress: true
+
+jobs:
+  health-check:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Vérifier la page publiée
+        run: |
+          set -euo pipefail
+          URL="https://gowithme3009-bot.github.io/TREND-DETECTOR-IA/laboratoire.html"
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 5 "$URL" -o laboratoire.html
+          grep -q "Trend Detector" laboratoire.html
+          grep -q 'app.js' laboratoire.html
+          grep -q 'styles.css' laboratoire.html
+          echo "Page laboratoire accessible et contenu principal présent."
+
+      - name: Vérifier les fichiers JavaScript et CSS publiés
+        run: |
+          set -euo pipefail
+          BASE="https://gowithme3009-bot.github.io/TREND-DETECTOR-IA"
+          curl --fail --silent --show-error --location "$BASE/app.js" -o app.js
+          curl --fail --silent --show-error --location "$BASE/styles.css" -o styles.css
+          node --check app.js
+          test -s styles.css
+          echo "JavaScript et CSS accessibles ; syntaxe JavaScript valide."
+
+      - name: Vérifier la disponibilité des données BiQuote sur les 8 instruments
+        run: |
+          python3 - <<'PY'
+          import json
+          import time
+          import urllib.request
+          from datetime import datetime, timezone
+
+          symbols = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD",
+                     "USDCHF", "USDCAD", "NZDUSD", "XAUUSD"]
+          failures = []
+
+          for symbol in symbols:
+              url = f"https://biquote.io/api/{symbol}/ohlc?interval=5m&limit=5"
+              request = urllib.request.Request(
+                  url, headers={"User-Agent": "TrendDetectorIA-HealthCheck/1.0"}
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=20) as response:
+                      if response.status != 200:
+                          raise RuntimeError(f"HTTP {response.status}")
+                      payload = json.loads(response.read().decode("utf-8"))
+                  bars = payload.get("bars")
+                  if not isinstance(bars, list) or not bars:
+                      raise RuntimeError("Historique OHLC absent ou invalide")
+                  last = bars[-1]
+                  values = [float(last[k]) for k in ("open", "high", "low", "close")]
+                  if not all(v > 0 for v in values):
+                      raise RuntimeError("Valeurs OHLC non positives")
+                  o, h, l, c = values
+                  if h < max(o, c, l) or l > min(o, c, h):
+                      raise RuntimeError("Cohérence OHLC invalide")
+                  print(f"OK {symbol}: données OHLC reçues")
+              except Exception as exc:
+                  failures.append(f"{symbol}: {exc}")
+                  print(f"ÉCHEC {symbol}: {exc}")
+
+          print("Contrôle UTC:", datetime.now(timezone.utc).isoformat())
+          if failures:
+              raise SystemExit("Données indisponibles ou invalides pour: " + "; ".join(failures))
+          print("Les 8 instruments ont répondu correctement.")
+          PY
