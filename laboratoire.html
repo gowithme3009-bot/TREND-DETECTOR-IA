@@ -62,6 +62,20 @@
         <div id="auto-results" class="history">En attente du scan.</div>
       </section>
 
+      <section class="panel strategy-panel" id="strategie">
+        <div class="section-head">
+          <div><p class="eyebrow">RÉFÉRENCE VISUELLE · STRATÉGIE 1</p><h3>MACD et RSI presque parallèles</h3></div>
+          <span class="tag">PRINCIPALE · M5</span>
+        </div>
+        <p class="strategy-intro">La stratégie attend la concordance du RSI et du MACD, puis la clôture de la dernière bougie du modèle.</p>
+        <img class="strategy-image" src="assets/strategie-1-macd-rsi.svg" alt="Schéma de la stratégie 1 : modèles haussiers et baissiers à quatre ou cinq bougies, avec confirmation RSI et MACD" loading="lazy">
+        <div class="strategy-rules">
+          <div><b class="bullish-text">Haussière</b><span>RSI sous 30 puis en hausse, franchissement de 30 vers le haut et MACD montant presque parallèlement.</span></div>
+          <div><b class="bearish-text">Baissière</b><span>RSI au-dessus de 70 puis en baisse, franchissement de 70 vers le bas et MACD descendant presque parallèlement.</span></div>
+        </div>
+        <p class="strategy-footnote">Modèle gauche : 4 bougies. Modèle droit : 5 bougies. Les extrémités des deux premières bougies sont presque alignées. La dernière bougie doit être clôturée pour confirmer.</p>
+      </section>
+
       <nav class="signal-tabs" aria-label="Sections des signaux">
         <button id="predictions-tab" class="signal-tab active" type="button" aria-selected="true">Prédictions <span id="predictions-count">0</span></button>
         <button id="history-tab" class="signal-tab" type="button" aria-selected="false">Historique <span id="completed-count">0</span></button>
