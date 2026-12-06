@@ -42,7 +42,7 @@ function renderDetectorTimers(){
   const timer=row.querySelector('.detection-timer');
   if(timer){
    const labels={1:'1re bougie : aucune animation',2:'2e bougie : couleur modifiée',3:'3e bougie : clignotement',4:'4e bougie : animation arrêtée'};
-   timer.textContent=labels[phase];
+   timer.textContent=labels[phase]+' · détectée il y a '+Math.floor(elapsed/60000)+' min';
   }
  });
 }
