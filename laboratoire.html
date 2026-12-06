@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#071426">
 <meta name="description" content="Trend Detector IA — laboratoire pédagogique d'analyse Forex M5.">
 <title>Trend Detector IA — Laboratoire Forex</title>
-<link rel="stylesheet" href="styles.css?v=strategy-1-20261206">
+<link rel="stylesheet" href="styles.css?v=refonte-finale-20261206">
 </head>
 <body>
 <div class="app-shell">
@@ -19,7 +19,8 @@
     <nav class="side-nav" aria-label="Navigation principale">
       <a class="side-link active" href="#accueil"><span>⌂</span> Vue d'ensemble</a>
       <a class="side-link" href="#resultats"><span>◎</span> Radar de tendances</a>
-      <a class="side-link" href="#strategie"><span>✦</span> Stratégies</a>
+      <a class="side-link" href="#strategie"><span>✦</span> Stratégie 1</a>
+      <a class="side-link" href="#strategie-2"><span>✧</span> Stratégie 2</a>
       <a class="side-link" href="#predictions-panel"><span>◷</span> Prédictions en cours</a>
       <a class="side-link" href="#history-panel"><span>▤</span> Historique</a>
       <a class="side-link" href="#surveillance"><span>◉</span> Surveillance</a>
@@ -62,18 +63,47 @@
         <div id="auto-results" class="history">En attente du scan.</div>
       </section>
 
+      <section class="panel market-panel" id="market-variation">
+        <div class="section-head">
+          <div><p class="eyebrow">ÉTAT DU MARCHÉ · 8 INSTRUMENTS</p><h3>Variation et cotations</h3></div>
+          <button id="refresh-market" class="secondary" type="button">↻ Actualiser</button>
+        </div>
+        <div id="market-summary" class="market-summary" aria-live="polite"><p class="market-note">Chargement des variations…</p></div>
+        <div class="market-table-wrap">
+          <table class="market-table">
+            <thead><tr><th>Instrument</th><th>Dernier prix</th><th>Variation jour</th><th>Amplitude</th><th>État</th></tr></thead>
+            <tbody id="market-rows"><tr><td colspan="5">Chargement des cotations…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="data-footnote" id="market-updated">Source BiQuote · horaires Madagascar (UTC+3). Les cours anciens ou indisponibles ne sont pas présentés comme actuels.</p>
+      </section>
+
       <section class="panel strategy-panel" id="strategie">
         <div class="section-head">
-          <div><p class="eyebrow">RÉFÉRENCE VISUELLE · STRATÉGIE 1</p><h3>MACD et RSI presque parallèles</h3></div>
-          <span class="tag">PRINCIPALE · M5</span>
+          <div><p class="eyebrow">STRATÉGIE 1 · PRINCIPALE</p><h3>RSI 30/70 renforcée</h3></div>
+          <span class="tag">M5 + FILTRE M15/H1</span>
         </div>
-        <p class="strategy-intro">La stratégie attend la concordance du RSI et du MACD, puis la clôture de la dernière bougie du modèle.</p>
-        <img class="strategy-image" src="assets/strategie-1-macd-rsi.svg" alt="Schéma de la stratégie 1 : modèles haussiers et baissiers à quatre ou cinq bougies, avec confirmation RSI et MACD" loading="lazy">
+        <p class="strategy-intro">Le signal n'existe que lorsque le RSI franchit son seuil, que les deux lignes MACD confirment et que le modèle complet est clôturé.</p>
+        <img class="strategy-image" src="assets/strategie-1-macd-rsi.svg" alt="Modèles de bougies haussiers et baissiers de quatre ou cinq bougies, avec confirmation MACD et RSI" loading="lazy">
         <div class="strategy-rules">
-          <div><b class="bullish-text">Haussière</b><span>RSI sous 30 puis en hausse, franchissement de 30 vers le haut et MACD montant presque parallèlement.</span></div>
-          <div><b class="bearish-text">Baissière</b><span>RSI au-dessus de 70 puis en baisse, franchissement de 70 vers le bas et MACD descendant presque parallèlement.</span></div>
+          <div><b class="bullish-text">HAUSSIÈRE</b><span>RSI sous 30 et en hausse, puis franchissement de 30 vers le haut. Les lignes MACD bleue et rouge montent ensemble, restent presque parallèles, ne se croisent pas et gardent un écart visible qui ne se referme pas.</span></div>
+          <div><b class="bearish-text">BAISSIÈRE</b><span>RSI au-dessus de 70 et en baisse, puis franchissement de 70 vers le bas. Les deux lignes MACD descendent ensemble, restent presque parallèles, ne se croisent pas et gardent un écart visible qui ne se referme pas.</span></div>
         </div>
-        <p class="strategy-footnote">Modèle gauche : 4 bougies. Modèle droit : 5 bougies. Les extrémités des deux premières bougies sont presque alignées. La dernière bougie doit être clôturée pour confirmer.</p>
+        <p class="strategy-footnote">Confirmation obligatoire : modèle gauche de 4 bougies ou modèle droit de 5 bougies, toutes clôturées. Les tendances M15 et H1 doivent confirmer la direction. Si M15/H1 sont indisponibles, cette stratégie est suspendue, pas remplacée par des données inventées.</p>
+      </section>
+
+      <section class="panel strategy-panel" id="strategie-2">
+        <div class="section-head">
+          <div><p class="eyebrow">STRATÉGIE 2 · SECONDAIRE</p><h3>Zone RSI 30–70</h3></div>
+          <span class="tag">M5 · CONFIRMATION COMPLÈTE</span>
+        </div>
+        <p class="strategy-intro">Cette stratégie recherche une continuation haussière ou baissière lorsque le RSI reste dans la zone 30–70, sans exiger un franchissement du seuil 30 ou 70.</p>
+        <img class="strategy-image" src="assets/strategie-zone-rsi-30-70.svg" alt="Schéma de la stratégie secondaire RSI 30 à 70 et MACD parallèle" loading="lazy">
+        <div class="strategy-rules">
+          <div><b class="bullish-text">HAUSSIÈRE</b><span>RSI strictement entre 30 et 70. MACD bleu et rouge montent presque parallèlement, sans croisement ni resserrement de l'écart. Modèle haussier complet de 4 ou 5 bougies clôturées.</span></div>
+          <div><b class="bearish-text">BAISSIÈRE</b><span>RSI strictement entre 30 et 70. MACD bleu et rouge descendent presque parallèlement, sans croisement ni resserrement de l'écart. Modèle baissier complet de 4 ou 5 bougies clôturées.</span></div>
+        </div>
+        <p class="strategy-footnote">La stratégie secondaire est confirmée sur M5. Une indisponibilité du filtre M15/H1 ne la bloque pas. Aucune troisième stratégie n'est activée.</p>
       </section>
 
       <nav class="signal-tabs" aria-label="Sections des signaux">
@@ -91,11 +121,11 @@
         <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
       </section>
       <section class="panel alert-panel" id="surveillance">
-        <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Moteur multi-unités · 8 instruments</h3></div>
+        <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Contrôle technique · 8 instruments</h3></div>
         <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
-        <p id="monitor-log" class="muted">Analyse M5, M15 et H1 · aucun ordre envoyé.</p>
+        <p id="monitor-log" class="muted">Le navigateur surveille lorsque cette page reste ouverte. GitHub Actions assure séparément la surveillance cloud et les notifications ntfy, même lorsque le téléphone est éteint. Aucun ordre n'est envoyé.</p>
       </section>
-      <section class="panel calendar-panel" id="economic-calendar" hidden>
+      <section class="panel calendar-panel" id="economic-calendar">
         <div class="section-head">
           <div><p class="eyebrow">MACROÉCONOMIE · ÉVÉNEMENTS PLANIFIÉS</p><h3>Calendrier économique</h3><small class="muted">Événements USD, EUR, GBP, JPY, CHF, CAD, AUD et NZD</small></div>
           <button id="refresh-calendar" class="secondary" type="button">↻ Actualiser</button>
