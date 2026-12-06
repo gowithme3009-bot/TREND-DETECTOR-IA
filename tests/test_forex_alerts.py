@@ -267,14 +267,14 @@ class TestCanonicalStrategyParity(unittest.TestCase):
     def test_parallel_macd_lines_reject_closing_gap(self):
         self.assertFalse(normalized_macd_lines_parallel([0.1, 0.2, 0.3], [-0.1, 0.01, 0.12], "HAUSSIÈRE"))
 
-    def test_active_strategy_does_not_use_rsi_macd_parallelism_when_signal_line_disagrees(self):
+    def test_active_strategy_uses_rsi_macd_parallelism_even_when_signal_line_disagrees(self):
         bars = [
             self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
             self._bar(11, 11.1), self._bar(11.1, 11.2),
         ]
         result = detect_conditions([-0.3, -0.2, -0.1, 0.0], [20, 24, 28, 32],
                                    [0.0, 0.1, 0.2, 0.15], bars)
-        self.assertFalse(result["bullish_30_70"])
+        self.assertTrue(result["bullish_30_70"])
 
     def test_strategy_signals_require_full_pattern_and_rsi_cross(self):
         macd = [-0.3, -0.2, -0.1, 0.0]
