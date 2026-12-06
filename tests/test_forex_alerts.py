@@ -1,5 +1,6 @@
 import unittest
 from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 
 from scripts.forex_alerts import active_prediction_conditions, candidate_confirmation_status, candidate_result, detect_conditions, is_forex_weekend, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
 
