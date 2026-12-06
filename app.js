@@ -93,30 +93,29 @@ function appendHistorySchematic(row,item){
   const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x',x+12);label.setAttribute('y','127');label.setAttribute('text-anchor','middle');label.setAttribute('class','history-candle-label');label.textContent=String(j+1);svg.append(label);
  });
  wrap.append(svg);
- const score=document.createElement('p');score.className='history-score';score.textContent='Conformité de la stratégie : '+(Number.isFinite(snap.score)?snap.score+'/100':'non calculable')+' · ce score vérifie les règles, ce n’est pas une probabilité de gain.';wrap.append(score);
+ const score=document.createElement('p');score.className='history-score';score.textContent='Alignement multi-unités : '+(Number.isFinite(snap.score)?snap.score+'/100':'non calculable')+' · score descriptif H1/M15/M5, jamais une probabilité de gain.';wrap.append(score);
  const values=document.createElement('p');values.className='history-indicators';values.textContent='RSI 14 : '+(snap.rsi?.length?snap.rsi[snap.rsi.length-1].toFixed(2):'—')+' · MACD bleu : '+(snap.macdMain?.length?snap.macdMain[snap.macdMain.length-1].toFixed(6):'—')+' · Signal rouge : '+(snap.macdSignal?.length?snap.macdSignal[snap.macdSignal.length-1].toFixed(6):'—');wrap.append(values);
- const checks=document.createElement('p');checks.className='history-checks';checks.textContent=(snap.checks||[]).map(c=>(c[1]?'✓ ':'○ ')+c[0]).join(' · ');wrap.append(checks);
+ const checks=document.createElement('p');checks.className='history-checks';checks.textContent=(snap.checks||[]).map(c=>(c[1]===true?'✓ ':c[1]===false?'○ ':'— ')+c[0]+(typeof c[1]==='string'?' · '+c[1]:'')).join(' · ');wrap.append(checks);
  const result=document.createElement('p');result.className='history-five-result';result.textContent=item.status==='EN COURS'?'Résultat : en attente de la clôture de la 3e bougie M5':item.status+' · clôture de la 3e bougie : '+(Number.isFinite(item.finalClose)?item.finalClose:'—');wrap.append(result);
  row.append(wrap);
 }
+function strategyLabel(key){
+ if(key==='rsi_30_70')return 'Stratégie 1 · RSI 30/70';
+ if(key==='zone_30_70')return 'Stratégie 2 · RSI 30–70';
+ return 'Ancienne règle · '+(key||'non précisée');
+}
 function appendSafetyBadge(top,item){
- if(!['principale','rsi_30_70'].includes(item.strategy))return;
+ if(!['rsi_30_70','zone_30_70'].includes(item.strategy))return;
  const badge=document.createElement('span');
  badge.className='safety-badge';
- badge.textContent='★ PLUS SÛRE';
- badge.title='Catégorie de règle principale définie dans le détecteur ; ce badge ne représente pas une probabilité de gain.';
+ badge.textContent=item.strategy==='rsi_30_70'?'STRATÉGIE 1':'STRATÉGIE 2';
+ badge.title='Identification de la stratégie ayant généré cette détection ; ne représente pas une probabilité de gain.';
  top.append(badge);
 }
 function renderPredictionHistory(){
  const root=$('predictions-list');if(!root)return;
  root.replaceChildren();
- const activeAll=detectionHistory.filter(x=>{
-  if(x.status!=='EN COURS')return false;
-  if(['principale_zone','rsi_30_70','zone_30_70'].includes(x.strategy))return true;
-  const snap=x.snapshot||{},tf=snap.timeframes||{},score=Number(snap.score);
-  // Filtre strict conservé pour la stratégie multi-unités.
-  return score===100&&tf.H1===x.direction&&tf.M15===x.direction&&tf.M5===x.direction;
- });
+ const activeAll=detectionHistory.filter(x=>x.status==='EN COURS'&&['rsi_30_70','zone_30_70'].includes(x.strategy));
  // Une seule prédiction très confirmée par paire ; les autres restent conservées et évaluées dans l'historique.
  const activeByPair=new Map();activeAll.forEach(item=>{if(!activeByPair.has(item.pair))activeByPair.set(item.pair,item);});const active=[...activeByPair.values()];
  const nonEvaluable=[];
@@ -128,7 +127,7 @@ function renderPredictionHistory(){
   const top=document.createElement('div');top.className='history-entry-top';
   const pair=document.createElement('b');pair.textContent=item.pair;
   const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'EN COURS');top.append(pair,direction);appendSafetyBadge(top,item);
-  const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+(item.strategy||'stratégie ancienne');
+  const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+strategyLabel(item.strategy);
   const levels=document.createElement('p');levels.textContent='Stratégie '+(item.strategy||'—')+' · Entrée de référence : '+(Number.isFinite(item.entry)?item.entry:'—')+' · résultat attendu à la 3e bougie M5';
   const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR');
   row.append(top,detail,levels,time);
@@ -146,14 +145,14 @@ function renderDetectionHistory(){
  const summary=$('reliability-summary');
  if(summary){
   summary.replaceChildren();
-  const strategies=[['rsi_30_70','STRATÉGIE RSI 30/70 RENFORCÉE'],['zone_30_70','STRATÉGIE MACD–RSI · ZONE 30–70'],['principale','ANCIENNE STRATÉGIE PRINCIPALE'],['principale_zone','ANCIENNE STRATÉGIE ZONE 30–70']];
+  const strategies=[['rsi_30_70','STRATÉGIE 1 · RSI 30/70'],['zone_30_70','STRATÉGIE 2 · RSI 30–70']];
   strategies.forEach(([strategy,label])=>{
    const sample=completed.filter(x=>x.strategy===strategy);
    const strategyWins=sample.filter(x=>x.status==='GAGNÉE').length;
    const strategyLosses=sample.filter(x=>x.status==='PERDUE').length;
    const strategyNeutral=sample.filter(x=>x.status==='NEUTRE').length;
    const evaluated=strategyWins+strategyLosses;
-   const percentage=evaluated?100*strategyWins/evaluated:null;
+   const percentage=evaluated>=30?100*strategyWins/evaluated:null;
    const card=document.createElement('div');card.className='reliability-card';
    const small=document.createElement('small');small.textContent=label;
    const strong=document.createElement('b');strong.textContent=percentage===null?'—':percentage.toFixed(1)+' %';
@@ -167,10 +166,10 @@ function renderDetectionHistory(){
   const max=Math.max(1,...values.map(x=>x[1]));chart.replaceChildren();
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 600 140');svg.setAttribute('role','presentation');
   values.forEach((v,i)=>{const y=8+i*44;const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x','0');label.setAttribute('y',String(y+14));label.setAttribute('class','chart-label');label.textContent=v[0];svg.append(label);const bg=document.createElementNS(svg.namespaceURI,'rect');bg.setAttribute('x','105');bg.setAttribute('y',String(y));bg.setAttribute('width','430');bg.setAttribute('height','22');bg.setAttribute('rx','6');bg.setAttribute('class','chart-track');svg.append(bg);const bar=document.createElementNS(svg.namespaceURI,'rect');bar.setAttribute('x','105');bar.setAttribute('y',String(y));bar.setAttribute('width',String(430*v[1]/max));bar.setAttribute('height','22');bar.setAttribute('rx','6');bar.setAttribute('fill',v[2]);svg.append(bar);const value=document.createElementNS(svg.namespaceURI,'text');value.setAttribute('x','550');value.setAttribute('y',String(y+16));value.setAttribute('class','chart-count');value.textContent=String(v[1]);svg.append(value);});
-  chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed?('Résultat brut : '+rate.toFixed(1)+' % sur '+closed+' cas terminés. '+(closed<30?'Données insuffisantes : le pourcentage reste masqué comme indicateur de fiabilité jusqu’à 30 cas terminés.':'Repère descriptif sur cet échantillon uniquement, sans garantie de performance future.')+' Les résultats neutres sont exclus du taux de réussite.'):'Aucun cas gagné ou perdu : données insuffisantes pour calculer un taux.';chart.append(note);
+  chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed>=30?('Taux observé : '+rate.toFixed(1)+' % sur '+closed+' cas terminés. Repère descriptif sur cet échantillon uniquement, sans garantie de performance future. Les résultats neutres sont exclus.'):'Échantillon insuffisant : le taux reste masqué jusqu’à 30 résultats gagnés ou perdus ('+closed+'/30). Les résultats neutres sont exclus.';chart.append(note);
  }
  if(!completed.length){root.textContent='Aucun résultat terminé pour le moment. Les signaux en cours sont affichés dans Prédictions.';return;}
- completed.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+item.status;top.append(pair,direction);appendSafetyBadge(top,item);const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+(item.strategy||'stratégie ancienne')+' · Entrée '+(item.entry??'—')+' · clôture finale '+(item.finalClose??'—');const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR')+(item.closedAt?' · Terminé : '+new Date(item.closedAt).toLocaleString('fr-FR'):'');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
+ completed.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+item.status;top.append(pair,direction);appendSafetyBadge(top,item);const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+strategyLabel(item.strategy)+' · Entrée '+(item.entry??'—')+' · clôture finale '+(item.finalClose??'—');const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR')+(item.closedAt?' · Terminé : '+new Date(item.closedAt).toLocaleString('fr-FR'):'');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
 }
 function renderSignalTabs(show='predictions'){
  const predictions=show==='predictions',p=$('predictions-panel'),h=$('history-panel'),pt=$('predictions-tab'),ht=$('history-tab');
@@ -241,7 +240,7 @@ $('history-tab')?.addEventListener('click',()=>renderSignalTabs('history'));
 renderSignalTabs('predictions');renderPredictionHistory();renderDetectionHistory();
 $('export-history')?.addEventListener('click',()=>{
  const rows=[['Date UTC','Paire','Stratégie','Règle','Direction','RSI','Entrée de référence','Clôture 3e bougie','Résultat']];
- detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,x.strategy||'',x.rule,x.direction,x.rsi,x.entry??'',x.finalClose??'',x.status||'EN COURS']));
+ detectionHistory.slice().reverse().forEach(x=>rows.push([x.time,x.pair,strategyLabel(x.strategy),x.rule,x.direction,x.rsi,x.entry??'',x.finalClose??'',x.status||'EN COURS']));
  const csv='\uFEFF'+rows.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
  link.href=url;link.download='trend-detector-historique.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
@@ -420,7 +419,7 @@ async function monitorOnePair(label,symbol){
    rsi:r.slice(-5),macdMain:mac.main.slice(-5),macdSignal:mac.signal.slice(-5),
    checks:[['RSI conforme à la zone',true],['MACD bleu et rouge parallèles sans croisement',true],
     ['Écart MACD visible et stable',true],['Modèle complet de 4 ou 5 bougies clôturées',true],
-    ['Accord M15/H1',strategy==='rsi_30_70'?higherFramesAgree:!higherFrameError]]};
+    ['Filtre M15/H1',strategy==='rsi_30_70'?higherFramesAgree:'non requis']]};
   saveDetection(label,detail,signalDirection,r[i],bars[i].time,bars[i].close,strategy,snapshot);
   monitorNotify(label+' — prédiction '+signalDirection,detail+'. Référence M5 : '+bars[i].close+'. Aucun ordre envoyé.');
  };
