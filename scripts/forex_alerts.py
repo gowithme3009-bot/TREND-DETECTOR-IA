@@ -259,7 +259,8 @@ def normalized_macd_lines_parallel(macd_values, signal_values, direction):
     last_gaps = gaps[-3:]
     same_side = all(g != 0 and (g > 0) == (last_gaps[0] > 0) for g in last_gaps)
     visible_gap = abs(last_gaps[2]) >= 0.10 * scale
-    gap_stable = abs(last_gaps[2]) >= abs(last_gaps[1]) >= abs(last_gaps[0])
+    gap_tolerance = max(scale * 1e-9, 1e-12)
+    gap_stable = abs(last_gaps[2]) + gap_tolerance >= abs(last_gaps[1]) and abs(last_gaps[1]) + gap_tolerance >= abs(last_gaps[0])
     main_slopes = [main[-2] - main[-3], main[-1] - main[-2]]
     signal_slopes = [signal[-2] - signal[-3], signal[-1] - signal[-2]]
     parallel = all(
