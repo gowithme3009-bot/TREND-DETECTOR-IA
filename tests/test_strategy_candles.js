@@ -30,4 +30,13 @@ assert.equal(confirmCandlePattern(bullishLeft.slice(0, 3), 'HAUSSIÈRE'), false,
 assert.equal(confirmCandlePattern(bullishRight.slice(0, 4), 'HAUSSIÈRE'), false, 'Le modèle droit attend sa 5e bougie');
 assert.equal(confirmCandlePattern([bar(10, 9.9), bar(9.9, 10), bar(10, 10.1), bar(10.1, 10.2)], 'HAUSSIÈRE'), false, 'La 2e bougie doit être plus grande que la 1re');
 assert.equal(confirmCandlePattern([bar(10, 9.9), bar(9.9, 11), bar(11, 11.1), bar(11.1, 10.9)], 'HAUSSIÈRE'), false, 'Le modèle gauche exige une 4e bougie haussière');
-console.log('8 tests des modèles de bougies M5 réussis.');
+const almostAlignedBullish = bullishLeft.map(x => ({...x}));
+almostAlignedBullish[1].low += 0.02;
+assert.equal(confirmCandlePattern(almostAlignedBullish, 'HAUSSIÈRE'), true, 'Un léger décalage des mèches reste accepté');
+const misalignedBullish = bullishLeft.map(x => ({...x}));
+misalignedBullish[1].low += 0.12;
+assert.equal(confirmCandlePattern(misalignedBullish, 'HAUSSIÈRE'), false, 'Un écartement excessif des mèches est rejeté');
+const malformed = bullishLeft.map(x => ({...x}));
+malformed[0].low = malformed[0].high + 1;
+assert.equal(confirmCandlePattern(malformed, 'HAUSSIÈRE'), false, 'Une bougie OHLC incohérente est rejetée');
+console.log('11 tests des modèles de bougies M5 réussis.');
