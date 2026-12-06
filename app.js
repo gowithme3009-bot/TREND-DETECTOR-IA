@@ -405,7 +405,7 @@ async function monitorOnePair(label,symbol){
  state.episodes=state.episodes||{};delete state.last;
  const episodeConditions={'rsi_30_70_HAUSSIÈRE':c.bullish_30_70,'rsi_30_70_BAISSIÈRE':c.bearish_30_70,'zone_30_70_HAUSSIÈRE':c.zone_bullish,'zone_30_70_BAISSIÈRE':c.zone_bearish};
  Object.entries(episodeConditions).forEach(([key,active])=>{if(!active)state.episodes[key]=false;});
- const m5=timeframeBias(bars),scored=multiTimeframeScore(h1,m15,m5),direction=scored.direction,score=scored.score;
+ let m5={direction:'NEUTRE'};try{m5=timeframeBias(bars);}catch(e){}const scored=multiTimeframeScore(h1,m15,m5),direction=scored.direction,score=scored.score;
  const higherFramesAvailable=!higherFrameError,higherFramesAgree=higherFramesAvailable&&h1.direction===direction&&m15.direction===direction;
  const stage=(strategy,detail,signalDirection)=>{
   const episodeKey=strategy+'_'+signalDirection;
@@ -413,8 +413,9 @@ async function monitorOnePair(label,symbol){
   state.episodes[episodeKey]=true;
   const activeForPair=detectionHistory.some(item=>item.pair===label&&item.status==='EN COURS');
   if(activeForPair)return;
+  const modelBars=confirmCandlePattern(bars.slice(-4),signalDirection)?bars.slice(-4):bars.slice(-5);
   const snapshot={score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction},
-   bars:bars.slice(-5).map(x=>({open:x.open,high:x.high,low:x.low,close:x.close,time:x.time})),
+   bars:modelBars.map(x=>({open:x.open,high:x.high,low:x.low,close:x.close,time:x.time})),
    rsi:r.slice(-5),macdMain:mac.main.slice(-5),macdSignal:mac.signal.slice(-5),
    checks:[['RSI conforme à la zone',true],['MACD bleu et rouge parallèles sans croisement',true],
     ['Écart MACD visible et stable',true],['Modèle complet de 4 ou 5 bougies clôturées',true],
