@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Surveillance de 7 paires Forex en M5 avec MACD/RSI et notifications ntfy. Aucun ordre n'est envoyé."""
+"""Surveillance de 8 instruments Forex en M5 avec MACD/RSI et notifications ntfy. Aucun ordre n'est envoyé."""
 import json
 import math
 import sys
@@ -134,6 +134,11 @@ def load_macro_calendar(now=None):
         payload = get_json(f"{API_ROOT}/calendar?{params}")
         if not isinstance(payload, list):
             raise RuntimeError("format calendrier invalide")
+        if not payload:
+            fallback = urllib.parse.urlencode({"importance": "high", "limit": 200})
+            payload = get_json(f"{API_ROOT}/calendar/upcoming?{fallback}")
+        if not isinstance(payload, list) or not payload:
+            raise RuntimeError("calendrier principal et flux de secours indisponibles")
         events = [
             item for item in payload
             if isinstance(item, dict)
@@ -141,6 +146,8 @@ def load_macro_calendar(now=None):
             and str(item.get("currency", "")).upper() in {"USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD"}
             and str(item.get("importance", "")).lower() == "high"
         ]
+        if not events:
+            raise RuntimeError("aucune annonce majeure exploitable dans le calendrier")
         return events, current
     except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError, TypeError):
         return [], None
