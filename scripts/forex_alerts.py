@@ -243,7 +243,7 @@ def rsi(values, period=14):
 
 
 def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
-    """Compare RSI bleu et MACD rouge après normalisation indépendante des échelles."""
+    """Compare les deux courbes normalisées : même sens, parallélisme et écart stable."""
     pairs = []
     for macd_value, rsi_value in zip(macd_values, rsi_values):
         try:
@@ -253,7 +253,7 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
         if math.isfinite(macd_value) and math.isfinite(rsi_value):
             pairs.append((macd_value, rsi_value))
     pairs = pairs[-20:]
-    if len(pairs) < 3 or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
+    if len(pairs) < 5 or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
         return False
     macd = [item[0] for item in pairs]
     rsi_series = [item[1] for item in pairs]
@@ -280,7 +280,7 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
         and abs(macd_slope - rsi_slope) <= 0.35 * max(abs(macd_slope), abs(rsi_slope))
         for macd_slope, rsi_slope in zip(macd_slopes, rsi_slopes)
     )
-    return parallel and (len(pairs) < 5 or (same_side and visible_gap and gap_not_closing))
+    return parallel and same_side and visible_gap and gap_not_closing
 
 def confirm_candle_pattern(bars, direction):
     """Modèles validés à 4 ou 5 bougies, mèches presque alignées comme le dessin."""
@@ -336,7 +336,7 @@ def confirm_candle_pattern(bars, direction):
 
 
 def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
-    """Évalue les deux stratégies actives sur M5 clôturé, avec les deux lignes MACD."""
+    """Évalue les deux stratégies M5 avec RSI bleu et MACD rouge comme seules courbes comparées."""
     if len(macd) < 3 or len(rsi_values) < 3:
         raise ValueError("trois valeurs MACD et RSI sont nécessaires")
     recent_macd = macd[-3:]
@@ -415,23 +415,6 @@ def format_alert_message(label, direction, current_rsi, rule, macd_state, bar_ti
     )
 
 
-def _parallel_pair(main_prev, main_now, signal_prev, signal_now, direction):
-    main_slope = main_now - main_prev
-    signal_slope = signal_now - signal_prev
-    sign = 1 if direction == "HAUSSIÈRE" else -1
-    if sign * main_slope <= 0 or sign * signal_slope <= 0:
-        return False
-    if abs(main_slope - signal_slope) > 0.25 * max(abs(main_slope), abs(signal_slope)):
-        return False
-    previous_gap = main_prev - signal_prev
-    current_gap = main_now - signal_now
-    return (
-        previous_gap != 0 and current_gap != 0
-        and previous_gap * current_gap > 0
-        and abs(current_gap) + max(abs(previous_gap), 1.0) * 1e-9 >= abs(previous_gap)
-    )
-
-
 def candidate_confirmation_status(candidate, bars, macd, rsi_values):
     """Valide les confirmations avec les courbes RSI bleue et MACD rouge."""
     start = candidate.get("start_index")
@@ -464,7 +447,7 @@ def candidate_confirmation_status(candidate, bars, macd, rsi_values):
             return "INVALID"
         if not ((direction == "BAISSIÈRE" and signal_rsi > 70) or (direction == "HAUSSIÈRE" and signal_rsi < 30)):
             return "INVALID"
-        return "VALID" if normalized_macd_rsi_parallel(macd[start-1:start+2], rsi_values[start-1:start+2], direction) else "INVALID"
+        return "VALID" if normalized_macd_rsi_parallel(macd[:start+2], rsi_values[:start+2], direction) else "INVALID"
     if strategy != "principale":
         return "INVALID"
     sign = 1 if direction == "HAUSSIÈRE" else -1
