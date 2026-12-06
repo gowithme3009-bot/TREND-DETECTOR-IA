@@ -8,25 +8,26 @@ const end = app.indexOf('\nfunction monitorConditions', start);
 assert(start >= 0 && end > start, 'Le détecteur de configurations de bougies doit exister');
 const confirmCandlePattern = vm.runInNewContext(app.slice(start, end) + '\nconfirmCandlePattern');
 
-const bullishLeft = [
-  {open:10, high:10.1, low:8.8, close:9},
-  {open:9, high:10.2, low:8.9, close:10},
-  {open:10, high:11.2, low:9.9, close:11},
-  {open:11, high:12.2, low:10.9, close:12}
-];
-const bullishRight = [
-  {open:10, high:10.1, low:8.8, close:9},
-  {open:9, high:10.2, low:8.9, close:10},
-  {open:10, high:10.1, low:9.7, close:9.8},
-  {open:9.8, high:10.7, low:9.7, close:10.5}
-];
-const bearishLeft = bullishLeft.map(x => ({open:22-x.open, high:22-x.high, low:22-x.low, close:22-x.close}));
-const bearishRight = bullishRight.map(x => ({open:22-x.open, high:22-x.high, low:22-x.low, close:22-x.close}));
+const bar = (open, close) => ({
+  open, close,
+  high: Math.max(open, close) + 0.2,
+  low: Math.min(open, close) - 0.2
+});
 
-assert.equal(confirmCandlePattern(bullishLeft, 'HAUSSIÈRE'), true, 'Modèle gauche haussier accepté');
-assert.equal(confirmCandlePattern(bullishRight, 'HAUSSIÈRE'), true, 'Modèle droite haussier accepté');
-assert.equal(confirmCandlePattern(bearishLeft, 'BAISSIÈRE'), true, 'Modèle gauche baissier accepté');
-assert.equal(confirmCandlePattern(bearishRight, 'BAISSIÈRE'), true, 'Modèle droite baissier accepté');
+// Gauche : rouge petite, verte plus grande, puis deux vertes sans limite de longueur.
+const bullishLeft = [bar(10, 9.9), bar(9.9, 11), bar(11, 11.01), bar(11.01, 11.02)];
+// Droite : rouge petite, verte plus grande, verte, rouge de recul, verte finale.
+const bullishRight = [bar(10, 9.9), bar(9.9, 11), bar(11, 11.01), bar(11.01, 8), bar(8, 8.01)];
+const invert = bars => bars.map(x => ({open: 22-x.open, high: 22-x.low, low: 22-x.high, close: 22-x.close}));
+const bearishLeft = invert(bullishLeft);
+const bearishRight = invert(bullishRight);
+
+assert.equal(confirmCandlePattern(bullishLeft, 'HAUSSIÈRE'), true, 'Modèle gauche haussier à 4 bougies');
+assert.equal(confirmCandlePattern(bullishRight, 'HAUSSIÈRE'), true, 'Modèle droit haussier à 5 bougies');
+assert.equal(confirmCandlePattern(bearishLeft, 'BAISSIÈRE'), true, 'Modèle gauche baissier à 4 bougies');
+assert.equal(confirmCandlePattern(bearishRight, 'BAISSIÈRE'), true, 'Modèle droit baissier à 5 bougies');
 assert.equal(confirmCandlePattern(bullishLeft.slice(0, 3), 'HAUSSIÈRE'), false, 'Trois bougies ne suffisent pas');
-assert.equal(confirmCandlePattern(bullishLeft.slice(0, 3).concat([{open:12, high:12.1, low:10.8, close:11}]), 'HAUSSIÈRE'), false, 'La dernière bougie doit confirmer la hausse');
-console.log('6 tests de configurations M5 réussis.');
+assert.equal(confirmCandlePattern(bullishRight.slice(0, 4), 'HAUSSIÈRE'), false, 'Le modèle droit attend sa 5e bougie');
+assert.equal(confirmCandlePattern([bar(10, 9.9), bar(9.9, 10), bar(10, 10.1), bar(10.1, 10.2)], 'HAUSSIÈRE'), false, 'La 2e bougie doit être plus grande que la 1re');
+assert.equal(confirmCandlePattern([bar(10, 9.9), bar(9.9, 11), bar(11, 11.1), bar(11.1, 10.9)], 'HAUSSIÈRE'), false, 'Le modèle gauche exige une 4e bougie haussière');
+console.log('8 tests des modèles de bougies M5 réussis.');
