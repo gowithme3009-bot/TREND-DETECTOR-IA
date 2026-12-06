@@ -445,6 +445,37 @@ if __name__ == "__main__":
 
 
 
+class TestMultiTimeframeAndMacroParity(unittest.TestCase):
+    def test_timeframe_bias_returns_bullish_when_web_conditions_match(self):
+        from scripts.forex_alerts import timeframe_bias
+        bars = [{"openTime": (datetime(2026, 12, 1, tzinfo=timezone.utc) + timedelta(hours=i)).isoformat(),
+                 "open": 1 + i * 0.001, "high": 1.01 + i * 0.001,
+                 "low": 0.99 + i * 0.001, "close": 1 + i * 0.001}
+                for i in range(80)]
+        self.assertEqual(timeframe_bias(bars), "HAUSSIÈRE")
+
+    def test_macro_guard_blocks_if_calendar_is_stale_or_empty(self):
+        from scripts.forex_alerts import macro_signal_guard
+        now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
+        self.assertTrue(macro_signal_guard("EURUSD", [], now, now)[0])
+        self.assertTrue(macro_signal_guard("EURUSD", [{"importance": "high"}], now - timedelta(minutes=21), now)[0])
+
+    def test_macro_guard_blocks_exact_high_impact_event_for_pair_currency(self):
+        from scripts.forex_alerts import macro_signal_guard
+        now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
+        events = [{"importance": "high", "currency": "USD", "timeMode": "exact",
+                   "time": (now + timedelta(minutes=20)).isoformat(), "name": "Test event"}]
+        self.assertTrue(macro_signal_guard("EURUSD", events, now, now)[0])
+        self.assertFalse(macro_signal_guard("EURUSD", events, now, now + timedelta(hours=2))[0])
+
+    def test_macro_guard_does_not_block_unrelated_currency(self):
+        from scripts.forex_alerts import macro_signal_guard
+        now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
+        events = [{"importance": "high", "currency": "JPY", "timeMode": "exact",
+                   "time": (now + timedelta(minutes=20)).isoformat(), "name": "JPY event"}]
+        self.assertFalse(macro_signal_guard("EURUSD", events, now, now)[0])
+
+
 class TestForexWeekendSchedule(unittest.TestCase):
     def test_friday_before_1700_new_york_is_open(self):
         now = datetime(2026, 12, 4, 16, 59, tzinfo=ZoneInfo("America/New_York"))
