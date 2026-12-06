@@ -521,6 +521,28 @@ if __name__ == "__main__":
 
 
 
+
+class TestWeekendSessionGap(unittest.TestCase):
+    def test_accepts_gap_from_friday_close_to_sunday_reopen(self):
+        from scripts.forex_alerts import is_weekend_session_gap
+        friday = datetime(2026, 12, 4, 20, 0, tzinfo=timezone.utc).timestamp()
+        sunday = datetime(2026, 12, 6, 22, 0, tzinfo=timezone.utc).timestamp()
+        self.assertTrue(is_weekend_session_gap(friday, sunday, 3600))
+        self.assertTrue(is_weekend_session_gap(friday, sunday, 900))
+
+    def test_rejects_gap_during_weekday_session(self):
+        from scripts.forex_alerts import is_weekend_session_gap
+        monday = datetime(2026, 12, 7, 10, 0, tzinfo=timezone.utc).timestamp()
+        monday_later = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc).timestamp()
+        self.assertFalse(is_weekend_session_gap(monday, monday_later, 3600))
+
+    def test_rejects_gap_that_starts_after_friday_close(self):
+        from scripts.forex_alerts import is_weekend_session_gap
+        friday_after_close = datetime(2026, 12, 4, 22, 0, tzinfo=timezone.utc).timestamp()
+        sunday = datetime(2026, 12, 6, 22, 0, tzinfo=timezone.utc).timestamp()
+        self.assertFalse(is_weekend_session_gap(friday_after_close, sunday, 3600))
+
+
 class TestMultiTimeframeAndMacroParity(unittest.TestCase):
     def test_timeframe_bias_returns_bullish_when_web_conditions_match(self):
         from scripts.forex_alerts import timeframe_bias
