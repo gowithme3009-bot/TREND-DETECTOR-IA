@@ -63,6 +63,17 @@ class TestRecentM5Continuity(unittest.TestCase):
         ]
         self.assertEqual(len(validate_recent_m5_continuity(bars)), 3)
 
+    def test_rejects_gap_inside_five_candle_pattern_even_if_last_three_are_contiguous(self):
+        bars = [
+            {"openTime": "2026-12-03T11:30:00Z"},
+            {"openTime": "2026-12-03T11:40:00Z"},
+            {"openTime": "2026-12-03T11:45:00Z"},
+            {"openTime": "2026-12-03T11:50:00Z"},
+            {"openTime": "2026-12-03T11:55:00Z"},
+        ]
+        with self.assertRaisesRegex(RuntimeError, "bougies M5 manquantes"):
+            validate_recent_m5_continuity(bars, 5)
+
     def test_rejects_missing_m5_interval(self):
         bars = [
             {"openTime": "2026-12-03T11:40:00Z"},
