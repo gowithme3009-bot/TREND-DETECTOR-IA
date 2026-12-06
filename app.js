@@ -325,24 +325,28 @@ function confirmCandlePattern(bars,direction){
  const sign=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0;
  if(!sign)return false;
  const body=x=>sign*(Number(x.close)-Number(x.open));
- const valid=x=>x&&[x.open,x.high,x.low,x.close].every(v=>Number.isFinite(Number(v)));
- // Modèle gauche : 4 bougies clôturées. La 1re est opposée et petite,
- // la 2e est dans le sens attendu et plus grande. Les 3e et 4e sont libres en longueur.
+ const valid=x=>x&&[x.open,x.high,x.low,x.close].every(v=>Number.isFinite(Number(v)))&&Number(x.high)>=Math.max(Number(x.open),Number(x.close))&&Number(x.low)<=Math.min(Number(x.open),Number(x.close))&&Number(x.high)>=Number(x.low);
+ // Les mèches des deux premières bougies doivent presque toucher la même ligne :
+ // bas/bas pour une hausse, haut/haut pour une baisse. Tolérance = 15 % de la plus petite amplitude.
+ const alignedExtremes=(a,b)=>{
+  const rangeA=Number(a.high)-Number(a.low),rangeB=Number(b.high)-Number(b.low);
+  const priceScale=Math.max(Math.abs(Number(a.close)),Math.abs(Number(b.close)),1);
+  const tolerance=Math.max(Math.min(rangeA,rangeB)*0.15,priceScale*1e-8);
+  const difference=sign>0?Math.abs(Number(a.low)-Number(b.low)):Math.abs(Number(a.high)-Number(b.high));
+  return difference<=tolerance;
+ };
  if(bars.length>=4){
   const [a,b,c,d]=bars.slice(-4);
   if([a,b,c,d].every(valid)){
    const x=[a,b,c,d].map(body);
-   if(x[0]<0&&x[1]>0&&Math.abs(x[1])>Math.abs(x[0])&&x[2]>0&&x[3]>0)return true;
+   if(x[0]<0&&x[1]>0&&Math.abs(x[1])>Math.abs(x[0])&&alignedExtremes(a,b)&&x[2]>0&&x[3]>0)return true;
   }
  }
- // Modèle droit : 5 bougies clôturées. La 1re est opposée et petite,
- // la 2e est dans le sens attendu et plus grande, la 3e progresse,
- // la 4e est un repli opposé et la 5e donne le verdict. Longueurs 3 à 5 libres.
  if(bars.length>=5){
   const [a,b,c,d,e]=bars.slice(-5);
   if([a,b,c,d,e].every(valid)){
    const x=[a,b,c,d,e].map(body);
-   if(x[0]<0&&x[1]>0&&Math.abs(x[1])>Math.abs(x[0])&&x[2]>0&&x[3]<0&&x[4]>0)return true;
+   if(x[0]<0&&x[1]>0&&Math.abs(x[1])>Math.abs(x[0])&&alignedExtremes(a,b)&&x[2]>0&&x[3]<0&&x[4]>0)return true;
   }
  }
  return false;
