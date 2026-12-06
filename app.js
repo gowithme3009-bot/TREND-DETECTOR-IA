@@ -311,23 +311,38 @@ function normalizedMacdRsiParallel(macdValues,rsiValues,direction){
  const sign=direction==='HAUSSIÈRE'?1:-1;
  return ms.every((v,i)=>sign*v>0&&sign*rs[i]>0&&Math.abs(v-rs[i])<=.35*Math.max(Math.abs(v),Math.abs(rs[i])));
 }
+function confirmCandlePattern(bars,direction){
+ if(!Array.isArray(bars)||bars.length<4)return false;
+ // Les quatre bougies reçues sont déjà clôturées ; la quatrième est le verdict.
+ const [a,b,c,d]=bars.slice(-4);
+ const body=x=>x.close-x.open;
+ const sign=direction==='HAUSSIÈRE'?1:-1;
+ const first=sign*body(a),second=sign*body(b),third=sign*body(c),last=sign*body(d);
+ // Modèle gauche : bougie initiale opposée, puis trois bougies de reprise/progression.
+ const progressive=first<0&&second>0&&third>0&&last>0&&
+  sign*b.close<sign*c.close&&sign*c.close<sign*d.close;
+ // Modèle droite : reprise, petit repli, puis dernière bougie forte qui dépasse la reprise.
+ const pullback=first<0&&second>0&&third<0&&last>0&&
+  Math.abs(body(c))<Math.abs(body(b))&&sign*d.close>sign*b.close&&
+  (direction==='HAUSSIÈRE'?d.close>c.high:d.close<c.low);
+ return progressive||pullback;
+}
 function monitorConditions(macd,r,bars=[]){
  const n=r.length,last=r[n-1],before=r[n-2];
  const result={bullish_30_70:false,bearish_30_70:false,zone_bullish:false,zone_bearish:false};
- if(n<3||macd.length!==n||bars.length<3||![last,before].every(Number.isFinite))return result;
- const [previous,first,second]=bars.slice(-3);
- const previousBody=previous.close-previous.open,firstBody=first.close-first.open,secondBody=second.close-second.open;
+ if(n<3||macd.length!==n||bars.length<4||![last,before].every(Number.isFinite))return result;
  const parallelUp=normalizedMacdRsiParallel(macd,r,'HAUSSIÈRE');
  const parallelDown=normalizedMacdRsiParallel(macd,r,'BAISSIÈRE');
  const crossedUp=before<=30&&last>30;
  const crossedDown=before>=70&&last<70;
- // Stratégie prioritaire : franchissement RSI + parallélisme MACD/RSI + deux bougies de confirmation strictes.
- result.bullish_30_70=crossedUp&&parallelUp&&previousBody<0&&firstBody>Math.abs(previousBody)&&secondBody>0;
- result.bearish_30_70=crossedDown&&parallelDown&&previousBody>0&&firstBody<0&&Math.abs(firstBody)>previousBody&&secondBody<0;
- // Stratégie secondaire : RSI reste entre 30 et 70, parallélisme et deux bougies dans le même sens.
- const inZone=last>30&&last<70;
- result.zone_bullish=inZone&&parallelUp&&firstBody>0&&secondBody>0;
- result.zone_bearish=inZone&&parallelDown&&firstBody<0&&secondBody<0;
+ const bullishCandles=confirmCandlePattern(bars,'HAUSSIÈRE');
+ const bearishCandles=confirmCandlePattern(bars,'BAISSIÈRE');
+ // PRINCIPALE : franchissement 30/70, parallélisme et verdict de la 4e bougie M5 clôturée.
+ result.bullish_30_70=crossedUp&&parallelUp&&bullishCandles;
+ result.bearish_30_70=crossedDown&&parallelDown&&bearishCandles;
+ // SECONDAIRE : RSI dans la zone 30–70, sans niveau de franchissement imposé.
+ result.zone_bullish=last>30&&last<70&&parallelUp&&bullishCandles;
+ result.zone_bearish=last>30&&last<70&&parallelDown&&bearishCandles;
  return result;
 }
 async function monitorOnePair(label,symbol){
