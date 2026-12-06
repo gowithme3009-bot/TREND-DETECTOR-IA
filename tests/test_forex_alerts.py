@@ -169,6 +169,49 @@ class TestClosedBarValidation(unittest.TestCase):
             prepare_closed_bars(bars)
 
 
+class TestCanonicalStrategyParity(unittest.TestCase):
+    def _bar(self, opening, closing, low=None, high=None):
+        return {"open": opening, "close": closing,
+                "low": min(opening, closing)-0.2 if low is None else low,
+                "high": max(opening, closing)+0.2 if high is None else high}
+
+    def test_bullish_four_candle_pattern_matches_web_rule(self):
+        bars = [
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
+            self._bar(11, 11.1), self._bar(11.1, 11.2),
+        ]
+        self.assertTrue(confirm_candle_pattern(bars, "HAUSSIÈRE"))
+
+    def test_bearish_four_candle_pattern_is_inverse(self):
+        bars = [
+            self._bar(10, 10.1, high=10.3), self._bar(10.1, 9, high=10.29),
+            self._bar(9, 8.9), self._bar(8.9, 8.8),
+        ]
+        self.assertTrue(confirm_candle_pattern(bars, "BAISSIÈRE"))
+
+    def test_rejects_pattern_with_unaligned_first_two_wicks(self):
+        bars = [
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.95),
+            self._bar(11, 11.1), self._bar(11.1, 11.2),
+        ]
+        self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
+
+    def test_normalized_macd_rsi_parallel_matches_shared_rule(self):
+        self.assertTrue(normalized_macd_rsi_parallel([1, 2, 3], [20, 40, 60], "HAUSSIÈRE"))
+        self.assertFalse(normalized_macd_rsi_parallel([1, 2, 1], [20, 40, 60], "HAUSSIÈRE"))
+
+    def test_strategy_signals_require_full_pattern_and_rsi_cross(self):
+        macd = [-0.3, -0.2, -0.1, 0.0]
+        rsi_values = [20, 25, 29, 31]
+        bars = [
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
+            self._bar(11, 11.1), self._bar(11.1, 11.2),
+        ]
+        result = detect_conditions(macd, rsi_values, [0, 0.1, 0.2, 0.3], bars)
+        self.assertTrue(result["bullish_30_70"])
+        self.assertFalse(result["bearish_30_70"])
+
+
 class TestForexAlertConditions(unittest.TestCase):
     def test_bearish_two_step_decline_above_70(self):
         result = detect_conditions([3, 2, 1], [82, 78, 74])
