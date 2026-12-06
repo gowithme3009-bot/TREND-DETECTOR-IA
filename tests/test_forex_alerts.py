@@ -3,8 +3,22 @@ from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
-from scripts.forex_alerts import active_prediction_conditions, candidate_confirmation_status, candidate_result, confirm_candle_pattern, detect_conditions, is_forex_weekend, normalized_macd_rsi_parallel, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
+from scripts.forex_alerts import active_prediction_conditions, candidate_confirmation_status, candidate_result, confirm_candle_pattern, detect_conditions, higher_timeframe_agreement, is_forex_weekend, normalized_macd_rsi_parallel, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
 
+
+
+class TestHigherTimeframeAgreement(unittest.TestCase):
+    @patch("scripts.forex_alerts.timeframe_bias", side_effect=["HAUSSIÈRE", "HAUSSIÈRE"])
+    @patch("scripts.forex_alerts.fetch_timeframe_bars", side_effect=[[], []])
+    def test_requires_both_m15_and_h1_for_main_strategy(self, _fetch, _bias):
+        self.assertEqual(higher_timeframe_agreement("EURUSD"), (True, False, ""))
+
+    @patch("scripts.forex_alerts.fetch_timeframe_bars", side_effect=RuntimeError("historique 1h insuffisant"))
+    def test_m15_h1_failure_disables_only_main_filter(self, _fetch):
+        self.assertEqual(
+            higher_timeframe_agreement("EURUSD"),
+            (False, False, "historique 1h insuffisant"),
+        )
 
 
 class TestActivePredictionStrategy(unittest.TestCase):
