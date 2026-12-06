@@ -311,14 +311,22 @@ function multiTimeframeScore(h1,m15,m5){
  return {direction,score:Math.round(h+m+l),detail:'H1 '+h+'/40 · M15 '+m+'/35 · M5 '+l+'/25'};
 }
 function normalizedMacdRsiParallel(macdValues,rsiValues,direction){
- const m=macdValues.slice(-20).filter(Number.isFinite),r=rsiValues.slice(-20).filter(Number.isFinite);
- if(m.length<3||r.length<3)return false;
- const mRange=Math.max(...m)-Math.min(...m),rRange=Math.max(...r)-Math.min(...r);
- if(mRange<=0||rRange<=0)return false;
- const ms=[(m[m.length-2]-m[m.length-3])/mRange,(m[m.length-1]-m[m.length-2])/mRange];
- const rs=[(r[r.length-2]-r[r.length-3])/rRange,(r[r.length-1]-r[r.length-2])/rRange];
- const sign=direction==='HAUSSIÈRE'?1:-1;
- return ms.every((v,i)=>sign*v>0&&sign*rs[i]>0&&Math.abs(v-rs[i])<=.35*Math.max(Math.abs(v),Math.abs(rs[i])));
+ const pairs=macdValues.map((v,i)=>({m:Number(v),r:Number(rsiValues[i])}))
+  .filter(x=>Number.isFinite(x.m)&&Number.isFinite(x.r)).slice(-20);
+ if(pairs.length<3)return false;
+ const m=pairs.map(x=>x.m),r=pairs.map(x=>x.r);
+ const mMin=Math.min(...m),rMin=Math.min(...r),mRange=Math.max(...m)-mMin,rRange=Math.max(...r)-rMin;
+ const sign=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0;
+ if(!sign||mRange<=0||rRange<=0)return false;
+ const mn=m.map(v=>(v-mMin)/mRange),rn=r.map(v=>(v-rMin)/rRange);
+ const gaps=mn.map((v,i)=>v-rn[i]),last3=gaps.slice(-3);
+ const sameSide=last3.every(g=>g!==0&&Math.sign(g)===Math.sign(last3[0]));
+ const visibleGap=Math.abs(last3[2])>=.08;
+ const gapStable=Math.abs(last3[2])+1e-9>=Math.abs(last3[1])&&Math.abs(last3[1])+1e-9>=Math.abs(last3[0]);
+ const ms=[mn.at(-2)-mn.at(-3),mn.at(-1)-mn.at(-2)];
+ const rs=[rn.at(-2)-rn.at(-3),rn.at(-1)-rn.at(-2)];
+ const parallel=ms.every((v,i)=>sign*v>0&&sign*rs[i]>0&&Math.abs(v-rs[i])<=.35*Math.max(Math.abs(v),Math.abs(rs[i])));
+ return sameSide&&visibleGap&&gapStable&&parallel;
 }
 function normalizedMacdLinesParallel(mainValues,signalValues,direction){
  if(!Array.isArray(mainValues)||!Array.isArray(signalValues)||mainValues.length!==signalValues.length)return false;
@@ -377,8 +385,8 @@ function monitorConditions(macdMain,macdSignal,r,bars=[]){
  const result={bullish_30_70:false,bearish_30_70:false,zone_bullish:false,zone_bearish:false,
   parallel_bullish:false,parallel_bearish:false,bullish_pattern:false,bearish_pattern:false};
  if(n<3||macdMain.length!==n||macdSignal.length!==n||bars.length<4||![last,before].every(Number.isFinite))return result;
- const parallelUp=normalizedMacdLinesParallel(macdMain,macdSignal,'HAUSSIÈRE');
- const parallelDown=normalizedMacdLinesParallel(macdMain,macdSignal,'BAISSIÈRE');
+ const parallelUp=normalizedMacdRsiParallel(macdMain,rsiValues,'HAUSSIÈRE');
+ const parallelDown=normalizedMacdRsiParallel(macdMain,rsiValues,'BAISSIÈRE');
  const crossedUp=before<=30&&last>30;
  const crossedDown=before>=70&&last<70;
  const bullishCandles=confirmCandlePattern(bars,'HAUSSIÈRE');
