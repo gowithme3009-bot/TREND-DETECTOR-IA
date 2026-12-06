@@ -601,6 +601,9 @@ def inspect_pair(symbol, label, state):
 
 
 def main():
+    if is_forex_weekend():
+        print('Marché Forex fermé (week-end, heure de New York) : surveillance suspendue, aucune requête OHLC ni notification.')
+        return
     all_states = load_state()
     errors = []
     for symbol, label in SYMBOLS.items():
