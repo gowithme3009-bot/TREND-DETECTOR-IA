@@ -2,7 +2,7 @@ name: Vérification automatique du laboratoire
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "*/15 * * * 1-5"
   workflow_dispatch:
   workflow_run:
     workflows: ["Deploy Trend Detector IA to GitHub Pages"]
