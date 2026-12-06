@@ -19,13 +19,10 @@
     <nav class="side-nav" aria-label="Navigation principale">
       <a class="side-link active" href="#accueil"><span>⌂</span> Vue d'ensemble</a>
       <a class="side-link" href="#resultats"><span>◎</span> Radar de tendances</a>
-      <a class="side-link" href="#strategie"><span>✦</span> Stratégie 1</a>
-      <a class="side-link" href="#strategie-2"><span>✧</span> Stratégie 2</a>
       <a class="side-link" href="#predictions-panel"><span>◷</span> Prédictions en cours</a>
       <a class="side-link" href="#history-panel"><span>▤</span> Historique</a>
       <a class="side-link" href="#surveillance"><span>◉</span> Surveillance</a>
       <a class="side-link" href="#market-variation"><span>↕</span> Variation du marché</a>
-      <a class="side-link" href="#economic-calendar"><span>▦</span> Calendrier économique</a>
     </nav>
     <div class="sidebar-note"><span class="pulse-dot"></span><b>Laboratoire actif</b><small>Analyse éducative · M5</small></div>
     <div class="sidebar-foot">Analyse · Vérifie · Confirme<br><span>Aucun ordre n'est exécuté</span></div>
@@ -46,7 +43,7 @@
       </section>
       
 
-      <section class="macro-safety-alert" id="macro-safety-alert" role="status" aria-live="polite"><strong>FILTRE MACROÉCONOMIQUE · IMPACT ÉLEVÉ</strong><span id="macro-safety-message">Chargement des annonces majeures…</span></section>
+      <section class="macro-safety-alert ui-hidden-section" id="macro-safety-alert" role="status" aria-live="polite"><strong>FILTRE MACROÉCONOMIQUE · IMPACT ÉLEVÉ</strong><span id="macro-safety-message">Chargement des annonces majeures…</span></section>
       
       
 
@@ -78,7 +75,7 @@
         <p class="data-footnote" id="market-updated">Source BiQuote · horaires Madagascar (UTC+3). Les cours anciens ou indisponibles ne sont pas présentés comme actuels.</p>
       </section>
 
-      <section class="panel strategy-panel" id="strategie">
+      <section class="panel strategy-panel ui-hidden-section" id="strategie">
         <div class="section-head">
           <div><p class="eyebrow">STRATÉGIE 1 · PRINCIPALE</p><h3>RSI 30/70 renforcée</h3></div>
           <span class="tag">M5 + FILTRE M15/H1</span>
@@ -92,7 +89,7 @@
         <p class="strategy-footnote">Confirmation obligatoire : modèle gauche de 4 bougies ou modèle droit de 5 bougies, toutes clôturées. Les tendances M15 et H1 doivent confirmer la direction. Si M15/H1 sont indisponibles, cette stratégie est suspendue, pas remplacée par des données inventées.</p>
       </section>
 
-      <section class="panel strategy-panel" id="strategie-2">
+      <section class="panel strategy-panel ui-hidden-section" id="strategie-2">
         <div class="section-head">
           <div><p class="eyebrow">STRATÉGIE 2 · SECONDAIRE</p><h3>Zone RSI 30–70</h3></div>
           <span class="tag">M5 · CONFIRMATION COMPLÈTE</span>
@@ -125,7 +122,7 @@
         <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
         <p id="monitor-log" class="muted">Le navigateur surveille lorsque cette page reste ouverte. GitHub Actions assure séparément la surveillance cloud et les notifications ntfy, même lorsque le téléphone est éteint. Aucun ordre n'est envoyé.</p>
       </section>
-      <section class="panel calendar-panel" id="economic-calendar">
+      <section class="panel calendar-panel ui-hidden-section" id="economic-calendar">
         <div class="section-head">
           <div><p class="eyebrow">MACROÉCONOMIE · ÉVÉNEMENTS PLANIFIÉS</p><h3>Calendrier économique</h3><small class="muted">Événements USD, EUR, GBP, JPY, CHF, CAD, AUD et NZD</small></div>
           <button id="refresh-calendar" class="secondary" type="button">↻ Actualiser</button>
