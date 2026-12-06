@@ -466,7 +466,8 @@ class TestMultiTimeframeAndMacroParity(unittest.TestCase):
         events = [{"importance": "high", "currency": "USD", "timeMode": "exact",
                    "time": (now + timedelta(minutes=20)).isoformat(), "name": "Test event"}]
         self.assertTrue(macro_signal_guard("EURUSD", events, now, now)[0])
-        later = now + timedelta(hours=2)\n        self.assertFalse(macro_signal_guard("EURUSD", events, later, later)[0])
+        later = now + timedelta(hours=2)
+        self.assertFalse(macro_signal_guard("EURUSD", events, later, later)[0])
 
     def test_macro_guard_does_not_block_unrelated_currency(self):
         from scripts.forex_alerts import macro_signal_guard
