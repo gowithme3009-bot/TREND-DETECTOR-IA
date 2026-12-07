@@ -188,11 +188,10 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction, require_vis
     gaps = [m - r for m, r in zip(macd_norm, rsi_norm)]
     last_gaps = gaps[-3:]
     same_side = all(gap != 0 and (gap > 0) == (last_gaps[0] > 0) for gap in last_gaps)
-    visible_gap = abs(last_gaps[-1]) >= 0.08
-    tolerance = 1e-9
-    gap_not_closing = (
-        abs(last_gaps[2]) + tolerance >= abs(last_gaps[1])
-        and abs(last_gaps[1]) + tolerance >= abs(last_gaps[0])
+    visible_gap = all(abs(gap) >= 0.08 for gap in last_gaps)
+    gap_stable = all(
+        abs(last_gaps[index] - last_gaps[index - 1]) <= 0.08
+        for index in (1, 2)
     )
     macd_slopes = [macd_norm[-2] - macd_norm[-3], macd_norm[-1] - macd_norm[-2]]
     rsi_slopes = [rsi_norm[-2] - rsi_norm[-3], rsi_norm[-1] - rsi_norm[-2]]
@@ -202,7 +201,7 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction, require_vis
         and abs(macd_slope - rsi_slope) <= 0.35 * max(abs(macd_slope), abs(rsi_slope))
         for macd_slope, rsi_slope in zip(macd_slopes, rsi_slopes)
     )
-    return parallel and (not require_visible_gap or (same_side and visible_gap and gap_not_closing))
+    return parallel and (not require_visible_gap or (same_side and visible_gap and gap_stable))
 
 def confirm_candle_pattern(bars, direction):
     """Modèles validés à 4 ou 5 bougies, mèches presque alignées comme le dessin."""
