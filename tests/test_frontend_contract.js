@@ -12,7 +12,7 @@ const expected = {
   'USD/CAD': 'USDCAD',
   'NZD/USD': 'NZDUSD'
 };
-const pairsMatch = app.match(/const pairs=(\{[^\n]+?\}),history=\[\];/);
+const pairsMatch = app.match(/const pairs=(\{[^\n]+?\});/);
 assert(pairsMatch, 'La liste centrale des paires doit exister');
 const pairs = vm.runInNewContext('(' + pairsMatch[1] + ')');
 assert.deepEqual({ ...pairs }, expected, 'Le scan et les cotations doivent utiliser exactement les 7 paires Forex');
@@ -26,6 +26,22 @@ assert.match(app, /const MARKET_WATCH=Object\.entries\(pairs\);/, 'Les cotations
 assert.match(app, /function fetchJsonDedup\(/, 'Les réponses OHLC identiques doivent être mutualisées');
 assert.match(app, /const MAX_HTTP_CONCURRENCY=5/, 'Les requêtes navigateur doivent être limitées');
 assert.match(app, /fetchMonitorTimeframe\(symbol,'5m',300000,500\)/, 'Le scan et la surveillance doivent partager le même historique M5');
+
+const parallelStart = app.indexOf('function normalizedMacdRsiParallel(');
+const parallelEnd = app.indexOf('\nfunction confirmCandlePattern', parallelStart);
+assert(parallelStart >= 0 && parallelEnd > parallelStart, 'Le contrôle du parallélisme RSI/MACD doit exister');
+const normalizedParallel = vm.runInNewContext(
+  app.slice(parallelStart, parallelEnd) + '\nnormalizedMacdRsiParallel',
+  { avg: values => values.reduce((sum, value) => sum + value, 0) / values.length }
+);
+const parallelMacd = [0.3694, 1.1834, 2.7071, 3.6230, 4.6876];
+const parallelRsi = [12, 20, 24, 28, 32];
+assert.equal(normalizedParallel(parallelMacd, parallelRsi, 'HAUSSIÈRE'), true);
+assert.equal(normalizedParallel(parallelMacd.slice(0, 4), parallelRsi.slice(0, 4), 'HAUSSIÈRE'), false,
+  'Quatre points ne suffisent pas à confirmer un écart stable');
+assert.equal(normalizedParallel(parallelMacd.slice(0, 3), parallelRsi.slice(0, 3), 'HAUSSIÈRE'), false,
+  'Trois points ne suffisent pas à confirmer un écart stable');
+assert.equal(normalizedParallel(parallelMacd.map(value => -value), parallelRsi.map(value => 100 - value), 'BAISSIÈRE'), true);
 
 const monitorStart = app.indexOf('function monitorConditions(');
 const monitorEnd = app.indexOf('\nasync function monitorOnePair', monitorStart);
@@ -60,6 +76,8 @@ assert.match(app, /result\.extreme_bullish=last<30&&parallelUp&&bullishCandles/,
 assert.match(app, /'zone_30_50_HAUSSIÈRE':c\.zone_bullish_30_50/, 'Le reset des épisodes doit utiliser les identifiants exacts de la zone 30–50');
 assert.match(app, /'zone_50_70_BAISSIÈRE':c\.zone_bearish_50_70/, 'Le reset des épisodes doit utiliser les identifiants exacts de la zone 50–70');
 assert.match(app, /function diagnosePair\(/, 'Chaque paire doit afficher un diagnostic des conditions manquantes');
-assert.match(app, /const candleBased=true/, 'Toutes les prédictions doivent conserver le modèle de 4 ou 5 bougies');
+assert.match(app, /const modelBars=confirmCandlePattern\(bars\.slice\(-4\),signalDirection\)\?bars\.slice\(-4\):bars\.slice\(-5\)/, 'Toutes les prédictions doivent conserver le modèle de 4 ou 5 bougies');
+assert.doesNotMatch(app, /function (side|atr|wilson|test|displayTest)\(/, 'Le backtest masqué et son code mort doivent être supprimés');
+assert.doesNotMatch(app, /history=\[\]/, 'L’ancien historique vide ne doit plus coexister avec le véritable historique');
 
 console.log('Contrat frontend validé : 7 paires exactes, listes synchronisées et requêtes mutualisées.');
