@@ -3,14 +3,13 @@ from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
-from scripts.forex_alerts import PAIR_CURRENCIES, SYMBOLS, active_prediction_conditions, active_signal_rules, candidate_confirmation_status, candidate_result, confirm_candle_pattern, detect_conditions, higher_timeframe_agreement, is_forex_weekend, normalized_macd_rsi_parallel, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
+from scripts.forex_alerts import SYMBOLS, active_prediction_conditions, active_signal_rules, candidate_confirmation_status, candidate_result, confirm_candle_pattern, detect_conditions, higher_timeframe_agreement, is_forex_weekend, normalized_macd_rsi_parallel, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
 
 
 class TestSevenForexPairs(unittest.TestCase):
     def test_only_the_seven_requested_forex_pairs_are_monitored(self):
         expected = {"EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCHF", "USDCAD", "NZDUSD"}
         self.assertEqual(set(SYMBOLS), expected)
-        self.assertEqual(set(PAIR_CURRENCIES), expected)
         self.assertEqual(len(SYMBOLS), 7)
 
 
@@ -282,7 +281,16 @@ class TestCanonicalStrategyParity(unittest.TestCase):
         self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
 
     def test_normalized_macd_rsi_parallel_matches_shared_rule(self):
-        self.assertTrue(normalized_macd_rsi_parallel([1, 2, 3], [20, 40, 60], "HAUSSIÈRE"))
+        macd = [0.3694, 1.1834, 2.7071, 3.6230, 4.6876]
+        rsi_values = [12, 20, 24, 28, 32]
+        self.assertTrue(normalized_macd_rsi_parallel(macd, rsi_values, "HAUSSIÈRE"))
+        self.assertFalse(normalized_macd_rsi_parallel(macd[:4], rsi_values[:4], "HAUSSIÈRE"))
+        self.assertFalse(normalized_macd_rsi_parallel(macd[:3], rsi_values[:3], "HAUSSIÈRE"))
+        self.assertTrue(
+            normalized_macd_rsi_parallel(
+                [-value for value in macd], [100-value for value in rsi_values], "BAISSIÈRE"
+            )
+        )
         self.assertFalse(normalized_macd_rsi_parallel([1, 2, 1], [20, 40, 60], "HAUSSIÈRE"))
 
     def test_active_strategy_uses_rsi_macd_parallelism_even_when_signal_line_disagrees(self):
@@ -290,18 +298,18 @@ class TestCanonicalStrategyParity(unittest.TestCase):
             self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
             self._bar(11, 11.1), self._bar(11.1, 11.2),
         ]
-        result = detect_conditions([-0.3, -0.2, -0.1, 0.0], [20, 24, 28, 32],
-                                   [0.0, 0.1, 0.2, 0.15], bars)
+        result = detect_conditions([0.3694, 1.1834, 2.7071, 3.6230, 4.6876], [12, 20, 24, 28, 32],
+                                   [0.0, 0.1, 0.2, 0.15, 0.18], bars)
         self.assertTrue(result["bullish_30_70"])
 
     def test_strategy_signals_require_full_pattern_and_rsi_cross(self):
-        macd = [-0.3, -0.2, -0.1, 0.0]
-        rsi_values = [20, 24, 28, 32]
+        macd = [0.3694, 1.1834, 2.7071, 3.6230, 4.6876]
+        rsi_values = [12, 20, 24, 28, 32]
         bars = [
             self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
             self._bar(11, 11.1), self._bar(11.1, 11.2),
         ]
-        result = detect_conditions(macd, rsi_values, [0, 0.1, 0.2, 0.3], bars)
+        result = detect_conditions(macd, rsi_values, [0, 0.1, 0.2, 0.3, 0.4], bars)
         self.assertTrue(result["bullish_30_70"])
         self.assertFalse(result["bearish_30_70"])
 
@@ -378,28 +386,28 @@ class TestForexAlertConditions(unittest.TestCase):
         self.assertFalse(detect_conditions(main, [72, 73, 74], signal, bars)["zone_bullish"])
 
     def test_parallel_macd_rsi_extremes_also_require_validated_candle_model(self):
-        main_down, signal_down = [4, 3, 2, 1], [5, 4, 3, 2]
+        main_down, signal_down = [-0.9123, -1.9118, -3.4938, -4.4742, -5.3166], [-1, -2, -3, -4, -5]
         bars_down = [
             {"open": 1.10, "high": 1.30, "low": 1.09, "close": 1.20},
             {"open": 1.20, "high": 1.30, "low": 1.00, "close": 1.05},
             {"open": 1.05, "high": 1.06, "low": 0.99, "close": 1.00},
             {"open": 1.00, "high": 1.01, "low": 0.94, "close": 0.95},
         ]
-        no_pattern = detect_conditions(main_down, [80, 77, 74, 71], signal_down, bars_down[:3])
+        no_pattern = detect_conditions(main_down, [90, 82, 78, 74, 71], signal_down, bars_down[:3])
         self.assertFalse(no_pattern["extreme_bearish"], "Trois bougies ne suffisent pas pour une prédiction extrême")
-        bearish = detect_conditions(main_down, [80, 77, 74, 71], signal_down, bars_down)
+        bearish = detect_conditions(main_down, [90, 82, 78, 74, 71], signal_down, bars_down)
         self.assertTrue(bearish["parallel_bearish"])
         self.assertTrue(bearish["bearish_pattern"])
         self.assertTrue(bearish["extreme_bearish"])
 
-        main_up, signal_up = [1, 2, 3, 4], [0, 1, 2, 3]
+        main_up, signal_up = [0.9123, 1.9118, 3.4938, 4.4742, 5.3166], [0, 1, 2, 3, 4]
         bars_up = [
             {"open": 1.20, "high": 1.21, "low": 1.00, "close": 1.10},
             {"open": 1.10, "high": 1.26, "low": 1.00, "close": 1.25},
             {"open": 1.25, "high": 1.31, "low": 1.24, "close": 1.30},
             {"open": 1.30, "high": 1.36, "low": 1.29, "close": 1.35},
         ]
-        bullish = detect_conditions(main_up, [20, 23, 26, 29], signal_up, bars_up)
+        bullish = detect_conditions(main_up, [10, 18, 22, 26, 29], signal_up, bars_up)
         self.assertTrue(bullish["parallel_bullish"])
         self.assertTrue(bullish["bullish_pattern"])
         self.assertTrue(bullish["extreme_bullish"])
