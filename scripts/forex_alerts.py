@@ -228,18 +228,20 @@ def confirm_candle_pattern(bars, direction):
         return difference <= tolerance
 
     def contiguous(candidate):
-        # Les tests unitaires sans horodatage restent neutres ; en production, une séquence datée
-        # doit impérativement être composée de bougies M5 consécutives.
-        if not all(isinstance(bar.get("openTime"), str) for bar in candidate):
+        # Les tests synthétiques sans aucune date restent neutres ; une séquence partiellement datée est refusée.
+        raw_times = [bar.get("openTime") for bar in candidate]
+        if all(value in (None, "") for value in raw_times):
             return True
+        if not all(isinstance(value, str) and value for value in raw_times):
+            return False
         try:
-            stamps = [
-                datetime.fromisoformat(bar["openTime"].replace("Z", "+00:00")).astimezone(timezone.utc).timestamp()
-                for bar in candidate
-            ]
+            parsed = [datetime.fromisoformat(value.replace("Z", "+00:00")) for value in raw_times]
+            if any(value.tzinfo is None for value in parsed):
+                return False
+            stamps = [value.astimezone(timezone.utc).timestamp() for value in parsed]
         except (ValueError, TypeError):
             return False
-        return all(round(stamps[i] - stamps[i - 1]) == 300 for i in range(1, len(stamps)))
+        return all(stamps[i] - stamps[i - 1] == 300 for i in range(1, len(stamps)))
 
     if len(bars) >= 4:
         a, b, c, d = bars[-4:]
