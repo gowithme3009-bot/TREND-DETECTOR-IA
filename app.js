@@ -314,7 +314,7 @@ $('export-history')?.addEventListener('click',()=>{
 $('analyze').addEventListener('click',()=>analyze(true));$('clear').addEventListener('click',()=>{history.length=0;render();});
 // Après le premier chargement manuel, réactualiser les données et recalculer les indicateurs toutes les 5 minutes.
 autoRefreshEnabled=true;
-// Le premier scan des 8 instruments démarre automatiquement à l'ouverture du laboratoire.
+// Le premier scan des 7 paires Forex démarre automatiquement à l'ouverture du laboratoire.
 window.addEventListener('load',()=>analyze(),{once:true});
 
 // --- Stratégie MACD + RSI synchronisée avec le détecteur GitHub ---
@@ -323,7 +323,7 @@ const monitorPairs = {
   'USD/JPY':'USDJPY','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD'
 };
 const MONITOR_STATE_KEY='trend-detector-monitor-state-v1';
-function loadMonitorPairs(){try{const saved=JSON.parse(localStorage.getItem(MONITOR_STATE_KEY)||'{}');return saved&&saved.pairs&&typeof saved.pairs==='object'?saved.pairs:{ };}catch(e){return {};}}
+function loadMonitorPairs(){try{const saved=JSON.parse(localStorage.getItem(MONITOR_STATE_KEY)||'{}');const pairs=saved&&saved.pairs&&typeof saved.pairs==='object'?saved.pairs:{};delete pairs['XAU/USD'];return pairs;}catch(e){return {};}}
 function persistMonitorPairs(){try{localStorage.setItem(MONITOR_STATE_KEY,JSON.stringify({pairs:monitorState.pairs}));}catch(e){monitorStatus('Surveillance active · mémoire locale indisponible : les doublons peuvent réapparaître après fermeture.');}}
 const monitorState = {timer:null,active:false,pairs:loadMonitorPairs()};
 function monitorStatus(message){$('monitor-status').textContent=message;}
