@@ -6,7 +6,20 @@ function releaseHttpSlot(){if(httpWaiters.length){httpWaiters.shift()();return;}
 async function fetchWithTimeout(url,options={},timeoutMs=20000){await acquireHttpSlot();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal});}catch(error){if(controller.signal.aborted)throw new Error('Délai de réponse dépassé (20 s) · réessayez');throw error;}finally{clearTimeout(timer);releaseHttpSlot();}}
 async function fetchJsonDedup(url,options={},timeoutMs=20000){const key=(options.method||'GET')+' '+url;if(inflightJsonRequests.has(key))return inflightJsonRequests.get(key);const request=(async()=>{const response=await fetchWithTimeout(url,options,timeoutMs);const data=await response.json();return {response,data};})();inflightJsonRequests.set(key,request);try{return await request;}finally{if(inflightJsonRequests.get(key)===request)inflightJsonRequests.delete(key);}}
 function validateRecentM5Continuity(bars,count=3){if(!Array.isArray(bars)||bars.length<count)throw new Error('Historique M5 insuffisant pour contrôler la continuité');const stamps=bars.slice(-count).map(x=>new Date(x.time).getTime());if(stamps.some(x=>!Number.isFinite(x)))throw new Error('Horodatage M5 invalide');for(let i=1;i<stamps.length;i++)if(stamps[i]-stamps[i-1]!==300000)throw new Error('Bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation');return stamps;}
-function isValidOHLCBar(q){if(!q||!Number.isFinite(new Date(q.openTime).getTime()))return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
+function parseOHLCOpenTime(value){if(typeof value!=='string'||!/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(value))return null;const stamp=Date.parse(value);return Number.isFinite(stamp)?stamp:null;}
+function isValidOHLCBar(q){if(!q||parseOHLCOpenTime(q.openTime)===null)return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
+function prepareClosedM5Bars(raw){
+ if(!Array.isArray(raw))throw Error('Format OHLC invalide');
+ if(raw.some(q=>!q||typeof q!=='object'||Array.isArray(q)))throw Error('Entrée OHLC invalide · analyse refusée');
+ const closed=raw.filter(q=>q.isOpen===false);
+ const invalidIndex=closed.findIndex(q=>!isValidOHLCBar(q));
+ if(invalidIndex>=0)throw Error('Bougie OHLC clôturée invalide à l’index '+invalidIndex+' · analyse refusée');
+ const bars=closed.map(q=>({time:q.openTime,open:Number(q.open),high:Number(q.high),low:Number(q.low),close:Number(q.close)}));
+ bars.sort((a,b)=>parseOHLCOpenTime(a.time)-parseOHLCOpenTime(b.time));
+ const stamps=bars.map(q=>parseOHLCOpenTime(q.time));
+ if(new Set(stamps).size!==stamps.length)throw Error('Bougies M5 dupliquées · analyse refusée');
+ return bars;
+}
 const avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
 const REFRESH_MS=5*60*1000,M5_CLOSE_GRACE_MS=7000;
 // Horaires Forex basés sur New York (17:00 vendredi -> 17:00 dimanche),
@@ -38,10 +51,7 @@ async function analyze(manual=false){
    try{
     const {response,data}=await fetchJsonDedup(API+'/'+symbol+'/ohlc?interval=5m&limit=500',{cache:'no-store'});
     if(!response.ok)throw Error('HTTP '+response.status);
-    if(!Array.isArray(data.bars))throw Error('Format OHLC invalide');
-    const b=data.bars.filter(q=>!q.isOpen&&isValidOHLCBar(q)).map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close})).sort((a,c)=>new Date(a.time)-new Date(c.time));
-    const uniqueTimes=new Set(b.map(q=>new Date(q.time).getTime()));
-    if(uniqueTimes.size!==b.length)throw Error('Bougies M5 dupliquées · analyse refusée');
+    const b=prepareClosedM5Bars(data.bars);
     if(b.length<230)throw Error('Historique insuffisant');
     const latestCloseTime=new Date(b[b.length-1].time).getTime()+300000;
     if(!Number.isFinite(latestCloseTime))throw Error('Horodatage de bougie M5 invalide');
