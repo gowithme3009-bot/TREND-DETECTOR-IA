@@ -377,17 +377,31 @@ class TestForexAlertConditions(unittest.TestCase):
         ]
         self.assertFalse(detect_conditions(main, [72, 73, 74], signal, bars)["zone_bullish"])
 
-    def test_parallel_macd_rsi_extremes_activate_matching_rules(self):
-        main_down, signal_down = [3, 2, 1], [4, 3, 2]
-        bars_down = [{"open": 1.1, "close": 1.2}, {"open": 1.2, "close": 1.05}, {"open": 1.05, "close": 1.0}]
-        bearish = detect_conditions(main_down, [76, 74, 72], signal_down, bars_down)
+    def test_parallel_macd_rsi_extremes_also_require_validated_candle_model(self):
+        main_down, signal_down = [4, 3, 2, 1], [5, 4, 3, 2]
+        bars_down = [
+            {"open": 1.10, "high": 1.30, "low": 1.09, "close": 1.20},
+            {"open": 1.20, "high": 1.30, "low": 1.00, "close": 1.05},
+            {"open": 1.05, "high": 1.06, "low": 0.99, "close": 1.00},
+            {"open": 1.00, "high": 1.01, "low": 0.94, "close": 0.95},
+        ]
+        no_pattern = detect_conditions(main_down, [80, 77, 74, 72], signal_down, bars_down[:3])
+        self.assertFalse(no_pattern["extreme_bearish"], "Trois bougies ne suffisent pas pour une prédiction extrême")
+        bearish = detect_conditions(main_down, [80, 77, 74, 72], signal_down, bars_down)
         self.assertTrue(bearish["parallel_bearish"])
+        self.assertTrue(bearish["bearish_pattern"])
         self.assertTrue(bearish["extreme_bearish"])
 
-        main_up, signal_up = [1, 2, 3], [0, 1, 2]
-        bars_up = [{"open": 1.2, "close": 1.1}, {"open": 1.1, "close": 1.25}, {"open": 1.25, "close": 1.3}]
-        bullish = detect_conditions(main_up, [24, 26, 28], signal_up, bars_up)
+        main_up, signal_up = [1, 2, 3, 4], [0, 1, 2, 3]
+        bars_up = [
+            {"open": 1.20, "high": 1.21, "low": 1.00, "close": 1.10},
+            {"open": 1.10, "high": 1.26, "low": 1.00, "close": 1.25},
+            {"open": 1.25, "high": 1.31, "low": 1.24, "close": 1.30},
+            {"open": 1.30, "high": 1.36, "low": 1.29, "close": 1.35},
+        ]
+        bullish = detect_conditions(main_up, [20, 23, 26, 28], signal_up, bars_up)
         self.assertTrue(bullish["parallel_bullish"])
+        self.assertTrue(bullish["bullish_pattern"])
         self.assertTrue(bullish["extreme_bullish"])
 
     def test_zone_pattern_rejects_first_green_not_longer_than_previous_red(self):
