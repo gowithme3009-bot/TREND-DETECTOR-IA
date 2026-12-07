@@ -3,8 +3,15 @@ from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
-from scripts.forex_alerts import active_prediction_conditions, candidate_confirmation_status, candidate_result, confirm_candle_pattern, detect_conditions, higher_timeframe_agreement, is_forex_weekend, normalized_macd_rsi_parallel, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
+from scripts.forex_alerts import PAIR_CURRENCIES, SYMBOLS, active_prediction_conditions, candidate_confirmation_status, candidate_result, confirm_candle_pattern, detect_conditions, higher_timeframe_agreement, is_forex_weekend, normalized_macd_rsi_parallel, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
 
+
+class TestSevenForexPairs(unittest.TestCase):
+    def test_only_the_seven_requested_forex_pairs_are_monitored(self):
+        expected = {"EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCHF", "USDCAD", "NZDUSD"}
+        self.assertEqual(set(SYMBOLS), expected)
+        self.assertEqual(set(PAIR_CURRENCIES), expected)
+        self.assertEqual(len(SYMBOLS), 7)
 
 
 class TestHigherTimeframeAgreement(unittest.TestCase):
