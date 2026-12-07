@@ -1,6 +1,10 @@
 const $=id=>document.getElementById(id),API='https://biquote.io/api';
 const pairs={'EUR/USD':'EURUSD','GBP/USD':'GBPUSD','USD/JPY':'USDJPY','AUD/USD':'AUDUSD','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD'},history=[];
-async function fetchWithTimeout(url,options={},timeoutMs=20000){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal});}catch(error){if(controller.signal.aborted)throw new Error('Délai de réponse dépassé (20 s) · réessayez');throw error;}finally{clearTimeout(timer);}}
+const MAX_HTTP_CONCURRENCY=5,httpWaiters=[],inflightJsonRequests=new Map();let activeHttpRequests=0;
+async function acquireHttpSlot(){if(activeHttpRequests<MAX_HTTP_CONCURRENCY){activeHttpRequests++;return;}await new Promise(resolve=>httpWaiters.push(resolve));}
+function releaseHttpSlot(){if(httpWaiters.length){httpWaiters.shift()();return;}activeHttpRequests=Math.max(0,activeHttpRequests-1);}
+async function fetchWithTimeout(url,options={},timeoutMs=20000){await acquireHttpSlot();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal});}catch(error){if(controller.signal.aborted)throw new Error('Délai de réponse dépassé (20 s) · réessayez');throw error;}finally{clearTimeout(timer);releaseHttpSlot();}}
+async function fetchJsonDedup(url,options={},timeoutMs=20000){const key=(options.method||'GET')+' '+url;if(inflightJsonRequests.has(key))return inflightJsonRequests.get(key);const request=(async()=>{const response=await fetchWithTimeout(url,options,timeoutMs);const data=await response.json();return {response,data};})();inflightJsonRequests.set(key,request);try{return await request;}finally{if(inflightJsonRequests.get(key)===request)inflightJsonRequests.delete(key);}}
 function validateRecentM5Continuity(bars,count=3){if(!Array.isArray(bars)||bars.length<count)throw new Error('Historique M5 insuffisant pour contrôler la continuité');const stamps=bars.slice(-count).map(x=>new Date(x.time).getTime());if(stamps.some(x=>!Number.isFinite(x)))throw new Error('Horodatage M5 invalide');for(let i=1;i<stamps.length;i++)if(stamps[i]-stamps[i-1]!==300000)throw new Error('Bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation');return stamps;}
 function isValidOHLCBar(q){if(!q||!Number.isFinite(new Date(q.openTime).getTime()))return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
 const pip=p=>p.includes('JPY') ? .01 : .0001,avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
@@ -37,9 +41,9 @@ async function analyze(manual=false){
  try{
   const scans=await Promise.all(Object.entries(pairs).map(async([pair,symbol])=>{
    try{
-    const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval=5m&limit=500',{cache:'no-store'});
+    const {response,data}=await fetchJsonDedup(API+'/'+symbol+'/ohlc?interval=5m&limit=500',{cache:'no-store'});
     if(!response.ok)throw Error('HTTP '+response.status);
-    const data=await response.json();if(!Array.isArray(data.bars))throw Error('Format OHLC invalide');
+    if(!Array.isArray(data.bars))throw Error('Format OHLC invalide');
     const b=data.bars.filter(q=>!q.isOpen&&isValidOHLCBar(q)).map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close})).sort((a,c)=>new Date(a.time)-new Date(c.time));
     const uniqueTimes=new Set(b.map(q=>new Date(q.time).getTime()));
     if(uniqueTimes.size!==b.length)throw Error('Bougies M5 dupliquées · analyse refusée');
@@ -348,10 +352,10 @@ function timeframeBias(bars){
  const down=e20[i]<e50[i]&&bars[i].close<e20[i]&&rv[i]<=50;
  return {direction:up?'HAUSSIÈRE':down?'BAISSIÈRE':'NEUTRE',rsi:rv[i],close:bars[i].close};
 }
-async function fetchMonitorTimeframe(symbol,interval,stepMs){
- const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval='+interval+'&limit=220',{cache:'no-store'});
+async function fetchMonitorTimeframe(symbol,interval,stepMs,limit=220){
+ const {response,data}=await fetchJsonDedup(API+'/'+symbol+'/ohlc?interval='+interval+'&limit='+limit,{cache:'no-store'});
  if(!response.ok)throw new Error(interval+' HTTP '+response.status);
- const data=await response.json();if(!Array.isArray(data.bars))throw new Error(interval+' : format OHLC invalide');
+ if(!Array.isArray(data.bars))throw new Error(interval+' : format OHLC invalide');
  const bars=data.bars.filter(q=>q.isOpen===false&&isValidOHLCBar(q))
   .map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close}))
   .sort((a,b)=>new Date(a.time)-new Date(b.time));
@@ -447,7 +451,7 @@ function monitorConditions(macdMain,macdSignal,r,bars=[]){
  return result;
 }
 async function monitorOnePair(label,symbol){
- const bars=await fetchMonitorTimeframe(symbol,'5m',300000);
+ const bars=await fetchMonitorTimeframe(symbol,'5m',300000,500);
  const [m15Result,h1Result]=await Promise.allSettled([
   fetchMonitorTimeframe(symbol,'15m',900000),fetchMonitorTimeframe(symbol,'1h',3600000)
  ]);
@@ -635,9 +639,9 @@ async function loadMarketVariation(){
  try{
   const rows=await Promise.all(MARKET_WATCH.map(async([pair,symbol])=>{
    try{
-    const response=await fetchWithTimeout(API+'/'+symbol+'?allowStale=false',{cache:'no-store'},15000);
+    const {response,data:q}=await fetchJsonDedup(API+'/'+symbol+'?allowStale=false',{cache:'no-store'},15000);
     if(!response.ok)throw new Error(response.status===404?'Cours indisponible ou âgé de plus de 5 minutes':'HTTP '+response.status);
-    const q=await response.json(),stamp=Date.parse(q.timestamp||'');
+    const stamp=Date.parse(q.timestamp||'');
     if(!Number.isFinite(Number(q.mid))||Number(q.mid)<=0)throw new Error('Cours invalide');
     if(!Number.isFinite(stamp))throw new Error('Horodatage de cotation absent ou invalide');
     const ageSeconds=(Date.now()-stamp)/1000;
@@ -657,5 +661,5 @@ async function loadMarketVariation(){
 }
 // Calendrier économique supprimé : aucun démarrage de module macro.
 
-function startMarketModules(){ $('refresh-market')?.addEventListener('click',loadMarketVariation); loadMarketVariation(); setInterval(()=>{if(!document.hidden)loadMarketVariation();},MARKET_REFRESH_MS); }
+function startMarketModules(){ $('refresh-market')?.addEventListener('click',loadMarketVariation); setTimeout(()=>{if(!document.hidden)loadMarketVariation();},12000); setInterval(()=>{if(!document.hidden)loadMarketVariation();},MARKET_REFRESH_MS); }
 window.addEventListener('load',startMarketModules,{once:true});
