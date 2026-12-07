@@ -678,6 +678,20 @@ class TestStrategyQualityScore(unittest.TestCase):
         self.assertEqual(set(result["breakdown"]), {"macd", "rsi", "bougies", "contexte", "volatilite"})
         self.assertEqual(result["breakdown"]["contexte"], 20)
 
+
+    def test_extreme_atr_percentile_blocks_candidate(self):
+        from scripts.forex_alerts import atr_volatility_score, strategy_quality_score
+        bars = []
+        for index in range(60):
+            close = 1.0 + index * 0.0001
+            spread = 0.0001 if index < 58 else 0.02
+            bars.append({"open": close, "high": close + spread, "low": close - spread, "close": close})
+        atr_score, percentile = atr_volatility_score(bars)
+        self.assertEqual(atr_score, 0)
+        self.assertGreater(percentile, 90)
+        result = strategy_quality_score([1, 2, 3, 4, 5], [20, 25, 30, 35, 40], bars, "HAUSSIÈRE", 20)
+        self.assertFalse(result["accepted"])
+
     def test_opposite_direction_cannot_receive_directional_momentum_points(self):
         from scripts.forex_alerts import strategy_quality_score
         bars = [
