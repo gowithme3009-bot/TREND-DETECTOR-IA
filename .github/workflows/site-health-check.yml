@@ -38,22 +38,26 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://gowithme3009-bot.github.io/TREND-DETECTOR-IA"
-          curl --fail --silent --show-error --location "$BASE/app.js" -o app.js
+          curl --fail --silent --show-error --location "$BASE/app.js?v=seven-pairs-20261207d" -o app.js
           curl --fail --silent --show-error --location "$BASE/styles.css" -o styles.css
+          grep -q 'app.js?v=seven-pairs-20261207d' laboratoire.html
           node --check app.js
+          node tests/test_frontend_contract.js
           node tests/test_strategy_candles.js
+          python3 -m unittest discover -s tests -v
           test -s styles.css
-          echo "JavaScript, tests des deux modèles de bougies et CSS accessibles."
+          echo "JavaScript publié, sept paires, stratégies, tests Python et CSS vérifiés."
 
-      - name: Vérifier la fraîcheur et la continuité M5, M15 et H1 sur les 8 instruments
+      - name: Vérifier la fraîcheur et la continuité M5, M15 et H1 sur les 7 paires Forex
         run: |
           python3 - <<'PY'
           import json
           import urllib.request
           from datetime import datetime, timezone
+          from zoneinfo import ZoneInfo
 
           symbols = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD",
-                     "USDCHF", "USDCAD", "NZDUSD", "XAUUSD"]
+                     "USDCHF", "USDCAD", "NZDUSD"]
           intervals = [
               ("5m", 300_000, 900),
               ("15m", 900_000, 2_250),
@@ -63,13 +67,14 @@ jobs:
           now = now_dt.timestamp() * 1000
           failures = []
 
-          # Le Forex est normalement fermé du vendredi 22:00 UTC au dimanche 22:00 UTC.
-          # Pendant cette période, des OHLC anciennes sont attendues et ne signalent
-          # pas une panne de l'API : on conserve les contrôles du site et des stratégies.
+          # Utiliser l'heure de New York pour respecter automatiquement l'heure d'été/hiver.
+          # Le Forex ferme vendredi 17 h et rouvre dimanche 17 h, heure locale de New York.
+          market_time = now_dt.astimezone(ZoneInfo("America/New_York"))
+          market_minutes = market_time.hour * 60 + market_time.minute
           market_closed = (
-              now_dt.weekday() == 5
-              or (now_dt.weekday() == 6 and now_dt.hour < 22)
-              or (now_dt.weekday() == 4 and now_dt.hour >= 22)
+              market_time.weekday() == 5
+              or (market_time.weekday() == 4 and market_minutes >= 17 * 60)
+              or (market_time.weekday() == 6 and market_minutes < 17 * 60)
           )
           if market_closed:
               print(
@@ -117,8 +122,7 @@ jobs:
                               raise RuntimeError("Cohérence OHLC invalide")
 
                       gaps = [stamps[1] - stamps[0], stamps[2] - stamps[1]]
-                      allowed_gap = step_ms * 2 if symbol == "XAUUSD" and interval == "1h" else step_ms
-                      if any(gap < step_ms or gap > allowed_gap or gap % step_ms for gap in gaps):
+                      if any(gap != step_ms for gap in gaps):
                           raise RuntimeError("Bougies récentes discontinues")
 
                       close_time = stamps[-1] + step_ms
@@ -136,5 +140,5 @@ jobs:
           print("Contrôle UTC:", datetime.now(timezone.utc).isoformat())
           if failures:
               raise SystemExit("Contrôles en échec: " + "; ".join(failures))
-          print("Les 24 contrôles M5/M15/H1 ont réussi.")
+          print("Les 21 contrôles M5/M15/H1 des 7 paires Forex ont réussi.")
           PY
