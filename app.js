@@ -88,8 +88,8 @@ async function analyze(manual=false){
    const candleClose=!x.error?new Date(x.last.time).getTime()+300000:0,candleAge=!x.error?Math.max(0,Math.floor((Date.now()-candleClose)/60000)):null;
    const candleCloseUtc=!x.error?new Date(candleClose).toISOString().replace('T',' ').replace('.000Z',' UTC'):'';
    const rsiValue=!x.error&&x.x.r[x.i]!==null?x.x.r[x.i].toFixed(2):'—';
-   const qualityText=x.error?'Contrôle impossible':hasSignal?'Qualité '+(x.quality?.score??'—')+'/100 · '+(x.quality?.level||'non calculée'):'Clôture M5 confirmée · aucune règle complète';
-   const diagnostic=!x.error?diagnosePair(x.rules,x.x.r,x.i,x.m15,x.h1,x.higherFrameError):'';
+   const qualityText=x.error?'Contrôle impossible':x.quality&&!x.quality.accepted?'Score qualité '+x.quality.score+'/100 insuffisant · seuil 70/100':hasSignal?'Qualité '+(x.quality?.score??'—')+'/100 · '+(x.quality?.level||'non calculée'):'Clôture M5 confirmée · aucune règle complète';
+   const diagnostic=!x.error?(x.quality&&!x.quality.accepted?'Qualité technique insuffisante : '+x.quality.score+'/100 (minimum 70) · aucune prédiction créée':diagnosePair(x.rules,x.x.r,x.i,x.m15,x.h1,x.higherFrameError)):'';
    const extra=!x.error?(x.labels.length?'':' · '+diagnostic):'';
    return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):extra))+'</div><small class="detection-quality">'+qualityText+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small></article>';
   }).join('');
