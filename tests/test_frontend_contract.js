@@ -56,5 +56,10 @@ assert.equal(bearishZone.zone_bearish_30_50, true, 'Zone RSI 30–50 baissière 
 assert.equal(bearishZone.zone_bullish_30_50, false);
 assert.match(app, /c\.extreme_bullish&&higherFramesAgree/, 'La règle RSI extrême haussière exige M15/H1');
 assert.match(app, /c\.extreme_bearish&&higherFramesAgree/, 'La règle RSI extrême baissière exige M15/H1');
+assert.match(app, /result\.extreme_bullish=last<30&&parallelUp&&bullishCandles/, 'La règle extrême exige aussi le modèle de bougies');
+assert.match(app, /'zone_30_50_HAUSSIÈRE':c\.zone_bullish_30_50/, 'Le reset des épisodes doit utiliser les identifiants exacts de la zone 30–50');
+assert.match(app, /'zone_50_70_BAISSIÈRE':c\.zone_bearish_50_70/, 'Le reset des épisodes doit utiliser les identifiants exacts de la zone 50–70');
+assert.match(app, /function diagnosePair\(/, 'Chaque paire doit afficher un diagnostic des conditions manquantes');
+assert.match(app, /const candleBased=true/, 'Toutes les prédictions doivent conserver le modèle de 4 ou 5 bougies');
 
 console.log('Contrat frontend validé : 7 paires exactes, listes synchronisées et requêtes mutualisées.');
