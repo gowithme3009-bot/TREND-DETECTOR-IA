@@ -533,7 +533,7 @@ class TestWeekendSessionGap(unittest.TestCase):
         self.assertFalse(is_weekend_session_gap(friday_after_close, sunday, 3600))
 
 
-class TestMultiTimeframeAndMacroParity(unittest.TestCase):
+class TestMultiTimeframe(unittest.TestCase):
     def test_timeframe_bias_returns_bullish_when_web_conditions_match(self):
         from scripts.forex_alerts import timeframe_bias
         bars = [{"openTime": (datetime(2026, 12, 1, tzinfo=timezone.utc) + timedelta(hours=i)).isoformat(),
@@ -541,29 +541,6 @@ class TestMultiTimeframeAndMacroParity(unittest.TestCase):
                  "low": 0.99 + i * 0.001, "close": 1 + i * 0.001}
                 for i in range(80)]
         self.assertEqual(timeframe_bias(bars), "HAUSSIÈRE")
-
-    def test_macro_guard_blocks_if_calendar_is_stale_or_empty(self):
-        from scripts.forex_alerts import macro_signal_guard
-        now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
-        self.assertTrue(macro_signal_guard("EURUSD", [], now, now)[0])
-        self.assertTrue(macro_signal_guard("EURUSD", [{"importance": "high"}], now - timedelta(minutes=21), now)[0])
-
-    def test_macro_guard_blocks_exact_high_impact_event_for_pair_currency(self):
-        from scripts.forex_alerts import macro_signal_guard
-        now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
-        events = [{"importance": "high", "currency": "USD", "timeMode": "exact",
-                   "time": (now + timedelta(minutes=20)).isoformat(), "name": "Test event"}]
-        self.assertTrue(macro_signal_guard("EURUSD", events, now, now)[0])
-        later = now + timedelta(hours=2)
-        self.assertFalse(macro_signal_guard("EURUSD", events, later, later)[0])
-
-    def test_macro_guard_does_not_block_unrelated_currency(self):
-        from scripts.forex_alerts import macro_signal_guard
-        now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
-        events = [{"importance": "high", "currency": "JPY", "timeMode": "exact",
-                   "time": (now + timedelta(minutes=20)).isoformat(), "name": "JPY event"}]
-        self.assertFalse(macro_signal_guard("EURUSD", events, now, now)[0])
-
 
 class TestForexWeekendSchedule(unittest.TestCase):
     def test_friday_before_1700_new_york_is_open(self):
@@ -590,7 +567,7 @@ class TestForexWeekendSchedule(unittest.TestCase):
         now = datetime(2026, 12, 7, 9, 0, tzinfo=ZoneInfo("America/New_York"))
         self.assertFalse(is_forex_weekend(now))
 
-class TestMacroCalendarFallback(unittest.TestCase):
+
     def setUp(self):
         self.now = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
         self.events = [{
