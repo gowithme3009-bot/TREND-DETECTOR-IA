@@ -659,3 +659,35 @@ class TestSixSeparateRsiBands(unittest.TestCase):
         result = self._conditions([50, 46, 44, 42, 40], "BAISSIÈRE")
         self.assertTrue(result["zone_bearish_30_50"])
         self.assertFalse(result["zone_bearish_50_70"])
+
+
+
+class TestStrategyQualityScore(unittest.TestCase):
+    def test_score_is_bounded_and_has_explainable_components(self):
+        from scripts.forex_alerts import strategy_quality_score
+        bars = [
+            {"open": 1.1000, "high": 1.1010, "low": 1.0990, "close": 1.0995},
+            {"open": 1.0995, "high": 1.1010, "low": 1.0994, "close": 1.1008},
+            {"open": 1.1008, "high": 1.1020, "low": 1.1007, "close": 1.1017},
+            {"open": 1.1017, "high": 1.1030, "low": 1.1016, "close": 1.1027},
+            {"open": 1.1027, "high": 1.1040, "low": 1.1026, "close": 1.1037},
+        ]
+        result = strategy_quality_score([1, 2, 3, 4, 5], [20, 25, 30, 35, 40], bars, "HAUSSIÈRE", 20)
+        self.assertGreaterEqual(result["score"], 0)
+        self.assertLessEqual(result["score"], 100)
+        self.assertEqual(set(result["breakdown"]), {"macd", "rsi", "bougies", "contexte", "volatilite"})
+        self.assertEqual(result["breakdown"]["contexte"], 20)
+
+    def test_opposite_direction_cannot_receive_directional_momentum_points(self):
+        from scripts.forex_alerts import strategy_quality_score
+        bars = [
+            {"open": 1.10, "high": 1.11, "low": 1.09, "close": 1.105},
+            {"open": 1.105, "high": 1.12, "low": 1.10, "close": 1.115},
+            {"open": 1.115, "high": 1.13, "low": 1.11, "close": 1.125},
+            {"open": 1.125, "high": 1.14, "low": 1.12, "close": 1.135},
+            {"open": 1.135, "high": 1.15, "low": 1.13, "close": 1.145},
+        ]
+        result = strategy_quality_score([5, 4, 3, 2, 1], [60, 55, 50, 45, 40], bars, "HAUSSIÈRE", 0)
+        self.assertEqual(result["breakdown"]["macd"], 0)
+        self.assertEqual(result["breakdown"]["rsi"], 0)
+        self.assertFalse(result["accepted"])
