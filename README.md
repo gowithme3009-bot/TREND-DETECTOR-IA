@@ -55,8 +55,18 @@ Les anciennes règles et anciens résultats éventuellement conservés dans l'hi
 
 Le laboratoire web et le moniteur ntfy utilisent les chandeliers publics BiQuote. Le workflow de vérification Deriv interroge séparément le flux public Deriv : il vérifie la disponibilité de bougies M5, mais ne prouve pas à lui seul que les cours BiQuote, Deriv et MT5 sont identiques. Une comparaison RSI fiable exige les mêmes horodatages, les mêmes clôtures OHLC, la même profondeur historique et le même instant de calcul.
 
+## Backtest historique descriptif
+
+Un backtest séparé est disponible dans GitHub Actions : workflow **« Backtest descriptif Forex — sur demande et hebdomadaire »**. Il peut être lancé manuellement et s'exécute aussi chaque lundi. Le rapport est conservé comme artefact pendant 30 jours.
+
+- Le moteur rejoue les règles actives sur des bougies M5 clôturées, avec les filtres M15/H1 calculés uniquement à partir de bougies déjà clôturées à l'instant du signal.
+- Chaque résultat est mesuré à la clôture de la troisième bougie M5 suivant le signal, selon la même convention que l'historique du laboratoire.
+- Le rapport sépare les paires et les stratégies, compte les résultats gagnés/perdus/neutres et mesure le mouvement directionnel brut en pips.
+- Le taux affiché est descriptif et avant spread, commission et glissement. Il ne représente ni une probabilité de gain ni une rentabilité nette.
+- Si moins de 30 signaux sont évalués, le rapport indique explicitement que l'échantillon est insuffisant pour tirer une conclusion statistique.
+
 ## Limites
-Le laboratoire ne présente pas de backtest ni de taux de réussite calculé sur les cours. Les conditions techniques affichées ne constituent pas une probabilité de gain et ne garantissent aucun résultat futur. Les prix BiQuote peuvent différer de ceux d'un compte MT5 ou d'un autre fournisseur.
+Le tableau de bord ne transforme pas les scores techniques en probabilités. La profondeur historique publique de BiQuote limite la période disponible ; un échantillon court ne valide pas une stratégie. Les prix BiQuote peuvent différer de ceux d'un compte MT5 ou d'un autre fournisseur. Les résultats passés ne garantissent aucun résultat futur.
 
 La source biquote.io est externe, peut changer ou être indisponible. L'application affiche une erreur plutôt que de générer des cours fictifs si le chargement échoue. Contrôler la provenance, l'heure et la qualité des données.
 

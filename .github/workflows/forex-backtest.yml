@@ -1,0 +1,34 @@
+name: Backtest descriptif Forex — sur demande et hebdomadaire
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 6 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - "scripts/forex_backtest.py"
+      - "tests/test_forex_backtest.py"
+      - ".github/workflows/forex-backtest.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Vérifier les tests du backtest
+        run: python3 -m unittest discover -s tests -p 'test_forex_backtest.py' -v
+      - name: Rejouer les stratégies sur l'historique BiQuote
+        run: python3 -m scripts.forex_backtest > forex-backtest-report.json
+      - name: Publier le rapport historique
+        uses: actions/upload-artifact@v4
+        with:
+          name: forex-backtest-report
+          path: forex-backtest-report.json
+          if-no-files-found: error
+          retention-days: 30
