@@ -170,6 +170,7 @@ def run_pair(symbol, data, rr=1.2, horizon=12):
     m5, m15, h1 = (data[k] for k in ("M5", "M15", "H1"))
     closes = [float(b["close"]) for b in m5]
     fast, slow = ema(closes, 12), ema(closes, 26)
+    m5_ema20 = ema(closes, 20)
     macd = [None if fast[i] is None or slow[i] is None else fast[i] - slow[i] for i in range(len(closes))]
     rv, av = rsi(closes), atr(m5)
     m15_cache = {"pointer": -1, "seconds": 900, "closes": [float(b["close"]) for b in m15]}
@@ -191,7 +192,7 @@ def run_pair(symbol, data, rr=1.2, horizon=12):
             continue
         direction = b15
         # M5 continuation context; avoid chasing price far below/above EMA20.
-        e20 = ema(closes[:i + 1], 20)[-1]
+        e20 = m5_ema20[i]
         if e20 is None:
             continue
         if direction == "UP":
