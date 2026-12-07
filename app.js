@@ -58,7 +58,7 @@ async function analyze(manual=false){
     const mainBear=(rules.bearish_30_70||rules.extreme_bearish)&&higherBear;
     const secondaryBull=rules.zone_bullish_30_50||rules.zone_bullish_50_70;
     const secondaryBear=rules.zone_bearish_50_70||rules.zone_bearish_30_50;
-    const bull=mainBull||secondaryBull,bear=mainBear||secondaryBear,s=bull&&!bear?1:bear&&!bull?-1:0;
+    const bull=mainBull||secondaryBull,bear=mainBear||secondaryBear,s=resolveSignalDirection(bull,bear),conflict=bull&&bear;
     const signalDirection=s===1?'HAUSSIÈRE':s===-1?'BAISSIÈRE':'';
     const m5Bias=timeframeBias(b);
     const contextPoints=mainBull||mainBear?20:m5Bias.direction===signalDirection?20:m5Bias.direction==='NEUTRE'?10:0;
@@ -74,10 +74,10 @@ async function analyze(manual=false){
      rules.zone_bearish_50_70?'SECONDAIRE · RSI 50–70 en baisse · modèle 4/5 bougies M5':'',
      rules.zone_bearish_30_50?'SECONDAIRE · RSI 30–50 en baisse · modèle 4/5 bougies M5':''
     ].filter(Boolean);
-    if(!qualityAccepted)labels.length=0;
+    if(conflict||!qualityAccepted)labels.length=0;
     const mainWaiting=((rules.bullish_30_70||rules.extreme_bullish)&&!higherBull)||((rules.bearish_30_70||rules.extreme_bearish)&&!higherBear);
     const filterNote=mainWaiting?'Stratégie principale non confirmée par M15/H1'+(higherFrameError?' · '+higherFrameError:' · M15 '+m15.direction+' / H1 '+h1.direction):'';
-    return {pair,b,x,i,last,rules,s,labels,filterNote,m15,h1,higherFrameError,quality,error:null};
+    return {pair,b,x,i,last,rules,s,labels,filterNote,m15,h1,higherFrameError,quality,conflict,error:null};
    }catch(e){return {pair,error:e.message};}
    finally{completedPairs++;$('status').textContent='Analyse des '+total+' paires Forex · '+completedPairs+'/'+total+' terminée(s)…';}
   }));
@@ -88,7 +88,7 @@ async function analyze(manual=false){
    const candleClose=!x.error?new Date(x.last.time).getTime()+300000:0,candleAge=!x.error?Math.max(0,Math.floor((Date.now()-candleClose)/60000)):null;
    const candleCloseUtc=!x.error?new Date(candleClose).toISOString().replace('T',' ').replace('.000Z',' UTC'):'';
    const rsiValue=!x.error&&x.x.r[x.i]!==null?x.x.r[x.i].toFixed(2):'—';
-   const qualityText=x.error?'Contrôle impossible':x.quality&&!x.quality.accepted?'Score qualité '+x.quality.score+'/100 insuffisant · seuil 70/100':hasSignal?'Qualité '+(x.quality?.score??'—')+'/100 · '+(x.quality?.level||'non calculée'):'Clôture M5 confirmée · aucune règle complète';
+   const qualityText=x.error?'Contrôle impossible':x.conflict?'Conditions haussières et baissières contradictoires · signal refusé':x.quality&&!x.quality.accepted?'Score qualité '+x.quality.score+'/100 insuffisant · seuil 70/100':hasSignal?'Qualité '+(x.quality?.score??'—')+'/100 · '+(x.quality?.level||'non calculée'):'Clôture M5 confirmée · aucune règle complète';
    const diagnostic=!x.error?(x.quality&&!x.quality.accepted?'Qualité technique insuffisante : '+x.quality.score+'/100 (minimum 70) · aucune prédiction créée':diagnosePair(x.rules,x.x.r,x.i,x.m15,x.h1,x.higherFrameError)):'';
    const extra=!x.error?(x.labels.length?'':' · '+diagnostic):'';
    return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):extra))+'</div><small class="detection-quality">'+qualityText+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small></article>';
@@ -375,6 +375,7 @@ async function fetchMonitorTimeframe(symbol,interval,stepMs,limit=220){
  if(closeStamp-Date.now()>120000||age>stepMs/1000*2.5)throw new Error(interval+' : dernière clôture trop ancienne');
  return bars;
 }
+function resolveSignalDirection(bullish,bearish){return bullish===bearish?0:bullish?1:-1;}
 function multiTimeframeScore(h1,m15,m5){
  const direction=h1.direction!=='NEUTRE'?h1.direction:m15.direction!=='NEUTRE'?m15.direction:m5.direction;
  if(direction==='NEUTRE')return {direction,score:0,detail:'Aucune direction commune'};
