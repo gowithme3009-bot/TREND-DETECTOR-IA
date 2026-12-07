@@ -82,6 +82,15 @@ assert.doesNotMatch(app, /history=\[\]/, 'L’ancien historique vide ne doit plu
 assert.doesNotMatch(app, /function render\(\)|marketLoadedAt|xatr:x\.a\[i\]/, 'Les anciens affichages et calculs supprimés ne doivent plus être appelés');
 
 console.log('Contrat frontend validé : 7 paires exactes, listes synchronisées et requêtes mutualisées.');
+const directionStart=app.indexOf('function resolveSignalDirection(');
+const directionEnd=app.indexOf('\nfunction multiTimeframeScore',directionStart);
+assert(directionStart>=0&&directionEnd>directionStart,'La résolution des directions doit exister');
+const resolveDirection=vm.runInNewContext(app.slice(directionStart,directionEnd)+'\nresolveSignalDirection');
+assert.equal(resolveDirection(true,false),1,'Une direction haussière seule est conservée');
+assert.equal(resolveDirection(false,true),-1,'Une direction baissière seule est conservée');
+assert.equal(resolveDirection(true,true),0,'Deux directions opposées simultanées doivent être neutralisées');
+assert.equal(resolveDirection(false,false),0,'Aucune direction doit rester neutre');
+assert.match(app,/if\(conflict\|\|!qualityAccepted\)labels\.length=0/,'Les contradictions doivent empêcher toute détection affichée');
 
 const qualityStart=app.indexOf('function atrVolatilityScore(');
 const qualityEnd=app.indexOf('\nfunction diagnosePair(',qualityStart);
