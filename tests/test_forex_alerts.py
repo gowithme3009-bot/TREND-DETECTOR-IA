@@ -385,9 +385,9 @@ class TestForexAlertConditions(unittest.TestCase):
             {"open": 1.05, "high": 1.06, "low": 0.99, "close": 1.00},
             {"open": 1.00, "high": 1.01, "low": 0.94, "close": 0.95},
         ]
-        no_pattern = detect_conditions(main_down, [80, 77, 74, 72], signal_down, bars_down[:3])
+        no_pattern = detect_conditions(main_down, [80, 77, 74, 71], signal_down, bars_down[:3])
         self.assertFalse(no_pattern["extreme_bearish"], "Trois bougies ne suffisent pas pour une prédiction extrême")
-        bearish = detect_conditions(main_down, [80, 77, 74, 72], signal_down, bars_down)
+        bearish = detect_conditions(main_down, [80, 77, 74, 71], signal_down, bars_down)
         self.assertTrue(bearish["parallel_bearish"])
         self.assertTrue(bearish["bearish_pattern"])
         self.assertTrue(bearish["extreme_bearish"])
@@ -399,7 +399,7 @@ class TestForexAlertConditions(unittest.TestCase):
             {"open": 1.25, "high": 1.31, "low": 1.24, "close": 1.30},
             {"open": 1.30, "high": 1.36, "low": 1.29, "close": 1.35},
         ]
-        bullish = detect_conditions(main_up, [20, 23, 26, 28], signal_up, bars_up)
+        bullish = detect_conditions(main_up, [20, 23, 26, 29], signal_up, bars_up)
         self.assertTrue(bullish["parallel_bullish"])
         self.assertTrue(bullish["bullish_pattern"])
         self.assertTrue(bullish["extreme_bullish"])
