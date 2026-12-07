@@ -57,13 +57,17 @@ Le laboratoire web et le moniteur ntfy utilisent les chandeliers publics BiQuote
 
 ## Backtest historique descriptif
 
-Un backtest séparé est disponible dans GitHub Actions : workflow **« Backtest descriptif Forex — sur demande et hebdomadaire »**. Il peut être lancé manuellement et s'exécute aussi chaque lundi. Le rapport est conservé comme artefact pendant 30 jours.
+Deux backtests séparés sont disponibles dans GitHub Actions : workflow **« Backtest descriptif Forex — sur demande et hebdomadaire »**. Il peut être lancé manuellement et s'exécute aussi chaque lundi. Les rapports et l'export historique sont conservés comme artefacts pendant 30 jours.
 
 - Le moteur rejoue les règles actives sur des bougies M5 clôturées, avec les filtres M15/H1 calculés uniquement à partir de bougies déjà clôturées à l'instant du signal.
 - Chaque résultat est mesuré à la clôture de la troisième bougie M5 suivant le signal, selon la même convention que l'historique du laboratoire.
 - Le rapport sépare les paires et les stratégies, compte les résultats gagnés/perdus/neutres et mesure le mouvement directionnel brut en pips.
 - Le taux affiché est descriptif et avant spread, commission et glissement. Il ne représente ni une probabilité de gain ni une rentabilité nette.
 - Si moins de 30 signaux sont évalués, le rapport indique explicitement que l'échantillon est insuffisant pour tirer une conclusion statistique.
+- Le premier rapport utilise BiQuote, la source du laboratoire en direct.
+- Le second télécharge séparément quatre pages d'historique public Deriv en M5, M15 et H1 pour chacune des sept paires, puis rejoue les mêmes règles. Les flux ne sont jamais fusionnés.
+- Le backtest Deriv exige que le signal et les trois bougies M5 d'évaluation soient consécutifs. Les séquences traversant une fermeture de marché ou une lacune sont écartées.
+- Les prix Deriv peuvent différer de BiQuote et de MT5 ; ce rapport est une vérification indépendante, pas une reproduction exacte des cours du laboratoire.
 
 ## Limites
 Le tableau de bord ne transforme pas les scores techniques en probabilités. La profondeur historique publique de BiQuote limite la période disponible ; un échantillon court ne valide pas une stratégie. Les prix BiQuote peuvent différer de ceux d'un compte MT5 ou d'un autre fournisseur. Les résultats passés ne garantissent aucun résultat futur.
