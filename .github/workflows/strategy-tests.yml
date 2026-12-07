@@ -1,0 +1,31 @@
+name: Tests stratégie Forex
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app.js"
+      - "scripts/**"
+      - "tests/**"
+      - ".github/workflows/strategy-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  strategy-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Vérifier la syntaxe JavaScript
+        run: node --check app.js
+
+      - name: Exécuter les tests Python
+        run: python3 -m unittest discover -s tests -v
