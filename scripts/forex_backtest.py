@@ -85,12 +85,22 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
     rsi_values = rsi(closes, 14)
     pip_size = 0.01 if symbol.endswith("JPY") else 0.0001
     records = []
+    rule_audit = {
+        key: {"detected": 0, "rejected_m15_h1": 0, "rejected_direction_conflict": 0,
+              "superseded_by_priority": 0, "rejected_quality": 0, "evaluated": 0}
+        for key in RULE_PRIORITY
+    }
     diagnostics = {
         "candidate_rules_detected": 0,
         "rejected_by_m15_h1": 0,
         "rejected_by_direction_conflict": 0,
         "rejected_by_quality_score": 0,
+        "quality_rejection_reasons": {
+            "macd_alignment": 0, "rsi_momentum": 0, "candle_pattern": 0,
+            "timeframe_context": 0, "volatility": 0,
+        },
         "quality_rejection_details": [],
+        "rule_audit": rule_audit,
     }
 
     for index in range(60, len(m5_bars) - 3):
@@ -110,6 +120,8 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
         if not candidates:
             continue
         diagnostics["candidate_rules_detected"] += len(candidates)
+        for rule in candidates:
+            rule_audit[rule[0]]["detected"] += 1
 
         # Le préfixe complet n'est construit que pour un candidat, car le score
         # ATR et les filtres temporels ont besoin de l'historique antérieur.
@@ -127,6 +139,7 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
                 m15_direction == direction and h1_direction == direction
             ):
                 diagnostics["rejected_by_m15_h1"] += 1
+                rule_audit[condition_key]["rejected_m15_h1"] += 1
                 continue
             eligible.append(rule)
         if not eligible:
@@ -135,6 +148,8 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
         directions = {rule[1] for rule in eligible}
         if len(directions) != 1:
             diagnostics["rejected_by_direction_conflict"] += 1
+            for rule in eligible:
+                rule_audit[rule[0]]["rejected_direction_conflict"] += 1
             continue
         direction = next(iter(directions))
         selected = next(
@@ -143,7 +158,10 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
         )
         if selected is None:
             continue
-        _, direction, strategy_key, strategy_label = selected
+        selected_key, direction, strategy_key, strategy_label = selected
+        for rule in eligible:
+            if rule[0] != selected_key:
+                rule_audit[rule[0]]["superseded_by_priority"] += 1
 
         try:
             m5_direction = timeframe_bias(prefix_bars)
@@ -157,7 +175,19 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
         )
         if not quality["accepted"]:
             diagnostics["rejected_by_quality_score"] += 1
+            rule_audit[selected_key]["rejected_quality"] += 1
+            breakdown = quality["breakdown"]
+            for component, points in (
+                ("macd_alignment", breakdown["macd"]),
+                ("rsi_momentum", breakdown["rsi"]),
+                ("candle_pattern", breakdown["bougies"]),
+                ("timeframe_context", breakdown["contexte"]),
+                ("volatility", breakdown["volatilite"]),
+            ):
+                if points == 0:
+                    diagnostics["quality_rejection_reasons"][component] += 1
             diagnostics["quality_rejection_details"].append({
+                "rule_key": selected_key,
                 "strategy": strategy_key,
                 "direction": direction,
                 "signal_candle_open_utc": m5_bars[index]["openTime"],
@@ -171,9 +201,11 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
         entry = float(m5_bars[index]["close"])
         final_close = float(m5_bars[index + 3]["close"])
         outcome, movement_pips = directional_outcome(direction, entry, final_close, pip_size)
+        rule_audit[selected_key]["evaluated"] += 1
         records.append({
             "pair": label,
             "symbol": symbol,
+            "rule_key": selected_key,
             "strategy": strategy_key,
             "rule": strategy_label,
             "direction": direction,
@@ -192,18 +224,22 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
 
 
 def summarize(records):
+    """Sépare chaque règle RSI et chaque direction, sans les agréger abusivement."""
     groups = defaultdict(list)
     for record in records:
-        groups[(record["pair"], record["strategy"])].append(record)
+        rule_key = record.get("rule_key", record["strategy"])
+        groups[(record["pair"], rule_key, record["direction"])].append(record)
     result = []
-    for (pair, strategy), items in sorted(groups.items()):
+    for (pair, rule_key, direction), items in sorted(groups.items()):
         wins = sum(item["result"] == "GAGNÉE" for item in items)
         losses = sum(item["result"] == "PERDUE" for item in items)
         neutral = sum(item["result"] == "NEUTRE" for item in items)
         decisive = wins + losses
         result.append({
             "pair": pair,
-            "strategy": strategy,
+            "rule_key": rule_key,
+            "direction": direction,
+            "strategy": items[0]["strategy"],
             "signals": len(items),
             "wins": wins,
             "losses": losses,
