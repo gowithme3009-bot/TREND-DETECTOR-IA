@@ -592,7 +592,7 @@ async function loadMarketVariation(){
  }catch(error){const root=$('market-rows');if(root)root.replaceChildren(safeText('tr','','Erreur de chargement : '+error.message));}
  finally{marketBusy=false;if(button)button.disabled=false;}
 }
-window.addEventListener('load',startMacroModules,{once:true});
+// Calendrier économique supprimé : aucun démarrage de module macro.
 
 function startMarketModules(){ $('refresh-market')?.addEventListener('click',loadMarketVariation); loadMarketVariation(); setInterval(()=>{if(!document.hidden)loadMarketVariation();},MARKET_REFRESH_MS); }
 window.addEventListener('load',startMarketModules,{once:true});
