@@ -33,7 +33,7 @@ assert(monitorStart >= 0 && monitorEnd > monitorStart, 'Le moteur de détection 
 const monitorConditions = vm.runInNewContext(
   app.slice(monitorStart, monitorEnd) + '\nmonitorConditions',
   {
-    normalizedMacdRsiParallel: (_macd, _rsi, direction) => direction === 'HAUSSIÈRE' || direction === 'BAISSIÈRE',
+    normalizedMacdRsiParallel: (_macd, values, direction) => direction === 'HAUSSIÈRE' ? values.at(-1) > values.at(-2) : values.at(-1) < values.at(-2),
     confirmCandlePattern: (_bars, _direction) => true
   }
 );
