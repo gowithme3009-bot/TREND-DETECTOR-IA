@@ -411,7 +411,7 @@ function confirmCandlePattern(bars,direction){
   const present=candidate.map(x=>typeof x.time==='string'&&x.time.length>0);
   if(present.every(value=>!value))return true;
   if(!present.every(Boolean))return false;
-  const stamps=candidate.map(x=>/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(x.time)?new Date(x.time).getTime():NaN);
+  const stamps=candidate.map(x=>/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(x.time)?new Date(x.time).getTime():NaN);
   return stamps.every(Number.isFinite)&&stamps.slice(1).every((stamp,i)=>stamp-stamps[i]===300000);
  };
  // Les mèches des deux premières bougies doivent presque toucher la même ligne :
