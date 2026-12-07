@@ -64,7 +64,7 @@ async function analyze(manual=false){
      secondaryBull?'SECONDAIRE · RSI 30–70 en hausse · MACD rouge parallèle · modèle 4/5 bougies M5':'',
      secondaryBear?'SECONDAIRE · RSI 30–70 en baisse · MACD rouge parallèle · modèle 4/5 bougies M5':''
     ].filter(Boolean);
-    const mainWaiting=(rules.bullish_30_70||rules.bearish_30_70)&&!higherBull&&!higherBear;
+    const mainWaiting=(rules.bullish_30_70&&!higherBull)||(rules.bearish_30_70&&!higherBear);
     const filterNote=mainWaiting?'Stratégie principale non confirmée par M15/H1'+(higherFrameError?' · '+higherFrameError:' · M15 '+m15.direction+' / H1 '+h1.direction):'';
     return {pair,b,x,i,last,rules,s,labels,filterNote,xatr:x.a[i],error:null};
    }catch(e){return {pair,error:e.message};}
