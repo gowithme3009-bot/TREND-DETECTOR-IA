@@ -48,13 +48,6 @@ def get_json(url):
 
 # Synchronisation des filtres M15/H1 et des règles RSI/MACD avec le moniteur du navigateur.
 API_ROOT = "https://biquote.io/api"
-PAIR_CURRENCIES = {
-    "EURUSD": {"EUR", "USD"}, "GBPUSD": {"GBP", "USD"},
-    "USDJPY": {"USD", "JPY"}, "AUDUSD": {"AUD", "USD"},
-    "USDCHF": {"USD", "CHF"}, "USDCAD": {"USD", "CAD"},
-    "NZDUSD": {"NZD", "USD"},
-}
-
 
 def is_weekend_session_gap(previous_stamp, current_stamp, step_seconds):
     """Reconnaît uniquement le saut normal entre la fermeture et la réouverture Forex."""
@@ -363,7 +356,7 @@ def candidate_confirmation_status(candidate, bars, macd, rsi_values):
             return "INVALID"
         if not ((direction == "BAISSIÈRE" and signal_rsi > 70) or (direction == "HAUSSIÈRE" and signal_rsi < 30)):
             return "INVALID"
-        return "VALID" if normalized_macd_rsi_parallel(macd[:start+2], rsi_values[:start+2], direction) else "INVALID"
+        return "VALID" if normalized_macd_rsi_parallel(macd[:start+2], rsi_values[:start+2], direction, require_visible_gap=False) else "INVALID"
     if strategy != "principale":
         return "INVALID"
     sign = 1 if direction == "HAUSSIÈRE" else -1
