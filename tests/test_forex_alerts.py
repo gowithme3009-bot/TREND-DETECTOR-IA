@@ -611,9 +611,9 @@ class TestSixSeparateRsiBands(unittest.TestCase):
         else:
             bars = [
                 {"open": 1.095, "high": 1.11, "low": 1.09, "close": 1.10},
-                {"open": 1.10, "high": 1.11, "low": 1.09, "close": 1.095},
-                {"open": 1.095, "high": 1.10, "low": 1.08, "close": 1.085},
-                {"open": 1.085, "high": 1.09, "low": 1.07, "close": 1.075},
+                {"open": 1.10, "high": 1.11, "low": 1.09, "close": 1.093},
+                {"open": 1.093, "high": 1.10, "low": 1.08, "close": 1.083},
+                {"open": 1.083, "high": 1.09, "low": 1.07, "close": 1.073},
             ]
         return detect_conditions(macd, values, signal, bars)
 
