@@ -468,7 +468,8 @@ function diagnosePair(rules,values,index,m15,h1,higherFrameError=''){
  const trend=rising?'hausse confirmée':falling?'baisse confirmée':'direction non confirmée sur deux intervalles';
  const zone=current<30?'sous 30':current<50?'30–50':current<=70?'50–70':'au-dessus de 70';
  const direction=rising?'HAUSSIÈRE':falling?'BAISSIÈRE':'';
- const eligible=direction&&((current<30&&rising)||(current>70&&falling)||(current>=30&&current<70&&direction));
+ const middleEligible=direction==='HAUSSIÈRE'?current>=30&&current<70:direction==='BAISSIÈRE'&&current>30&&current<=70;
+ const eligible=direction&&((current<30&&rising)||(current>70&&falling)||middleEligible);
  if(!eligible)return 'Diagnostic : RSI '+zone+' · '+trend+' · aucune zone directionnelle complète pour le moment';
  const parallel=direction==='HAUSSIÈRE'?rules.parallel_bullish:rules.parallel_bearish;
  const pattern=direction==='HAUSSIÈRE'?rules.bullish_pattern:rules.bearish_pattern;
