@@ -31,7 +31,7 @@ Les deux stratégies sont évaluées sur des bougies M5 **clôturées**. Aucun s
 - La confirmation est M5. Une panne du filtre M15/H1 ne bloque pas cette stratégie.
 - Il n'existe pas de troisième stratégie active.
 
-### Modèles de bougies conservés
+### Score de qualité technique (nouveau filtre)\n\nChaque signal candidat reçoit un score explicable sur 100 : MACD parallèle et stable (30), régularité directionnelle du RSI (20), modèle de bougies (20), contexte temporel (20) et volatilité ATR relative à son historique récent (10). Le filtre M15/H1 apporte les 20 points de contexte à la stratégie principale ; la stratégie secondaire reste M5 uniquement et évalue le contexte M5 sans exiger M15/H1. Les candidats sous 70/100 sont écartés ; 70–84 est « acceptable » et 85–100 « élevé ». Si l'historique ATR est trop court, le score de volatilité reçoit une valeur neutre de 5/10. Ce score décrit la qualité des conditions observées : il n'est ni une probabilité de réussite, ni un taux de rentabilité, ni une garantie.\n\n## Modèles de bougies conservés
 - **Haussier gauche (4) :** petite rouge, verte dont le corps dépasse celui de la première, verte, verte.
 - **Haussier droit (5) :** petite rouge, verte plus grande, verte, rouge, verte.
 - **Baissier gauche (4) :** petite verte, rouge dont le corps dépasse celui de la première, rouge, rouge.
