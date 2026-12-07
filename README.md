@@ -2,13 +2,13 @@
 
 Application pédagogique d'analyse Forex, mobile-first, sans connexion à un courtier ni exécution d'ordres.
 
-## Version 2
-- Télécharge les chandeliers OHLC publics de biquote.io (source tierce, sans clé pour les lectures publiques documentées).
-- Exclut la bougie en cours et calcule EMA 20/50/200, RSI 14, MACD 12/26/9 et ATR 14.
-- Stratégie de tendance : EMA 50/200, clôture vs EMA 20, RSI de confirmation et histogramme MACD dans le sens du mouvement.
-- Stop théorique à 1,5 ATR et objectif à 2R.
-- Backtest chronologique : premières 70 % des bougies réservées à la période antérieure, dernières 30 % au test hors échantillon. Une position à la fois ; si stop et objectif sont touchés dans la même bougie, le stop est compté en premier.
-- Coût estimé réglable en pips ; intervalle de Wilson à 95 % pour le taux de gain historique.
+## Fonctions principales
+- Surveillance automatique des sept paires Forex : EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CHF, USD/CAD et NZD/USD.
+- Calcul des indicateurs RSI(14) et MACD(12,26,9) à partir des bougies BiQuote clôturées.
+- Deux stratégies actives, avec modèles de bougies complets de quatre ou cinq bougies.
+- Confirmation M15/H1 obligatoire pour la stratégie principale ; stratégie secondaire confirmée sur M5.
+- Alertes ntfy via GitHub Actions et surveillance dans le navigateur lorsque le laboratoire reste ouvert.
+- Publication gratuite du laboratoire avec GitHub Pages.
 
 ## Stratégies actives du laboratoire — deux stratégies uniquement
 
@@ -52,7 +52,7 @@ Les anciennes règles et anciens résultats éventuellement conservés dans l'hi
 Le laboratoire web et le moniteur ntfy utilisent les chandeliers publics BiQuote. Le workflow de vérification Deriv interroge séparément le flux public Deriv : il vérifie la disponibilité de bougies M5, mais ne prouve pas à lui seul que les cours BiQuote, Deriv et MT5 sont identiques. Une comparaison RSI fiable exige les mêmes horodatages, les mêmes clôtures OHLC, la même profondeur historique et le même instant de calcul.
 
 ## Limites
-Le taux observé est un résultat historique de cet échantillon, PAS une probabilité fiable de gain futur. L'intervalle ne corrige ni les biais de sélection, ni le surajustement, ni les changements de marché, ni les différences de flux entre fournisseurs. Le backtest utilise au plus 500 bougies : moins de 30 trades est signalé comme insuffisant. Le coût réglable est une approximation du spread, des commissions, du slippage et du swap.
+Le laboratoire ne présente pas de backtest ni de taux de réussite calculé sur les cours. Les conditions techniques affichées ne constituent pas une probabilité de gain et ne garantissent aucun résultat futur. Les prix BiQuote peuvent différer de ceux d'un compte MT5 ou d'un autre fournisseur.
 
 La source biquote.io est externe, peut changer ou être indisponible. L'application affiche une erreur plutôt que de générer des cours fictifs si le chargement échoue. Contrôler la provenance, l'heure et la qualité des données.
 
