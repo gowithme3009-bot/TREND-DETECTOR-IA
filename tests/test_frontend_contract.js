@@ -102,5 +102,5 @@ const quality=qualityApi.strategyQualityScore([1,2,3,4,5],[20,25,30,35,40],quali
 assert(quality.score>=0&&quality.score<=100,'Le score doit rester borné entre 0 et 100');
 assert.equal(quality.breakdown.contexte,20);
 assert.equal(quality.accepted,quality.score>=70&&(qualityApi.atrVolatilityScore(qualityBars).percentile===null||quality.breakdown.volatilite>0));
-assert.match(app,/if\(!qualityAccepted\)labels\.length=0/,'Le scan doit refuser les scores inférieurs à 70');
+assert.match(app,/if\(conflict\|\|!qualityAccepted\)labels\.length=0/,'Le scan doit refuser les scores insuffisants et les directions contradictoires');
 assert.match(app,/if\(!quality\.accepted\)return/,'La surveillance doit refuser les scores inférieurs à 70');
