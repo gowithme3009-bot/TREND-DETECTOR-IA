@@ -7,6 +7,10 @@ import { writeFileSync } from "node:fs";
 
 const WS_URL = "wss://api.derivws.com/trading/v1/options/ws/public";
 const PAGE_SIZE = 5000;
+const EXPENSIVE_HISTORY_WINDOW_SECONDS = 60 * 24 * 60 * 60;
+const EXPENSIVE_HISTORY_MIN_INTERVAL_MS = 2200;
+let expensiveRequestQueue = Promise.resolve();
+let lastExpensiveRequestAt = 0;
 const PAIRS = [
   ["EURUSD", "EUR/USD"], ["GBPUSD", "GBP/USD"], ["USDJPY", "USD/JPY"],
   ["AUDUSD", "AUD/USD"], ["USDCHF", "USD/CHF"], ["USDCAD", "USD/CAD"],
@@ -36,6 +40,24 @@ function connect() {
       reject(new Error("Connexion publique Deriv impossible"));
     }, { once: true });
   });
+}
+
+function sleep(milliseconds) {
+  return new Promise(resolve => setTimeout(resolve, milliseconds));
+}
+
+async function paceHistoricalRequest(end) {
+  const endEpoch = end === "latest" ? null : Number(end);
+  const nowEpoch = Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(endEpoch) || endEpoch >= nowEpoch - EXPENSIVE_HISTORY_WINDOW_SECONDS) return;
+
+  const slot = expensiveRequestQueue.then(async () => {
+    const waitMs = EXPENSIVE_HISTORY_MIN_INTERVAL_MS - (Date.now() - lastExpensiveRequestAt);
+    if (lastExpensiveRequestAt && waitMs > 0) await sleep(waitMs);
+    lastExpensiveRequestAt = Date.now();
+  });
+  expensiveRequestQueue = slot.catch(() => {});
+  await slot;
 }
 
 function request(ws, payload, expectedType, timeoutMs = 20000) {
@@ -94,6 +116,7 @@ async function fetchTimeframe(ws, symbol, granularity, pageCount) {
   let pagesFetched = 0;
 
   for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+    await paceHistoricalRequest(end);
     const response = await request(ws, {
       ticks_history: symbol,
       count: PAGE_SIZE,
