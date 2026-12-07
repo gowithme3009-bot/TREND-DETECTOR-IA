@@ -82,3 +82,16 @@ assert.doesNotMatch(app, /history=\[\]/, 'L’ancien historique vide ne doit plu
 assert.doesNotMatch(app, /function render\(\)|marketLoadedAt|xatr:x\.a\[i\]/, 'Les anciens affichages et calculs supprimés ne doivent plus être appelés');
 
 console.log('Contrat frontend validé : 7 paires exactes, listes synchronisées et requêtes mutualisées.');
+
+const qualityStart=app.indexOf('function atrVolatilityScore(');
+const qualityEnd=app.indexOf('\nfunction diagnosePair(',qualityStart);
+assert(qualityStart>=0&&qualityEnd>qualityStart,'Le score qualité doit exister');
+const qualityApi=vm.runInNewContext(app.slice(qualityStart,qualityEnd)+'\n({atrVolatilityScore,strategyQualityScore})',
+ {avg:values=>values.reduce((sum,value)=>sum+value,0)/values.length,confirmCandlePattern:()=>true});
+const qualityBars=Array.from({length:40},(_,i)=>({open:1+i*.0001,high:1.001+i*.0001,low:.999+i*.0001,close:1.0005+i*.0001}));
+const quality=qualityApi.strategyQualityScore([1,2,3,4,5],[20,25,30,35,40],qualityBars,'HAUSSIÈRE',20);
+assert(quality.score>=0&&quality.score<=100,'Le score doit rester borné entre 0 et 100');
+assert.equal(quality.breakdown.contexte,20);
+assert.equal(quality.accepted,quality.score>=70);
+assert.match(app,/if\(!qualityAccepted\)labels\.length=0/,'Le scan doit refuser les scores inférieurs à 70');
+assert.match(app,/if\(!quality\.accepted\)return/,'La surveillance doit refuser les scores inférieurs à 70');
