@@ -394,8 +394,8 @@ function normalizedMacdRsiParallel(macdValues,rsiValues,direction){
  const mn=m.map(v=>(v-mMean)/mStd),rn=r.map(v=>(v-rMean)/rStd);
  const gaps=mn.map((v,i)=>v-rn[i]),last3=gaps.slice(-3);
  const sameSide=last3.every(g=>g!==0&&Math.sign(g)===Math.sign(last3[0]));
- const visibleGap=Math.abs(last3[2])>=.08;
- const gapStable=Math.abs(last3[2])+1e-9>=Math.abs(last3[1])&&Math.abs(last3[1])+1e-9>=Math.abs(last3[0]);
+ const visibleGap=last3.every(g=>Math.abs(g)>=.08);
+ const gapStable=last3.slice(1).every((g,i)=>Math.abs(g-last3[i])<=.08);
  const ms=[mn.at(-2)-mn.at(-3),mn.at(-1)-mn.at(-2)];
  const rs=[rn.at(-2)-rn.at(-3),rn.at(-1)-rn.at(-2)];
  const parallel=ms.every((v,i)=>sign*v>0&&sign*rs[i]>0&&Math.abs(v-rs[i])<=.35*Math.max(Math.abs(v),Math.abs(rs[i])));

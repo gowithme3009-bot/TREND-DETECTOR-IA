@@ -34,14 +34,16 @@ const normalizedParallel = vm.runInNewContext(
   app.slice(parallelStart, parallelEnd) + '\nnormalizedMacdRsiParallel',
   { avg: values => values.reduce((sum, value) => sum + value, 0) / values.length }
 );
-const parallelMacd = [0.3694, 1.1834, 2.7071, 3.6230, 4.6876];
-const parallelRsi = [12, 20, 24, 28, 32];
+const parallelMacd = [5.5747, 6.4911, 8.4260, 9.1113, 10.2442];
+const parallelRsi = [6.4305, 19.8652, 22.9241, 26.6002, 32.3881];
 assert.equal(normalizedParallel(parallelMacd, parallelRsi, 'HAUSSIÈRE'), true);
 assert.equal(normalizedParallel(parallelMacd.slice(0, 4), parallelRsi.slice(0, 4), 'HAUSSIÈRE'), false,
   'Quatre points ne suffisent pas à confirmer un écart stable');
 assert.equal(normalizedParallel(parallelMacd.slice(0, 3), parallelRsi.slice(0, 3), 'HAUSSIÈRE'), false,
   'Trois points ne suffisent pas à confirmer un écart stable');
 assert.equal(normalizedParallel(parallelMacd.map(value => -value), parallelRsi.map(value => 100 - value), 'BAISSIÈRE'), true);
+assert.equal(normalizedParallel([0.3694, 1.1834, 2.7071, 3.6230, 4.6876], [12, 20, 24, 28, 32], 'HAUSSIÈRE'), false,
+  'Un écart qui s’ouvre brutalement entre les courbes doit être rejeté');
 
 const monitorStart = app.indexOf('function monitorConditions(');
 const monitorEnd = app.indexOf('\nasync function monitorOnePair', monitorStart);

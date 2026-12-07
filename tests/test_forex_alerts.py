@@ -281,8 +281,8 @@ class TestCanonicalStrategyParity(unittest.TestCase):
         self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
 
     def test_normalized_macd_rsi_parallel_matches_shared_rule(self):
-        macd = [0.3694, 1.1834, 2.7071, 3.6230, 4.6876]
-        rsi_values = [12, 20, 24, 28, 32]
+        macd = [5.5747, 6.4911, 8.4260, 9.1113, 10.2442]
+        rsi_values = [6.4305, 19.8652, 22.9241, 26.6002, 32.3881]
         self.assertTrue(normalized_macd_rsi_parallel(macd, rsi_values, "HAUSSIÈRE"))
         self.assertFalse(normalized_macd_rsi_parallel(macd[:4], rsi_values[:4], "HAUSSIÈRE"))
         self.assertFalse(normalized_macd_rsi_parallel(macd[:3], rsi_values[:3], "HAUSSIÈRE"))
@@ -292,19 +292,24 @@ class TestCanonicalStrategyParity(unittest.TestCase):
             )
         )
         self.assertFalse(normalized_macd_rsi_parallel([1, 2, 1], [20, 40, 60], "HAUSSIÈRE"))
+        self.assertFalse(
+            normalized_macd_rsi_parallel(
+                [0.3694, 1.1834, 2.7071, 3.6230, 4.6876], [12, 20, 24, 28, 32], "HAUSSIÈRE"
+            ), "Un écart qui s’ouvre brutalement doit être rejeté"
+        )
 
     def test_active_strategy_uses_rsi_macd_parallelism_even_when_signal_line_disagrees(self):
         bars = [
             self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
             self._bar(11, 11.1), self._bar(11.1, 11.2),
         ]
-        result = detect_conditions([0.3694, 1.1834, 2.7071, 3.6230, 4.6876], [12, 20, 24, 28, 32],
+        result = detect_conditions([5.5747, 6.4911, 8.4260, 9.1113, 10.2442], [6.4305, 19.8652, 22.9241, 26.6002, 32.3881],
                                    [0.0, 0.1, 0.2, 0.15, 0.18], bars)
         self.assertTrue(result["bullish_30_70"])
 
     def test_strategy_signals_require_full_pattern_and_rsi_cross(self):
-        macd = [0.3694, 1.1834, 2.7071, 3.6230, 4.6876]
-        rsi_values = [12, 20, 24, 28, 32]
+        macd = [5.5747, 6.4911, 8.4260, 9.1113, 10.2442]
+        rsi_values = [6.4305, 19.8652, 22.9241, 26.6002, 32.3881]
         bars = [
             self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
             self._bar(11, 11.1), self._bar(11.1, 11.2),
@@ -386,7 +391,7 @@ class TestForexAlertConditions(unittest.TestCase):
         self.assertFalse(detect_conditions(main, [72, 73, 74], signal, bars)["zone_bullish"])
 
     def test_parallel_macd_rsi_extremes_also_require_validated_candle_model(self):
-        main_down, signal_down = [-0.9123, -1.9118, -3.4938, -4.4742, -5.3166], [-1, -2, -3, -4, -5]
+        main_down, signal_down = [-5.5671, -5.1244, 6.1299, 3.3329, 1.3911], [-1, -2, -3, -4, -5]
         bars_down = [
             {"open": 1.10, "high": 1.30, "low": 1.09, "close": 1.20},
             {"open": 1.20, "high": 1.30, "low": 1.00, "close": 1.05},
@@ -400,7 +405,7 @@ class TestForexAlertConditions(unittest.TestCase):
         self.assertTrue(bearish["bearish_pattern"])
         self.assertTrue(bearish["extreme_bearish"])
 
-        main_up, signal_up = [0.9123, 1.9118, 3.4938, 4.4742, 5.3166], [0, 1, 2, 3, 4]
+        main_up, signal_up = [1.2162, -8.0350, 0.4938, 3.5080, 5.8617], [0, 1, 2, 3, 4]
         bars_up = [
             {"open": 1.20, "high": 1.21, "low": 1.00, "close": 1.10},
             {"open": 1.10, "high": 1.26, "low": 1.00, "close": 1.25},
@@ -621,8 +626,13 @@ class TestForexWeekendSchedule(unittest.TestCase):
 class TestSixSeparateRsiBands(unittest.TestCase):
     def _conditions(self, values, direction):
         from scripts.forex_alerts import detect_conditions
-        macd_up = [0.3694, 1.1834, 2.7071, 3.6230, 4.6876]
-        macd = macd_up if direction == "HAUSSIÈRE" else [-value for value in macd_up]
+        macd_by_rsi = {
+            (36, 40, 42, 44, 46): [9.9921, 0.1276, -5.9436, -3.2348, -0.0521],
+            (56, 60, 62, 64, 66): [7.4867, 1.8688, -9.0440, -5.4564, -1.7069],
+            (70, 66, 64, 62, 60): [3.2342, -9.9799, 7.1163, 3.9462, 0.6556],
+            (50, 46, 44, 42, 40): [6.9340, -6.2281, 9.0477, 6.1134, 2.8073],
+        }
+        macd = macd_by_rsi[tuple(values)]
         signal = [0.0, 0.1, 0.2, 0.3, 0.4]
         if direction == "HAUSSIÈRE":
             bars = [
