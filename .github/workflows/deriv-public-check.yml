@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Tester les sept paires M5 sur le flux public Deriv
+      - name: Mesurer la profondeur historique Deriv M5, M15 et H1 sur sept paires
         run: |
           node <<'NODE'
           const url = "wss://api.derivws.com/trading/v1/options/ws/public";
@@ -78,6 +78,27 @@ jobs:
             }
             return value;
           }
+          async function historyCoverage(ws, symbol, granularity, count = 5000) {
+            const response = await request(ws, {
+              ticks_history: symbol, count, end: "latest",
+              style: "candles", granularity
+            }, "candles");
+            const candles = response.candles || [];
+            const valid = candles.filter(c =>
+              Number.isFinite(Number(c.epoch)) &&
+              [c.open, c.high, c.low, c.close].every(v => Number.isFinite(Number(v))) &&
+              Number(c.high) >= Math.max(Number(c.open), Number(c.close)) &&
+              Number(c.low) <= Math.min(Number(c.open), Number(c.close))
+            );
+            const now = Math.floor(Date.now() / 1000);
+            const closed = valid.filter(c => Number(c.epoch) + granularity <= now);
+            return {
+              candles, valid, closed,
+              oldest: valid.length ? new Date(Number(valid[0].epoch) * 1000).toISOString() : "INDISPONIBLE",
+              newest: valid.length ? new Date(Number(valid[valid.length - 1].epoch) * 1000).toISOString() : "INDISPONIBLE"
+            };
+          }
+
           (async () => {
             const ws = await connect();
             try {
@@ -95,21 +116,21 @@ jobs:
                     continue;
                   }
                   const symbol = found.underlying_symbol || found.symbol;
-                  const hist = await request(ws, {
-                    ticks_history: symbol, count: 500, end: "latest",
-                    style: "candles", granularity: 300
-                  }, "candles");
-                  const candles = hist.candles || [];
-                  const valid = candles.filter(c =>
-                    Number.isFinite(Number(c.epoch)) &&
-                    [c.open, c.high, c.low, c.close].every(v => Number.isFinite(Number(v))) &&
-                    Number(c.high) >= Math.max(Number(c.open), Number(c.close)) &&
-                    Number(c.low) <= Math.min(Number(c.open), Number(c.close))
-                  );
+                  const [m5, m15, h1] = await Promise.all([
+                    historyCoverage(ws, symbol, 300, 5000),
+                    historyCoverage(ws, symbol, 900, 5000),
+                    historyCoverage(ws, symbol, 3600, 5000)
+                  ]);
+                  const candles = m5.candles;
+                  const valid = m5.valid;
+                  const closed = m5.closed;
                   const now = Math.floor(Date.now() / 1000);
-                  const closed = valid.filter(c => Number(c.epoch) + 300 <= now);
+                  console.log(pair + " | PROFONDEUR DERIV | " +
+                    "M5 " + m5.valid.length + " valides / " + m5.closed.length + " clôturées (" + m5.oldest + " → " + m5.newest + ") | " +
+                    "M15 " + m15.valid.length + " valides / " + m15.closed.length + " clôturées (" + m15.oldest + " → " + m15.newest + ") | " +
+                    "H1 " + h1.valid.length + " valides / " + h1.closed.length + " clôturées (" + h1.oldest + " → " + h1.newest + ")");
                   if (!closed.length) {
-                    console.log(pair + " | À VÉRIFIER | " + valid.length + "/"+candles.length+" bougies valides, aucune clôture confirmée selon l'horloge GitHub");
+                    console.log(pair + " | À VÉRIFIER | " + valid.length + "/" + candles.length + " bougies M5 valides, aucune clôture confirmée selon l'horloge GitHub");
                     continue;
                   }
                   const last = closed[closed.length - 1];
