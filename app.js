@@ -274,7 +274,6 @@ function evaluateDetectionHistory(pair,bars,macd,signal,rsiValues){
   const start=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());
   if(start<0){keep.push(item);continue;}
   const legacyZone=item.strategy==='principale_zone';
-  const newConfirmed=['rsi_30_70','zone_30_70'].includes(item.strategy);
   // Les stratégies actives sont évaluées à la clôture de la 3e bougie M5 suivant le signal.
   const resultIndex=start+3;
   if(resultIndex>=bars.length){keep.push(item);continue;}
@@ -284,7 +283,7 @@ function evaluateDetectionHistory(pair,bars,macd,signal,rsiValues){
    const previous=bars[start-1],first=bars[start],second=bars[start+1];
    const pb=previous.close-previous.open,fb=first.close-first.open,sb=second.close-second.open;
    const candles=item.direction==='HAUSSIÈRE'?pb<0&&fb>Math.abs(pb)&&sb>0:pb>0&&fb<0&&Math.abs(fb)>pb&&sb<0;
-   const aligned=normalizedMacdRsiParallel(macd.slice(0,start+2),r.slice(0,start+2),item.direction);
+   const aligned=normalizedMacdRsiParallel(macd.slice(0,start+2),rsiValues.slice(0,start+2),item.direction);
    if(!(candles&&Number(item.rsi)>=30&&Number(item.rsi)<=70&&aligned)){changed=true;continue;}
   }else if(item.strategy==='principale'){
    const previous=bars[start],first=bars[start+1],second=bars[start+2];
