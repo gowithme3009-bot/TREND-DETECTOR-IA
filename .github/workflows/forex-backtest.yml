@@ -33,6 +33,7 @@ jobs:
         run: python3 -m scripts.forex_backtest --source deriv --data-file deriv-history.json | tee deriv-backtest-report.json
       - name: Tester la stratégie expérimentale Trend Pullback 80 sur Deriv
         run: python3 -m scripts.forex_trend_pullback_research --data-file deriv-history.json --output trend-pullback-research-report.json | tee trend-pullback-summary.json
+      - name: Publier les rapports et les données historiques
         uses: actions/upload-artifact@v4
         with:
           name: forex-backtest-reports
