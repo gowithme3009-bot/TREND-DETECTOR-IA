@@ -650,6 +650,19 @@ def active_prediction_conditions(conditions):
     }
 
 
+def active_signal_rules(conditions):
+    """Retourne les six déclencheurs RSI actifs, avec une règle par sens et zone."""
+    rules = [
+        ("bullish_30_70", "HAUSSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
+        ("bearish_30_70", "BAISSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
+        ("extreme_bullish", "HAUSSIÈRE", "rsi_extreme", "STRATÉGIE PRINCIPALE RSI extrême sous 30"),
+        ("extreme_bearish", "BAISSIÈRE", "rsi_extreme", "STRATÉGIE PRINCIPALE RSI extrême au-dessus de 70"),
+        ("zone_bullish", "HAUSSIÈRE", "zone_30_70", "STRATÉGIE SECONDAIRE RSI 30–70"),
+        ("zone_bearish", "BAISSIÈRE", "zone_30_70", "STRATÉGIE SECONDAIRE RSI 30–70"),
+    ]
+    return [rule for rule in rules if conditions.get(rule[0])]
+
+
 def inspect_pair(symbol, label, state):
     data = get_json(API_BASE.format(symbol=symbol))
     if not isinstance(data, dict):
@@ -688,12 +701,9 @@ def inspect_pair(symbol, label, state):
         )
     conditions["bullish_30_70"] = conditions.get("bullish_30_70", False) and higher_frames_agree_bull
     conditions["bearish_30_70"] = conditions.get("bearish_30_70", False) and higher_frames_agree_bear
-    signal_rules = [
-        ("bullish_30_70", "HAUSSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
-        ("bearish_30_70", "BAISSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
-        ("zone_bullish", "HAUSSIÈRE", "zone_30_70", "STRATÉGIE SECONDAIRE RSI 30–70"),
-        ("zone_bearish", "BAISSIÈRE", "zone_30_70", "STRATÉGIE SECONDAIRE RSI 30–70"),
-    ]
+    conditions["extreme_bullish"] = conditions.get("extreme_bullish", False) and higher_frames_agree_bull
+    conditions["extreme_bearish"] = conditions.get("extreme_bearish", False) and higher_frames_agree_bear
+    signal_rules = active_signal_rules(conditions)
     state.setdefault("sent_signal_keys", [])
     sent_keys = set(state["sent_signal_keys"])
     for condition_key, direction, strategy_key, strategy_label in signal_rules:
@@ -702,12 +712,16 @@ def inspect_pair(symbol, label, state):
         signal_key = "|".join((strategy_key, direction, str(bar_time)))
         if signal_key in sent_keys:
             continue
-        pattern = "modèle gauche 4 bougies" if confirm_candle_pattern(bars[-4:], direction) else "modèle droit 5 bougies"
+        if strategy_key == "rsi_extreme":
+            confirmation = "RSI bleu et MACD rouge presque parallèles, même direction, écart stable ; accord M15/H1."
+        else:
+            pattern = "modèle gauche 4 bougies" if confirm_candle_pattern(bars[-4:], direction) else "modèle droit 5 bougies"
+            confirmation = "RSI bleu et MACD rouge presque parallèles, sans croisement ni écart qui se referme ; " + pattern
         message = (
             label + " — " + direction + "\\n"
             + strategy_label + "\\n"
             + "RSI(14) : " + current_rsi + "\\n"
-            + "Confirmation : RSI bleu et MACD rouge presque parallèles, sans croisement ni écart qui se referme ; " + pattern + "\\n"
+            + "Confirmation : " + confirmation + "\\n"
             + "Clôture M5 : " + str(bar_time) + "\\n"
             + "Surveillance technique uniquement. Aucun ordre envoyé."
         )

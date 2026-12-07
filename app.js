@@ -433,7 +433,7 @@ function confirmCandlePattern(bars,direction){
 }
 function monitorConditions(macdMain,macdSignal,r,bars=[]){
  const n=r.length,last=r[n-1],before=r[n-2];
- const result={bullish_30_70:false,bearish_30_70:false,zone_bullish:false,zone_bearish:false,
+ const result={bullish_30_70:false,bearish_30_70:false,extreme_bullish:false,extreme_bearish:false,zone_bullish:false,zone_bearish:false,
   parallel_bullish:false,parallel_bearish:false,bullish_pattern:false,bearish_pattern:false};
  if(n<3||macdMain.length!==n||macdSignal.length!==n||bars.length<4||![last,before].every(Number.isFinite))return result;
  const parallelUp=normalizedMacdRsiParallel(macdMain,r,'HAUSSIÈRE');
@@ -443,6 +443,8 @@ function monitorConditions(macdMain,macdSignal,r,bars=[]){
  const bullishCandles=confirmCandlePattern(bars,'HAUSSIÈRE');
  const bearishCandles=confirmCandlePattern(bars,'BAISSIÈRE');
  result.parallel_bullish=parallelUp;result.parallel_bearish=parallelDown;
+ result.extreme_bullish=last<30&&parallelUp;
+ result.extreme_bearish=last>70&&parallelDown;
  result.bullish_pattern=bullishCandles;result.bearish_pattern=bearishCandles;
  result.bullish_30_70=crossedUp&&parallelUp&&bullishCandles;
  result.bearish_30_70=crossedDown&&parallelDown&&bearishCandles;
@@ -468,7 +470,7 @@ async function monitorOnePair(label,symbol){
  if([mac.main[i],mac.main[i-1],mac.main[i-2],mac.signal[i],mac.signal[i-1],mac.signal[i-2],r[i],r[i-1],r[i-2]].some(v=>v===null||!Number.isFinite(v)))throw new Error('indicateurs M5 indisponibles');
  const c=monitorConditions(mac.main,mac.signal,r,bars),state=monitorState.pairs[label]||(monitorState.pairs[label]={episodes:{}});
  state.episodes=state.episodes||{};delete state.last;
- const episodeConditions={'rsi_30_70_HAUSSIÈRE':c.bullish_30_70,'rsi_30_70_BAISSIÈRE':c.bearish_30_70,'zone_30_70_HAUSSIÈRE':c.zone_bullish,'zone_30_70_BAISSIÈRE':c.zone_bearish};
+ const episodeConditions={'rsi_30_70_HAUSSIÈRE':c.bullish_30_70,'rsi_30_70_BAISSIÈRE':c.bearish_30_70,'rsi_extreme_HAUSSIÈRE':c.extreme_bullish,'rsi_extreme_BAISSIÈRE':c.extreme_bearish,'zone_30_70_HAUSSIÈRE':c.zone_bullish,'zone_30_70_BAISSIÈRE':c.zone_bearish};
  Object.entries(episodeConditions).forEach(([key,active])=>{if(!active)state.episodes[key]=false;});
  let m5={direction:'NEUTRE'};try{m5=timeframeBias(bars);}catch(e){}const scored=multiTimeframeScore(h1,m15,m5),direction=scored.direction,score=scored.score;
  const higherFramesAvailable=!higherFrameError,higherFramesAgree=higherFramesAvailable&&h1.direction===direction&&m15.direction===direction;
@@ -478,13 +480,15 @@ async function monitorOnePair(label,symbol){
   state.episodes[episodeKey]=true;
   const activeForPair=detectionHistory.some(item=>item.pair===label&&item.status==='EN COURS');
   if(activeForPair)return;
-  const modelBars=confirmCandlePattern(bars.slice(-4),signalDirection)?bars.slice(-4):bars.slice(-5);
+  const candleBased=strategy!=='rsi_extreme';
+  const modelBars=candleBased?(confirmCandlePattern(bars.slice(-4),signalDirection)?bars.slice(-4):bars.slice(-5)):[];
+  const checks=[['RSI conforme à la zone',true],['RSI bleu et MACD rouge presque parallèles sans croisement',true],
+   ['Écart visible entre RSI bleu et MACD rouge, sans resserrement',true]];
+  if(candleBased)checks.push(['Modèle complet de 4 ou 5 bougies clôturées',true]);
+  checks.push(['Filtre M15/H1',['rsi_30_70','rsi_extreme'].includes(strategy)?higherFramesAgree:'non requis']);
   const snapshot={score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction},
    bars:modelBars.map(x=>({open:x.open,high:x.high,low:x.low,close:x.close,time:x.time})),
-   rsi:r.slice(-5),macdMain:mac.main.slice(-5),macdSignal:mac.signal.slice(-5),
-   checks:[['RSI conforme à la zone',true],['RSI bleu et MACD rouge presque parallèles sans croisement',true],
-    ['Écart visible entre RSI bleu et MACD rouge, sans resserrement',true],['Modèle complet de 4 ou 5 bougies clôturées',true],
-    ['Filtre M15/H1',strategy==='rsi_30_70'?higherFramesAgree:'non requis']]};
+   rsi:r.slice(-5),macdMain:mac.main.slice(-5),macdSignal:mac.signal.slice(-5),checks};
   saveDetection(label,detail,signalDirection,r[i],bars[i].time,bars[i].close,strategy,snapshot);
   monitorNotify(label+' — prédiction '+signalDirection,detail+'. Référence M5 : '+bars[i].close+'. Aucun ordre envoyé.');
  };
@@ -492,6 +496,10 @@ async function monitorOnePair(label,symbol){
   stage('rsi_30_70','STRATÉGIE 1 · RSI franchit 30 vers le haut · RSI bleu et MACD rouge presque parallèles · modèle 4/5 bougies · M15/H1 alignés','HAUSSIÈRE');
  else if(c.bearish_30_70&&higherFramesAgree)
   stage('rsi_30_70','STRATÉGIE 1 · RSI franchit 70 vers le bas · RSI bleu et MACD rouge presque parallèles · modèle 4/5 bougies · M15/H1 alignés','BAISSIÈRE');
+ else if(c.extreme_bullish&&higherFramesAgree)
+  stage('rsi_extreme','STRATÉGIE 1 · RSI sous 30 en hausse · RSI bleu et MACD rouge presque parallèles · M15/H1 alignés','HAUSSIÈRE');
+ else if(c.extreme_bearish&&higherFramesAgree)
+  stage('rsi_extreme','STRATÉGIE 1 · RSI au-dessus de 70 en baisse · RSI bleu et MACD rouge presque parallèles · M15/H1 alignés','BAISSIÈRE');
  else if(c.zone_bullish)
   stage('zone_30_70','STRATÉGIE 2 · RSI dans 30–70 · RSI bleu et MACD rouge presque parallèles · modèle 4/5 bougies M5','HAUSSIÈRE');
  else if(c.zone_bearish)

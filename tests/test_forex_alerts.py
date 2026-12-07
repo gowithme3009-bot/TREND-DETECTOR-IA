@@ -3,7 +3,7 @@ from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
-from scripts.forex_alerts import PAIR_CURRENCIES, SYMBOLS, active_prediction_conditions, candidate_confirmation_status, candidate_result, confirm_candle_pattern, detect_conditions, higher_timeframe_agreement, is_forex_weekend, normalized_macd_rsi_parallel, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
+from scripts.forex_alerts import PAIR_CURRENCIES, SYMBOLS, active_prediction_conditions, active_signal_rules, candidate_confirmation_status, candidate_result, confirm_candle_pattern, detect_conditions, higher_timeframe_agreement, is_forex_weekend, normalized_macd_rsi_parallel, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
 
 
 class TestSevenForexPairs(unittest.TestCase):
@@ -26,6 +26,25 @@ class TestHigherTimeframeAgreement(unittest.TestCase):
             higher_timeframe_agreement("EURUSD"),
             (False, False, "historique 1h insuffisant"),
         )
+
+
+class TestSixActiveRsiRules(unittest.TestCase):
+    def test_all_six_directional_rsi_triggers_are_routed_to_alerts(self):
+        conditions = {
+            "bullish_30_70": True, "bearish_30_70": True,
+            "extreme_bullish": True, "extreme_bearish": True,
+            "zone_bullish": True, "zone_bearish": True,
+        }
+        rules = active_signal_rules(conditions)
+        self.assertEqual(len(rules), 6)
+        self.assertEqual(
+            {rule[0] for rule in rules},
+            {"bullish_30_70", "bearish_30_70", "extreme_bullish",
+             "extreme_bearish", "zone_bullish", "zone_bearish"},
+        )
+
+    def test_inactive_rsi_rules_do_not_create_alerts(self):
+        self.assertEqual(active_signal_rules({}), [])
 
 
 class TestActivePredictionStrategy(unittest.TestCase):
