@@ -3,7 +3,7 @@ const pairs={'EUR/USD':'EURUSD','GBP/USD':'GBPUSD','USD/JPY':'USDJPY','AUD/USD':
 async function fetchWithTimeout(url,options={},timeoutMs=20000){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal});}catch(error){if(controller.signal.aborted)throw new Error('Délai de réponse dépassé (20 s) · réessayez');throw error;}finally{clearTimeout(timer);}}
 function validateRecentM5Continuity(bars,count=3){if(!Array.isArray(bars)||bars.length<count)throw new Error('Historique M5 insuffisant pour contrôler la continuité');const stamps=bars.slice(-count).map(x=>new Date(x.time).getTime());if(stamps.some(x=>!Number.isFinite(x)))throw new Error('Horodatage M5 invalide');for(let i=1;i<stamps.length;i++)if(stamps[i]-stamps[i-1]!==300000)throw new Error('Bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation');return stamps;}
 function isValidOHLCBar(q){if(!q||!Number.isFinite(new Date(q.openTime).getTime()))return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
-const pip=p=>(p.includes('JPY')||p.includes('XAU')) ? .01 : .0001,avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const pip=p=>(p.includes('JPY')) ? .01 : .0001,avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
 const REFRESH_MS=5*60*1000,M5_CLOSE_GRACE_MS=7000;
 // Horaires Forex basés sur New York (17:00 vendredi -> 17:00 dimanche),
 // avec prise en compte automatique de l'heure d'été et d'hiver.
@@ -294,9 +294,8 @@ async function fetchMonitorTimeframe(symbol,interval,stepMs){
  if(bars.length<60)throw new Error(interval+' : historique insuffisant');
  const stamps=bars.slice(-3).map(x=>new Date(x.time).getTime());
  if(stamps.some(x=>!Number.isFinite(x)))throw new Error(interval+' : horodatage invalide');
- // BiQuote peut omettre un créneau H1 sur XAU/USD. Tolérance limitée à un seul créneau manquant,
- // uniquement sur H1 de l'or ; les bougies restent triées, uniques et la fraîcheur reste contrôlée.
- const maxGap= symbol==='XAUUSD'&&interval==='1h' ? stepMs*2 : stepMs;
+ // Les contrôles de continuité M5/M15/H1 utilisent le pas exact de chaque unité de temps.
+ const maxGap=stepMs;
  const gaps=[stamps[1]-stamps[0],stamps[2]-stamps[1]];
  if(gaps.some(gap=>gap<stepMs||gap>maxGap||gap%stepMs!==0))throw new Error(interval+' : continuité des bougies invalide');
  const closeStamp=stamps[2]+stepMs,age=(Date.now()-closeStamp)/1000;
@@ -689,11 +688,7 @@ function renderMacroAdvantage(){
   const row=safeText('article','macro-pair',''),head=safeText('div','macro-pair-head','');
   head.append(safeText('b','',pair));
   const detail=safeText('div','macro-pair-detail','');
-  if(pair==='XAU/USD'){
-   const usd=quoteData,score=-usd.score;
-   head.append(safeText('strong',score>0.35?'macro-positive':score<-.35?'macro-negative':'macro-neutral',usd.count?'Pression USD '+(score>0.35?'baissière pour USD':score<-.35?'haussière pour USD':'neutre'):'En attente de résultats USD'));
-   detail.textContent=usd.count?usd.count+' surprise(s) majeure(s) USD exploitable(s) sur 24 h · biais or indicatif uniquement':'Aucune surprise majeure USD exploitable sur 24 h. Les annonces à venir ne donnent pas encore de direction.';
-  }else{
+  {
    const score=baseData.score-quoteData.score,total=baseData.count+quoteData.count;
    head.append(safeText('strong',score>.35?'macro-positive':score<-.35?'macro-negative':'macro-neutral',total?(score>.35?'Avantage '+base:score<-.35?'Avantage '+quote:'Équilibre macro'):'En attente de résultats'));
    detail.textContent=total?base+' : '+baseData.count+' résultat(s) · '+quote+' : '+quoteData.count+' résultat(s) · score relatif '+(score>0?'+':'')+score.toFixed(2):'Pas encore de surprise majeure publiée et exploitable pour ces deux devises.';
@@ -758,7 +753,7 @@ async function loadEconomicCalendar(){
   }
   calendarCache=data.filter(x=>x&&typeof x.name==='string'&&CALENDAR_CURRENCIES.has(String(x.currency||'').toUpperCase())&&String(x.importance||'').toLowerCase()==='high');
   calendarLoadedAt=Date.now();renderCalendar();renderMacroAdvantage();updateMacroSafetyAlert();
-  if(status)status.textContent='Calendrier actualisé'+(usedFallback?' · flux de secours (annonces à venir uniquement)':'')+' · '+calendarCache.length+' événements suivis · 10 événements maximum affichés · devises liées aux 8 instruments.';
+  if(status)status.textContent='Calendrier actualisé'+(usedFallback?' · flux de secours (annonces à venir uniquement)':'')+' · '+calendarCache.length+' événements suivis · 10 événements maximum affichés · devises liées aux 7 paires Forex.';
   const updated=$('calendar-updated');if(updated)updated.textContent='Source : BiQuote · '+(usedFallback?'calendrier des prochaines annonces à impact élevé':'calendrier économique agrégé')+' · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Prochaine actualisation automatique dans 15 minutes.';
  }catch(error){
   if(status)status.textContent='Calendrier indisponible : '+error.message+'. Aucune donnée inventée ne sera affichée.';
