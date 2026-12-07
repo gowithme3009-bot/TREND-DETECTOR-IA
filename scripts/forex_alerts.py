@@ -307,6 +307,95 @@ def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
     }
     return result
 
+
+def atr_volatility_score(bars, period=14, lookback=100):
+    """Score de volatilité ATR% relatif à son historique récent, sans seuil de prix fixe."""
+    if not isinstance(bars, list) or len(bars) < period + 20:
+        return 5, None
+    true_ranges = []
+    previous_close = None
+    for bar in bars:
+        try:
+            high, low, close = (float(bar[key]) for key in ("high", "low", "close"))
+        except (KeyError, TypeError, ValueError):
+            return 5, None
+        if not all(math.isfinite(value) for value in (high, low, close)) or close <= 0:
+            return 5, None
+        true_ranges.append(high - low if previous_close is None else max(
+            high - low, abs(high - previous_close), abs(low - previous_close)
+        ))
+        previous_close = close
+    atr_percentages = []
+    for end in range(period - 1, len(bars)):
+        atr_value = sum(true_ranges[end - period + 1:end + 1]) / period
+        close = float(bars[end]["close"])
+        atr_percentages.append(atr_value / close * 100)
+    sample = atr_percentages[-lookback:]
+    if len(sample) < 20:
+        return 5, None
+    current = sample[-1]
+    percentile = sum(value <= current for value in sample) / len(sample)
+    score = 10 if 0.20 <= percentile <= 0.80 else 5 if 0.10 <= percentile <= 0.90 else 0
+    return score, round(percentile * 100, 1)
+
+
+def strategy_quality_score(macd_values, rsi_values, bars, direction, timeframe_points):
+    """Score explicable /100 ; indicateur de qualité, jamais une probabilité de gain."""
+    sign = 1 if direction == "HAUSSIÈRE" else -1 if direction == "BAISSIÈRE" else 0
+    pairs = []
+    for macd_value, rsi_value in zip(macd_values, rsi_values):
+        try:
+            m_value, r_value = float(macd_value), float(rsi_value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(m_value) and math.isfinite(r_value):
+            pairs.append((m_value, r_value))
+    pairs = pairs[-5:]
+    macd_points = 0
+    if sign and len(pairs) == 5:
+        m_values = [item[0] for item in pairs]
+        r_values = [item[1] for item in pairs]
+        m_mean, r_mean = sum(m_values) / 5, sum(r_values) / 5
+        m_std = math.sqrt(sum((value - m_mean) ** 2 for value in m_values) / 5)
+        r_std = math.sqrt(sum((value - r_mean) ** 2 for value in r_values) / 5)
+        if m_std > 1e-12 and r_std > 1e-12:
+            m_norm = [(value - m_mean) / m_std for value in m_values]
+            r_norm = [(value - r_mean) / r_std for value in r_values]
+            aligned_steps = 0
+            for index in range(1, 5):
+                dm, dr = m_norm[index] - m_norm[index - 1], r_norm[index] - r_norm[index - 1]
+                if sign * dm > 0 and sign * dr > 0 and abs(dm - dr) <= 0.35 * max(abs(dm), abs(dr)):
+                    aligned_steps += 1
+            macd_points = 30 if aligned_steps == 4 else 20 if aligned_steps == 3 else 10 if aligned_steps == 2 else 0
+    recent_rsi = []
+    for value in rsi_values:
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(numeric):
+            recent_rsi.append(numeric)
+    recent_rsi = recent_rsi[-4:]
+    directional_steps = sum(
+        sign * (recent_rsi[index] - recent_rsi[index - 1]) > 0
+        for index in range(1, len(recent_rsi))
+    ) if sign else 0
+    rsi_points = 20 if len(recent_rsi) == 4 and directional_steps == 3 else 10 if directional_steps >= 2 else 0
+    candle_points = 20 if confirm_candle_pattern(bars, direction) else 0
+    timeframe_points = max(0, min(20, int(timeframe_points)))
+    volatility_points, volatility_percentile = atr_volatility_score(bars)
+    breakdown = {
+        "macd": macd_points, "rsi": rsi_points, "bougies": candle_points,
+        "contexte": timeframe_points, "volatilite": volatility_points,
+    }
+    return {
+        "score": sum(breakdown.values()),
+        "breakdown": breakdown,
+        "atr_percentile": volatility_percentile,
+        "level": "ÉLEVÉE" if sum(breakdown.values()) >= 85 else "ACCEPTABLE" if sum(breakdown.values()) >= 70 else "INSUFFISANTE",
+        "accepted": sum(breakdown.values()) >= 70 and (volatility_percentile is None or volatility_points > 0),
+    }
+
 def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
     request = urllib.request.Request(
         "https://ntfy.sh/" + NTFY_TOPIC,
@@ -604,10 +693,21 @@ def inspect_pair(symbol, label, state):
     conditions["extreme_bullish"] = conditions.get("extreme_bullish", False) and higher_frames_agree_bull
     conditions["extreme_bearish"] = conditions.get("extreme_bearish", False) and higher_frames_agree_bear
     signal_rules = active_signal_rules(conditions)
+    try:
+        m5_direction = timeframe_bias(bars)
+    except (RuntimeError, ValueError, TypeError):
+        m5_direction = "NEUTRE"
     state.setdefault("sent_signal_keys", [])
     sent_keys = set(state["sent_signal_keys"])
     for condition_key, direction, strategy_key, strategy_label in signal_rules:
         if not conditions.get(condition_key):
+            continue
+        timeframe_points = 20 if strategy_key in ("rsi_30_70", "rsi_extreme") else (
+            20 if m5_direction == direction else 10 if m5_direction == "NEUTRE" else 0
+        )
+        quality = strategy_quality_score(macd, values_rsi, bars, direction, timeframe_points)
+        if not quality["accepted"]:
+            print(label + " : signal écarté, score qualité " + str(quality["score"]) + "/100 (<70), détails " + str(quality["breakdown"]) + ".")
             continue
         signal_key = "|".join((strategy_key, direction, str(bar_time)))
         if signal_key in sent_keys:
@@ -622,6 +722,7 @@ def inspect_pair(symbol, label, state):
             + strategy_label + "\\n"
             + "RSI(14) : " + current_rsi + "\\n"
             + "Confirmation : " + confirmation + "\\n"
+            + "Qualité technique : " + str(quality["score"]) + "/100 (" + quality["level"] + ") · MACD " + str(quality["breakdown"]["macd"]) + "/30 · RSI " + str(quality["breakdown"]["rsi"]) + "/20 · bougies " + str(quality["breakdown"]["bougies"]) + "/20 · contexte " + str(quality["breakdown"]["contexte"]) + "/20 · volatilité " + str(quality["breakdown"]["volatilite"]) + "/10\\n"
             + "Clôture M5 : " + str(bar_time) + "\\n"
             + "Surveillance technique uniquement. Aucun ordre envoyé."
         )
