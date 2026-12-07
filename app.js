@@ -10,7 +10,8 @@ function parseOHLCOpenTime(value){if(typeof value!=='string'||!/(?:Z|[+-][0-9]{2
 function isValidOHLCBar(q){if(!q||parseOHLCOpenTime(q.openTime)===null)return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
 function prepareClosedM5Bars(raw){
  if(!Array.isArray(raw))throw Error('Format OHLC invalide');
- const closed=raw.filter(q=>q&&q.isOpen===false);
+ if(raw.some(q=>!q||typeof q!=='object'||Array.isArray(q)))throw Error('Entrée OHLC invalide · analyse refusée');
+ const closed=raw.filter(q=>q.isOpen===false);
  const invalidIndex=closed.findIndex(q=>!isValidOHLCBar(q));
  if(invalidIndex>=0)throw Error('Bougie OHLC clôturée invalide à l’index '+invalidIndex+' · analyse refusée');
  const bars=closed.map(q=>({time:q.openTime,open:Number(q.open),high:Number(q.high),low:Number(q.low),close:Number(q.close)}));
