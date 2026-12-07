@@ -79,5 +79,6 @@ assert.match(app, /function diagnosePair\(/, 'Chaque paire doit afficher un diag
 assert.match(app, /const modelBars=confirmCandlePattern\(bars\.slice\(-4\),signalDirection\)\?bars\.slice\(-4\):bars\.slice\(-5\)/, 'Toutes les prédictions doivent conserver le modèle de 4 ou 5 bougies');
 assert.doesNotMatch(app, /function (side|atr|wilson|test|displayTest)\(/, 'Le backtest masqué et son code mort doivent être supprimés');
 assert.doesNotMatch(app, /history=\[\]/, 'L’ancien historique vide ne doit plus coexister avec le véritable historique');
+assert.doesNotMatch(app, /function render\(\)|marketLoadedAt|xatr:x\.a\[i\]/, 'Les anciens affichages et calculs supprimés ne doivent plus être appelés');
 
 console.log('Contrat frontend validé : 7 paires exactes, listes synchronisées et requêtes mutualisées.');
