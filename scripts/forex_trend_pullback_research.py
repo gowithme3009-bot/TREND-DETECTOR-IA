@@ -166,7 +166,11 @@ def evaluate_trade(bars, i, direction, atr_value, rr=1.2, horizon=12):
     return "TIMEOUT", None, end - 1
 
 
-def run_pair(symbol, data, rr=1.2, horizon=12):
+def run_pair(symbol, data, rr=1.2, horizon=12, diagnostics=None):
+    # Stage counters explain exactly which condition removes candidates.
+    counts = diagnostics if diagnostics is not None else {}
+    for key in ("eligible_m5", "higher_tf_available", "higher_tf_aligned", "pullback_seen", "trigger", "cooldown_pass", "parallel_pass", "candle_pass", "wins", "losses", "timeouts"):
+        counts[key] = 0
     m5, m15, h1 = (data[k] for k in ("M5", "M15", "H1"))
     closes = [float(b["close"]) for b in m5]
     fast, slow = ema(closes, 12), ema(closes, 26)
@@ -184,12 +188,17 @@ def run_pair(symbol, data, rr=1.2, horizon=12):
     for i in range(60, len(m5) - horizon - 1):
         if rv[i] is None or rv[i - 1] is None or av[i] is None or av[i] <= 0:
             continue
+        counts["eligible_m5"] += 1
         close_time = stamp(m5[i]) + 300
         # Higher timeframe candles are filtered by their actual close timestamps.
         b15 = bias_at(m15, close_time, m15_cache)
         b1h = bias_at(h1, close_time, h1_cache)
-        if b15 is None or b1h is None or b15 != b1h or b15 == "FLAT":
+        if b15 is None or b1h is None:
             continue
+        counts["higher_tf_available"] += 1
+        if b15 != b1h or b15 == "FLAT":
+            continue
+        counts["higher_tf_aligned"] += 1
         direction = b15
         # M5 continuation context; avoid chasing price far below/above EMA20.
         e20 = m5_ema20[i]
@@ -201,17 +210,27 @@ def run_pair(symbol, data, rr=1.2, horizon=12):
         else:
             pullback_seen = max(rv[max(0, i - 6):i]) >= 50 and max(rv[max(0, i - 6):i]) <= 60
             trigger = rv[i - 1] >= 50 > rv[i] and closes[i] < e20 and macd[i] < macd[i - 1]
-        if not (pullback_seen and trigger):
+        if pullback_seen:
+            counts["pullback_seen"] += 1
+        if not trigger:
+            continue
+        counts["trigger"] += 1
+        if not pullback_seen:
             continue
         if i - last_signal < 12:
             continue
+        counts["cooldown_pass"] += 1
         if not parallel_recent(macd, rv, i, direction):
             continue
+        counts["parallel_pass"] += 1
         if not candle_pattern(m5, i, direction):
             continue
+        counts["candle_pass"] += 1
         outcome, r_multiple, exit_i = evaluate_trade(m5, i, direction, av[i], rr, horizon)
         if outcome == "TIMEOUT":
+            counts["timeouts"] += 1
             continue
+        counts["wins" if outcome == "WIN" else "losses"] += 1
         trades.append({
             "pair": symbol, "direction": direction,
             "signal_time": m5[i]["openTime"], "exit_time": m5[exit_i]["openTime"],
@@ -239,7 +258,8 @@ def main():
         if data.get("status") != "OK":
             pair_summaries.append({"pair": symbol, "status": "UNAVAILABLE"})
             continue
-        trades = run_pair(symbol, data, args.rr, args.horizon)
+        diagnostics = {}
+        trades = run_pair(symbol, data, args.rr, args.horizon, diagnostics)
         all_trades.extend(trades)
         wins = sum(t["outcome"] == "WIN" for t in trades)
         losses = sum(t["outcome"] == "LOSS" for t in trades)
@@ -248,6 +268,7 @@ def main():
             "wins": wins, "losses": losses,
             "win_rate_percent": round(100 * wins / (wins + losses), 1) if wins + losses else None,
             "gross_r_multiple": round(sum(t["r_multiple_before_costs"] for t in trades), 2),
+            "filter_diagnostics": diagnostics,
         })
     wins = sum(t["outcome"] == "WIN" for t in all_trades)
     losses = sum(t["outcome"] == "LOSS" for t in all_trades)
@@ -262,10 +283,11 @@ def main():
         "win_rate_percent": round(100 * wins / (wins + losses), 1) if wins + losses else None,
         "gross_r_multiple": round(sum(t["r_multiple_before_costs"] for t in all_trades), 2),
         "minimum_sample_note": "80% is not established. Treat rates as exploratory; seek at least 100 out-of-sample trades and positive net expectancy after realistic costs.",
+        "filter_diagnostics_total": {key: sum(p.get("filter_diagnostics", {}).get(key, 0) for p in pair_summaries) for key in ("eligible_m5", "higher_tf_available", "higher_tf_aligned", "pullback_seen", "trigger", "cooldown_pass", "parallel_pass", "candle_pass", "wins", "losses", "timeouts")},
         "pairs": pair_summaries, "trades": all_trades,
     }
     Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({k: report[k] for k in ("strategy", "total_trades", "wins", "losses", "win_rate_percent", "gross_r_multiple", "pairs")}, ensure_ascii=False, indent=2))
+    print(json.dumps({k: report[k] for k in ("strategy", "total_trades", "wins", "losses", "win_rate_percent", "gross_r_multiple", "filter_diagnostics_total", "pairs")}, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
