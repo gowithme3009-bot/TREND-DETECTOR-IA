@@ -535,12 +535,15 @@ def prepare_closed_bars(raw):
             raise RuntimeError("bougie clôturée incomplète à l'index " + str(index))
 
         open_time = bar["openTime"]
-        if isinstance(open_time, bool) or not isinstance(open_time, (str, int, float)):
+        if not isinstance(open_time, str) or not open_time.strip():
             raise RuntimeError("horodatage OHLC invalide à l'index " + str(index))
-        if isinstance(open_time, str) and not open_time.strip():
-            raise RuntimeError("horodatage OHLC vide à l'index " + str(index))
-        if isinstance(open_time, float) and not math.isfinite(open_time):
-            raise RuntimeError("horodatage OHLC non fini à l'index " + str(index))
+        try:
+            parsed_time = datetime.fromisoformat(open_time.replace("Z", "+00:00"))
+        except ValueError:
+            raise RuntimeError("horodatage OHLC illisible à l'index " + str(index))
+        if parsed_time.tzinfo is None:
+            raise RuntimeError("horodatage OHLC sans fuseau horaire à l'index " + str(index))
+        timestamp = parsed_time.astimezone(timezone.utc).timestamp()
         prices = {}
         for field in ("open", "high", "low", "close"):
             try:
@@ -553,16 +556,13 @@ def prepare_closed_bars(raw):
             raise RuntimeError("plus haut OHLC incohérent à l'index " + str(index))
         if prices["low"] > min(prices["open"], prices["close"], prices["high"]):
             raise RuntimeError("plus bas OHLC incohérent à l'index " + str(index))
-        if open_time in seen_times:
+        if timestamp in seen_times:
             raise RuntimeError("horodatage OHLC dupliqué : " + str(open_time))
-        seen_times.add(open_time)
-        bars.append({**bar, **prices})
+        seen_times.add(timestamp)
+        bars.append((timestamp, {**bar, **prices}))
 
-    try:
-        bars.sort(key=lambda bar: bar["openTime"])
-    except TypeError:
-        raise RuntimeError("formats d'horodatage OHLC incompatibles")
-    return bars
+    bars.sort(key=lambda item: item[0])
+    return [bar for _, bar in bars]
 
 
 def validate_recent_m5_continuity(bars, count=3):
