@@ -287,7 +287,7 @@ def main():
         "pairs": pair_summaries, "trades": all_trades,
     }
     Path(args.output).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({k: report[k] for k in ("strategy", "total_trades", "wins", "losses", "win_rate_percent", "gross_r_multiple", "pairs")}, ensure_ascii=False, indent=2))
+    print(json.dumps({k: report[k] for k in ("strategy", "total_trades", "wins", "losses", "win_rate_percent", "gross_r_multiple", "filter_diagnostics_total", "pairs")}, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
