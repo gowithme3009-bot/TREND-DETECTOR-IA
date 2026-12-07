@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "scripts/forex_backtest.py"
+      - "scripts/forex_trend_pullback_research.py"
       - "scripts/deriv_history_export.mjs"
       - "tests/test_forex_backtest.py"
       - ".github/workflows/forex-backtest.yml"
@@ -23,20 +24,22 @@ jobs:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
       - name: Vérifier les tests du backtest
-        run: python3 -m unittest discover -s tests -p 'test_forex_backtest.py' -v
+        run: python3 -m unittest discover -s tests -p 'test_forex*.py' -v
       - name: Rejouer les stratégies sur l'historique BiQuote
         run: python3 -m scripts.forex_backtest | tee forex-backtest-report.json
       - name: Exporter un historique Deriv indépendant sur environ six mois
         run: node scripts/deriv_history_export.mjs --output deriv-history.json
       - name: Rejouer les stratégies sur l'historique Deriv indépendant
         run: python3 -m scripts.forex_backtest --source deriv --data-file deriv-history.json | tee deriv-backtest-report.json
-      - name: Publier les rapports et les données historiques
+      - name: Tester la stratégie expérimentale Trend Pullback 80 sur Deriv\n        run: python3 -m scripts.forex_trend_pullback_research --data-file deriv-history.json --output trend-pullback-research-report.json | tee trend-pullback-summary.json\n      - name: Publier les rapports et les données historiques
         uses: actions/upload-artifact@v4
         with:
           name: forex-backtest-reports
           path: |
             forex-backtest-report.json
             deriv-backtest-report.json
+            trend-pullback-research-report.json
+            trend-pullback-summary.json
             deriv-history.json
           if-no-files-found: error
           retention-days: 30
