@@ -36,6 +36,14 @@ assert.equal(confirmCandlePattern(almostAlignedBullish, 'HAUSSIÈRE'), true, 'Un
 const misalignedBullish = bullishLeft.map(x => ({...x}));
 misalignedBullish[1].low += 0.12;
 assert.equal(confirmCandlePattern(misalignedBullish, 'HAUSSIÈRE'), false, 'Un écartement excessif des mèches est rejeté');
+const timedBullish = bullishLeft.map((x, i) => ({...x, time: new Date(Date.UTC(2026, 0, 1, 0, i * 5)).toISOString()}));
+assert.equal(confirmCandlePattern(timedBullish, 'HAUSSIÈRE'), true, 'Quatre bougies datées et consécutives sont acceptées');
+const partialTimes = timedBullish.map(x => ({...x}));
+delete partialTimes[2].time;
+assert.equal(confirmCandlePattern(partialTimes, 'HAUSSIÈRE'), false, 'Une séquence partiellement horodatée est rejetée');
+const timezoneNaive = timedBullish.map(x => ({...x}));
+timezoneNaive[2].time = '2026-01-01T00:10:00';
+assert.equal(confirmCandlePattern(timezoneNaive, 'HAUSSIÈRE'), false, 'Une date sans fuseau horaire est rejetée');
 const malformed = bullishLeft.map(x => ({...x}));
 malformed[0].low = malformed[0].high + 1;
 assert.equal(confirmCandlePattern(malformed, 'HAUSSIÈRE'), false, 'Une bougie OHLC incohérente est rejetée');
