@@ -14,7 +14,7 @@ Application pédagogique d'analyse Forex, mobile-first, sans connexion à un cou
 
 Les deux stratégies sont évaluées sur des bougies M5 **clôturées**. Aucun signal ne peut être émis sur une bougie en formation.
 
-### Conditions MACD communes
+### Conditions RSI/MACD communes
 - RSI(14) (courbe bleue) et MACD principal (courbe rouge, seule ligne MACD utilisée pour cette comparaison) doivent évoluer dans le même sens : tous deux montent pour une hausse, tous deux baissent pour une baisse.
 - Les deux lignes restent presque parallèles, sans croisement.
 - Leur écart doit rester visible et ne pas se refermer.
