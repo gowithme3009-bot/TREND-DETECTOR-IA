@@ -238,6 +238,35 @@ class TestCanonicalStrategyParity(unittest.TestCase):
             bar["openTime"] = (start + timedelta(minutes=5 * (index + (1 if index >= 2 else 0)))).isoformat()
         self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
 
+    def test_candle_pattern_rejects_partially_missing_timestamps(self):
+        bars = [
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
+            self._bar(11, 11.1), self._bar(11.1, 11.2),
+        ]
+        start = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+        for index, bar in enumerate(bars[:3]):
+            bar["openTime"] = (start + timedelta(minutes=5 * index)).isoformat()
+        self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
+
+    def test_candle_pattern_rejects_timezone_naive_timestamps(self):
+        bars = [
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
+            self._bar(11, 11.1), self._bar(11.1, 11.2),
+        ]
+        for index, bar in enumerate(bars):
+            bar["openTime"] = (datetime(2026, 12, 7, 0, 5 * index)).isoformat()
+        self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
+
+    def test_candle_pattern_accepts_timezone_aware_consecutive_timestamps(self):
+        bars = [
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
+            self._bar(11, 11.1), self._bar(11.1, 11.2),
+        ]
+        start = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+        for index, bar in enumerate(bars):
+            bar["openTime"] = (start + timedelta(minutes=5 * index)).isoformat()
+        self.assertTrue(confirm_candle_pattern(bars, "HAUSSIÈRE"))
+
     def test_bullish_four_candle_pattern_matches_web_rule(self):
         bars = [
             self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
