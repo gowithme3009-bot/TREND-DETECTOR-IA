@@ -15,19 +15,19 @@ Application pédagogique d'analyse Forex, mobile-first, sans connexion à un cou
 Les deux stratégies sont évaluées sur des bougies M5 **clôturées**. Aucun signal ne peut être émis sur une bougie en formation.
 
 ### Conditions MACD communes
-- MACD principal (bleu) et ligne signal (rouge) doivent évoluer dans le même sens : tous deux montent pour une hausse, tous deux baissent pour une baisse.
+- RSI(14) (courbe bleue) et MACD principal (courbe rouge, seule ligne MACD utilisée pour cette comparaison) doivent évoluer dans le même sens : tous deux montent pour une hausse, tous deux baissent pour une baisse.
 - Les deux lignes restent presque parallèles, sans croisement.
 - Leur écart doit rester visible et ne pas se refermer.
 - Les deux modèles de bougies validés sont acceptés : modèle gauche à 4 bougies ou modèle droit à 5 bougies. Les extrémités des mèches des deux premières bougies sont presque alignées. La deuxième bougie a un corps plus grand que la première ; les bougies suivantes respectent la séquence de couleur définie. La dernière bougie clôturée termine et confirme le modèle.
 
 ### Stratégie 1 — principale RSI 30/70
-- **HAUSSIÈRE :** RSI(14) remonte depuis sous 30 et franchit 30 vers le haut ; MACD bleu/rouge haussiers et parallèles ; modèle haussier de 4 ou 5 bougies clôturées.
-- **BAISSIÈRE :** RSI(14) redescend depuis au-dessus de 70 et franchit 70 vers le bas ; MACD bleu/rouge baissiers et parallèles ; modèle baissier de 4 ou 5 bougies clôturées.
+- **HAUSSIÈRE :** RSI(14) remonte depuis sous 30 et franchit 30 vers le haut ; RSI bleu et MACD rouge haussiers et presque parallèles ; modèle haussier de 4 ou 5 bougies clôturées.
+- **BAISSIÈRE :** RSI(14) redescend depuis au-dessus de 70 et franchit 70 vers le bas ; RSI bleu et MACD rouge baissiers et presque parallèles ; modèle baissier de 4 ou 5 bougies clôturées.
 - Le filtre de tendance M15 et H1 doit être d'accord avec le sens du signal. Si les données M15/H1 sont indisponibles, la stratégie principale est suspendue.
 
 ### Stratégie 2 — secondaire RSI 30–70
-- **HAUSSIÈRE :** RSI(14) strictement entre 30 et 70, MACD bleu/rouge montants et parallèles, modèle haussier complet.
-- **BAISSIÈRE :** RSI(14) strictement entre 30 et 70, MACD bleu/rouge descendants et parallèles, modèle baissier complet.
+- **HAUSSIÈRE :** RSI(14) strictement entre 30 et 70, RSI bleu et MACD rouge montants et presque parallèles, modèle haussier complet.
+- **BAISSIÈRE :** RSI(14) strictement entre 30 et 70, RSI bleu et MACD rouge descendants et presque parallèles, modèle baissier complet.
 - La confirmation est M5. Une panne du filtre M15/H1 ne bloque pas cette stratégie.
 - Il n'existe pas de troisième stratégie active.
 
@@ -41,12 +41,11 @@ Les deux stratégies sont évaluées sur des bougies M5 **clôturées**. Aucun s
 
 Les anciennes règles et anciens résultats éventuellement conservés dans l'historique sont des données historiques ; ils ne constituent pas une troisième stratégie active.
 
-## Modules macroéconomiques
+## Variation du marché
 
-- **Variation du marché :** cotations BiQuote des huit instruments suivis, variation depuis l'ouverture journalière, amplitude intrajournalière et état du marché. Actualisation prévue toutes les 60 secondes. Les variations sont masquées si le marché est fermé ou si la cotation est ancienne.
-- **Calendrier économique :** événements associés aux devises USD, EUR, GBP, JPY, CHF, CAD, AUD et NZD, avec impact, heure convertie en heure de Madagascar, actuel, prévision et précédent. Actualisation prévue toutes les 15 minutes.
-- Le calendrier BiQuote agrège plusieurs flux amont (dont MT5 pour les principales économies). Les horaires non confirmés comme exacts sont signalés comme indicatifs ; les valeurs non publiées restent « — ». Les liens vers les sources officielles sont affichés lorsqu'ils sont fournis par le flux.
-- Ces données donnent du contexte et ne constituent ni une garantie de mouvement ni un signal d'achat/vente.
+- Le laboratoire affiche les cotations BiQuote des sept paires Forex : EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CHF, USD/CAD et NZD/USD.
+- Les variations sont actualisées toutes les 60 secondes et masquées si le marché est fermé ou si la cotation est ancienne.
+- Le calendrier économique et les filtres macroéconomiques ont été retirés du laboratoire.
 
 ## Provenance et comparaison des données
 
@@ -63,9 +62,9 @@ Ouvrir `index.html` ou publier avec GitHub Pages. Aucun secret ni clé API n'est
 ## Sécurité
 Aucun ordre n'est transmis à un courtier. Ne pas utiliser les statistiques pour engager de l'argent réel.
 
-## Surveillance cloud et alertes ntfy — 8 instruments
+## Surveillance cloud et alertes ntfy — 7 paires Forex
 
-- Le workflow `.github/workflows/forex-ntfy-monitor.yml` contrôle les huit instruments M5 environ toutes les cinq minutes via GitHub Actions. Le calendrier cron peut être retardé par GitHub ; il ne garantit pas une exécution à la seconde près.
+- Le workflow `.github/workflows/forex-ntfy-monitor.yml` contrôle les sept paires Forex M5 environ toutes les cinq minutes via GitHub Actions. Le calendrier cron peut être retardé par GitHub ; il ne garantit pas une exécution à la seconde près.
 - Le moniteur analyse uniquement les bougies clôturées, contrôle leur fraîcheur et leur continuité, et applique les deux stratégies décrites ci-dessus.
 - La stratégie principale demande aussi l'accord des tendances M15 et H1. Si ces données sont indisponibles, la stratégie principale est suspendue ; la stratégie secondaire M5 peut continuer si ses propres données sont valides.
 - Les notifications ntfy ne sont envoyées que pour les conditions confirmées et sont protégées contre les doublons par instrument, stratégie, sens et bougie.
@@ -90,7 +89,7 @@ GitHub Actions n'est pas un serveur temps réel : le cron de 5 minutes peut êtr
 
 ## Historique enrichi
 - Chaque signal conserve un schéma en chandeliers construit à partir des bougies OHLC M5 réellement reçues et du modèle confirmé (4 ou 5 bougies).
-- Les valeurs RSI(14), MACD bleu et ligne signal rouge sont archivées avec le sens M15/H1/M5 et un score d'alignement multi-unités sur 100. Ce score n'est ni un score de conformité des règles ni une probabilité de gain.
+- Les valeurs RSI(14) bleu et MACD principal rouge sont archivées avec le sens M15/H1/M5 et un score d'alignement multi-unités sur 100. Ce score n'est ni un score de conformité des règles ni une probabilité de gain.
 - Le résultat du signal est évalué à la clôture de la troisième bougie M5 suivant la détection. Les prédictions en cours et les résultats terminés restent séparés.
 - Le graphique de fiabilité ne mélange que les résultats des deux stratégies actives et masque le taux avant 30 cas gagnés/perdus. Les anciennes entrées restent conservées dans la liste historique, sans être mélangées aux statistiques actuelles.
 - Les schémas sont générés à partir des OHLC archivés ; ils ne sont pas des captures d'écran du terminal MT5.
