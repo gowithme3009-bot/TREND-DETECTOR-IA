@@ -480,13 +480,15 @@ async function monitorOnePair(label,symbol){
   state.episodes[episodeKey]=true;
   const activeForPair=detectionHistory.some(item=>item.pair===label&&item.status==='EN COURS');
   if(activeForPair)return;
-  const modelBars=confirmCandlePattern(bars.slice(-4),signalDirection)?bars.slice(-4):bars.slice(-5);
+  const candleBased=strategy!=='rsi_extreme';
+  const modelBars=candleBased?(confirmCandlePattern(bars.slice(-4),signalDirection)?bars.slice(-4):bars.slice(-5)):[];
+  const checks=[['RSI conforme à la zone',true],['RSI bleu et MACD rouge presque parallèles sans croisement',true],
+   ['Écart visible entre RSI bleu et MACD rouge, sans resserrement',true]];
+  if(candleBased)checks.push(['Modèle complet de 4 ou 5 bougies clôturées',true]);
+  checks.push(['Filtre M15/H1',['rsi_30_70','rsi_extreme'].includes(strategy)?higherFramesAgree:'non requis']);
   const snapshot={score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction},
    bars:modelBars.map(x=>({open:x.open,high:x.high,low:x.low,close:x.close,time:x.time})),
-   rsi:r.slice(-5),macdMain:mac.main.slice(-5),macdSignal:mac.signal.slice(-5),
-   checks:[['RSI conforme à la zone',true],['RSI bleu et MACD rouge presque parallèles sans croisement',true],
-    ['Écart visible entre RSI bleu et MACD rouge, sans resserrement',true],['Modèle complet de 4 ou 5 bougies clôturées',true],
-    ['Filtre M15/H1',['rsi_30_70','rsi_extreme'].includes(strategy)?higherFramesAgree:'non requis']]};
+   rsi:r.slice(-5),macdMain:mac.main.slice(-5),macdSignal:mac.signal.slice(-5),checks};
   saveDetection(label,detail,signalDirection,r[i],bars[i].time,bars[i].close,strategy,snapshot);
   monitorNotify(label+' — prédiction '+signalDirection,detail+'. Référence M5 : '+bars[i].close+'. Aucun ordre envoyé.');
  };
