@@ -34,6 +34,7 @@ const goodBar=(time,close=1.2)=>({openTime:time,open:1.1,high:1.3,low:1.0,close,
 assert.notEqual(prepareOHLC.parseOHLCOpenTime('2026-12-07T12:00:00Z'),null);
 assert.equal(prepareOHLC.parseOHLCOpenTime('2026-12-07T12:00:00'),null,'Un horodatage sans fuseau est refusé');
 assert.throws(()=>prepareOHLC.prepareClosedM5Bars([goodBar('2026-12-07T12:00:00Z'),goodBar('2026-12-07T12:05:00')]),/invalide/,'Une bougie clôturée corrompue ne doit pas être ignorée');
+assert.throws(()=>prepareOHLC.prepareClosedM5Bars([null,goodBar('2026-12-07T12:05:00Z')]),/OHLC invalide/,'Une entrée OHLC non objet doit être rejetée');
 assert.throws(()=>prepareOHLC.prepareClosedM5Bars([goodBar('2026-12-07T12:00:00Z'),goodBar('2026-12-07T14:00:00+02:00')]),/dupliquées/,'Deux représentations du même instant sont des doublons');
 assert.deepEqual(Array.from(prepareOHLC.prepareClosedM5Bars([goodBar('2026-12-07T12:05:00Z'),goodBar('2026-12-07T12:00:00Z')]).map(x=>x.time)),['2026-12-07T12:00:00Z','2026-12-07T12:05:00Z'],'Les bougies doivent être triées par instant UTC');
 
