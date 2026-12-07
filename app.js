@@ -59,6 +59,11 @@ async function analyze(manual=false){
     const secondaryBull=rules.zone_bullish_30_50||rules.zone_bullish_50_70;
     const secondaryBear=rules.zone_bearish_50_70||rules.zone_bearish_30_50;
     const bull=mainBull||secondaryBull,bear=mainBear||secondaryBear,s=bull&&!bear?1:bear&&!bull?-1:0;
+    const signalDirection=s===1?'HAUSSIÈRE':s===-1?'BAISSIÈRE':'';
+    const m5Bias=timeframeBias(b);
+    const contextPoints=mainBull||mainBear?20:m5Bias.direction===signalDirection?20:m5Bias.direction==='NEUTRE'?10:0;
+    const quality=signalDirection?strategyQualityScore(x.line,x.r,b,signalDirection,contextPoints):null;
+    const qualityAccepted=!quality||quality.accepted;
     const labels=[
      rules.bullish_30_70&&higherBull?'PRINCIPALE · RSI franchit 30 vers le haut · MACD parallèle · modèle 4/5 bougies · M15/H1 alignés':'',
      rules.bearish_30_70&&higherBear?'PRINCIPALE · RSI franchit 70 vers le bas · MACD parallèle · modèle 4/5 bougies · M15/H1 alignés':'',
@@ -69,9 +74,10 @@ async function analyze(manual=false){
      rules.zone_bearish_50_70?'SECONDAIRE · RSI 50–70 en baisse · modèle 4/5 bougies M5':'',
      rules.zone_bearish_30_50?'SECONDAIRE · RSI 30–50 en baisse · modèle 4/5 bougies M5':''
     ].filter(Boolean);
+    if(!qualityAccepted)labels.length=0;
     const mainWaiting=((rules.bullish_30_70||rules.extreme_bullish)&&!higherBull)||((rules.bearish_30_70||rules.extreme_bearish)&&!higherBear);
     const filterNote=mainWaiting?'Stratégie principale non confirmée par M15/H1'+(higherFrameError?' · '+higherFrameError:' · M15 '+m15.direction+' / H1 '+h1.direction):'';
-    return {pair,b,x,i,last,rules,s,labels,filterNote,m15,h1,higherFrameError,error:null};
+    return {pair,b,x,i,last,rules,s,labels,filterNote,m15,h1,higherFrameError,quality,error:null};
    }catch(e){return {pair,error:e.message};}
    finally{completedPairs++;$('status').textContent='Analyse des '+total+' paires Forex · '+completedPairs+'/'+total+' terminée(s)…';}
   }));
@@ -82,7 +88,7 @@ async function analyze(manual=false){
    const candleClose=!x.error?new Date(x.last.time).getTime()+300000:0,candleAge=!x.error?Math.max(0,Math.floor((Date.now()-candleClose)/60000)):null;
    const candleCloseUtc=!x.error?new Date(candleClose).toISOString().replace('T',' ').replace('.000Z',' UTC'):'';
    const rsiValue=!x.error&&x.x.r[x.i]!==null?x.x.r[x.i].toFixed(2):'—';
-   const quality=x.error?'Contrôle impossible':hasSignal?'Conditions complètes sur la dernière clôture M5 · '+x.labels.length+' règle(s) confirmée(s)':'Clôture M5 confirmée · aucune règle complète';
+   const qualityText=x.error?'Contrôle impossible':hasSignal?'Qualité '+(x.quality?.score??'—')+'/100 · '+(x.quality?.level||'non calculée'):'Clôture M5 confirmée · aucune règle complète';
    const diagnostic=!x.error?diagnosePair(x.rules,x.x.r,x.i,x.m15,x.h1,x.higherFrameError):'';
    const extra=!x.error?(x.labels.length?'':' · '+diagnostic):'';
    return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):extra))+'</div><small class="detection-quality">'+quality+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small></article>';
@@ -162,7 +168,7 @@ function appendHistorySchematic(row,item){
   const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x',x+12);label.setAttribute('y','127');label.setAttribute('text-anchor','middle');label.setAttribute('class','history-candle-label');label.textContent=String(j+1);svg.append(label);
  });
  wrap.append(svg);
- const score=document.createElement('p');score.className='history-score';score.textContent='Alignement multi-unités : '+(Number.isFinite(snap.score)?snap.score+'/100':'non calculable')+' · score descriptif H1/M15/M5, jamais une probabilité de gain.';wrap.append(score);
+ const score=document.createElement('p');score.className='history-score';score.textContent='Qualité technique : '+(Number.isFinite(snap.quality?.score)?snap.quality.score+'/100':'non calculable')+' · alignement multi-unités : '+(Number.isFinite(snap.score)?snap.score+'/100':'non calculable')+' · aucun score n’est une probabilité de gain.';wrap.append(score);
  const values=document.createElement('p');values.className='history-indicators';values.textContent='RSI bleu (14) : '+(snap.rsi?.length?snap.rsi[snap.rsi.length-1].toFixed(2):'—')+' · MACD rouge : '+(snap.macdMain?.length?snap.macdMain[snap.macdMain.length-1].toFixed(6):'—');wrap.append(values);
  const checks=document.createElement('p');checks.className='history-checks';checks.textContent=(snap.checks||[]).map(c=>(c[1]===true?'✓ ':c[1]===false?'○ ':'— ')+c[0]+(typeof c[1]==='string'?' · '+c[1]:'')).join(' · ');wrap.append(checks);
  const result=document.createElement('p');result.className='history-five-result';result.textContent=item.status==='EN COURS'?'Résultat : en attente de la clôture de la 3e bougie M5':item.status+' · clôture de la 3e bougie : '+(Number.isFinite(item.finalClose)?item.finalClose:'—');wrap.append(result);
@@ -454,6 +460,47 @@ function monitorConditions(macdMain,macdSignal,r,bars=[]){
  result.zone_bearish_30_50=last>30&&last<=50&&parallelDown&&bearishCandles;
  return result;
 }
+
+function atrVolatilityScore(bars,period=14,lookback=100){
+ if(!Array.isArray(bars)||bars.length<period+20)return {score:5,percentile:null};
+ const tr=[];let previous=null;
+ for(const bar of bars){
+  const h=Number(bar.high),l=Number(bar.low),c=Number(bar.close);
+  if(![h,l,c].every(Number.isFinite)||c<=0)return {score:5,percentile:null};
+  tr.push(previous===null?h-l:Math.max(h-l,Math.abs(h-previous),Math.abs(l-previous)));previous=c;
+ }
+ const values=[];
+ for(let end=period-1;end<bars.length;end++){
+  const atr=avg(tr.slice(end-period+1,end+1)),close=Number(bars[end].close);
+  values.push(atr/close*100);
+ }
+ const sample=values.slice(-lookback);if(sample.length<20)return {score:5,percentile:null};
+ const percentile=sample.filter(v=>v<=sample.at(-1)).length/sample.length*100;
+ return {score:percentile>=20&&percentile<=80?10:percentile>=10&&percentile<=90?5:0,percentile:Number(percentile.toFixed(1))};
+}
+function strategyQualityScore(macdValues,rsiValues,bars,direction,timeframePoints){
+ const sign=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0;
+ const pairs=macdValues.map((m,i)=>({m:Number(m),r:Number(rsiValues[i])})).filter(x=>Number.isFinite(x.m)&&Number.isFinite(x.r)).slice(-5);
+ let macdPoints=0;
+ if(sign&&pairs.length===5){
+  const m=pairs.map(x=>x.m),r=pairs.map(x=>x.r),mm=avg(m),rm=avg(r);
+  const ms=Math.sqrt(avg(m.map(v=>(v-mm)**2))),rs=Math.sqrt(avg(r.map(v=>(v-rm)**2)));
+  if(ms>1e-12&&rs>1e-12){
+   const mn=m.map(v=>(v-mm)/ms),rn=r.map(v=>(v-rm)/rs);let aligned=0;
+   for(let i=1;i<5;i++){const dm=mn[i]-mn[i-1],dr=rn[i]-rn[i-1];if(sign*dm>0&&sign*dr>0&&Math.abs(dm-dr)<=.35*Math.max(Math.abs(dm),Math.abs(dr)))aligned++;}
+   macdPoints=aligned===4?30:aligned===3?20:aligned===2?10:0;
+  }
+ }
+ const recent=rsiValues.map(Number).filter(Number.isFinite).slice(-4);
+ const steps=sign?recent.slice(1).filter((v,i)=>sign*(v-recent[i])>0).length:0;
+ const rsiPoints=recent.length===4&&steps===3?20:steps>=2?10:0;
+ const candlePoints=confirmCandlePattern(bars,direction)?20:0;
+ const contextPoints=Math.max(0,Math.min(20,Number(timeframePoints)||0));
+ const volatility=atrVolatilityScore(bars),breakdown={macd:macdPoints,rsi:rsiPoints,bougies:candlePoints,contexte:contextPoints,volatilite:volatility.score};
+ const score=Object.values(breakdown).reduce((sum,value)=>sum+value,0);
+ return {score,breakdown,atrPercentile:volatility.percentile,level:score>=85?'ÉLEVÉE':score>=70?'ACCEPTABLE':'INSUFFISANTE',accepted:score>=70};
+}
+
 function diagnosePair(rules,values,index,m15,h1,higherFrameError=''){
  const current=values[index],previous=values[index-1],before=values[index-2];
  const rising=current>previous&&previous>before,falling=current<previous&&previous<before;
@@ -502,18 +549,22 @@ async function monitorOnePair(label,symbol){
   if(state.episodes[episodeKey])return;
   const activeForPair=detectionHistory.some(item=>item.pair===label&&item.status==='EN COURS');
   if(activeForPair)return;
+  const contextPoints=['rsi_30_70','rsi_extreme'].includes(strategy)?20:
+   m5.direction===signalDirection?20:m5.direction==='NEUTRE'?10:0;
+  const quality=strategyQualityScore(mac.main,r,bars,signalDirection,contextPoints);
+  if(!quality.accepted)return;
   state.episodes[episodeKey]=true;
-  
   const modelBars=confirmCandlePattern(bars.slice(-4),signalDirection)?bars.slice(-4):bars.slice(-5);
   const checks=[['RSI conforme à la zone',true],['RSI bleu et MACD rouge presque parallèles sans croisement',true],
    ['Écart visible entre RSI bleu et MACD rouge, sans resserrement',true]];
   checks.push(['Modèle complet de 4 ou 5 bougies clôturées',true]);
   checks.push(['Filtre M15/H1',['rsi_30_70','rsi_extreme'].includes(strategy)?higherFramesAgree:'non requis']);
-  const snapshot={score,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction},
+  checks.push(['Score qualité ≥ 70/100',quality.score]);
+  const snapshot={score:quality.score,quality,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction},
    bars:modelBars.map(x=>({open:x.open,high:x.high,low:x.low,close:x.close,time:x.time})),
    rsi:r.slice(-5),macdMain:mac.main.slice(-5),macdSignal:mac.signal.slice(-5),checks};
   saveDetection(label,detail,signalDirection,r[i],bars[i].time,bars[i].close,strategy,snapshot);
-  monitorNotify(label+' — prédiction '+signalDirection,detail+'. Référence M5 : '+bars[i].close+'. Aucun ordre envoyé.');
+  monitorNotify(label+' — prédiction '+signalDirection,detail+'. Qualité '+quality.score+'/100 ('+quality.level+'). Aucun ordre envoyé.');
  };
  if(c.bullish_30_70&&higherFramesAgree)
   stage('rsi_30_70','STRATÉGIE 1 · RSI franchit 30 vers le haut · RSI bleu et MACD rouge presque parallèles · modèle 4/5 bougies · M15/H1 alignés','HAUSSIÈRE');
