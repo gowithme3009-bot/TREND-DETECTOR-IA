@@ -91,7 +91,7 @@ async function analyze(manual=false){
    const qualityText=x.error?'Contrôle impossible':hasSignal?'Qualité '+(x.quality?.score??'—')+'/100 · '+(x.quality?.level||'non calculée'):'Clôture M5 confirmée · aucune règle complète';
    const diagnostic=!x.error?diagnosePair(x.rules,x.x.r,x.i,x.m15,x.h1,x.higherFrameError):'';
    const extra=!x.error?(x.labels.length?'':' · '+diagnostic):'';
-   return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):extra))+'</div><small class="detection-quality">'+quality+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small></article>';
+   return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):extra))+'</div><small class="detection-quality">'+qualityText+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small></article>';
   }).join('');
   renderDetectorTimers();$('bars').textContent=valid.length+'/'+total;$('updated').textContent='Scan UTC : '+new Date().toISOString().slice(11,19);
   $('source').textContent='Source : BiQuote · M5 · horodatages UTC';$('pair-label').textContent=signals.length+' paire(s) avec condition détectée(s)';
@@ -560,7 +560,7 @@ async function monitorOnePair(label,symbol){
   checks.push(['Modèle complet de 4 ou 5 bougies clôturées',true]);
   checks.push(['Filtre M15/H1',['rsi_30_70','rsi_extreme'].includes(strategy)?higherFramesAgree:'non requis']);
   checks.push(['Score qualité ≥ 70/100',quality.score]);
-  const snapshot={score:quality.score,quality,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction},
+  const snapshot={score,quality,timeframes:{H1:h1.direction,M15:m15.direction,M5:m5.direction},
    bars:modelBars.map(x=>({open:x.open,high:x.high,low:x.low,close:x.close,time:x.time})),
    rsi:r.slice(-5),macdMain:mac.main.slice(-5),macdSignal:mac.signal.slice(-5),checks};
   saveDetection(label,detail,signalDirection,r[i],bars[i].time,bars[i].close,strategy,snapshot);
