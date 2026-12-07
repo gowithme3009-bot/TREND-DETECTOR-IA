@@ -26,7 +26,7 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_forex_backtest.py' -v
       - name: Rejouer les stratégies sur l'historique BiQuote
         run: python3 -m scripts.forex_backtest | tee forex-backtest-report.json
-      - name: Exporter un historique Deriv indépendant sur quatre pages
+      - name: Exporter un historique Deriv indépendant sur environ six mois
         run: node scripts/deriv_history_export.mjs --output deriv-history.json
       - name: Rejouer les stratégies sur l'historique Deriv indépendant
         run: python3 -m scripts.forex_backtest --source deriv --data-file deriv-history.json | tee deriv-backtest-report.json
