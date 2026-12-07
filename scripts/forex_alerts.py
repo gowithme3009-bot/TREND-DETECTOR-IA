@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Surveillance de 8 instruments Forex en M5 avec MACD/RSI et notifications ntfy. Aucun ordre n'est envoyé."""
+"""Surveillance de 7 paires Forex en M5 avec MACD/RSI et notifications ntfy. Aucun ordre n'est envoyé."""
 import json
 import math
 import sys
@@ -19,7 +19,6 @@ SYMBOLS = {
     "USDCHF": "USD/CHF",
     "USDCAD": "USD/CAD",
     "NZDUSD": "NZD/USD",
-    "XAUUSD": "XAU/USD",
 }
 API_BASE = "https://biquote.io/api/{symbol}/ohlc?interval=5m&limit=100"
 NTFY_TOPIC = "trend-detector-eurusd-a3719549093ab95ffe114547e230a247"
@@ -54,7 +53,7 @@ PAIR_CURRENCIES = {
     "EURUSD": {"EUR", "USD"}, "GBPUSD": {"GBP", "USD"},
     "USDJPY": {"USD", "JPY"}, "AUDUSD": {"AUD", "USD"},
     "USDCHF": {"USD", "CHF"}, "USDCAD": {"USD", "CAD"},
-    "NZDUSD": {"NZD", "USD"}, "XAUUSD": {"USD"},
+    "NZDUSD": {"NZD", "USD"},
 }
 MACRO_MAX_AGE_SECONDS = 20 * 60
 MACRO_BEFORE_SECONDS = 60 * 60
@@ -377,8 +376,15 @@ def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
         "bearish_pattern": bearish_pattern,
         "bullish_30_70": previous_rsi <= 30 < current_rsi and parallel_up and bullish_pattern,
         "bearish_30_70": previous_rsi >= 70 > current_rsi and parallel_down and bearish_pattern,
-        "zone_bullish": 30 < current_rsi < 70 and parallel_up and bullish_pattern,
-        "zone_bearish": 30 < current_rsi < 70 and parallel_down and bearish_pattern,
+        # Six règles indépendantes : trois zones RSI, chacune dans les deux directions.
+        "zone_below_30_bullish": current_rsi < 30 and parallel_up and bullish_pattern,
+        "zone_below_30_bearish": current_rsi < 30 and parallel_down and bearish_pattern,
+        "zone_30_50_bullish": 30 <= current_rsi < 50 and parallel_up and bullish_pattern,
+        "zone_30_50_bearish": 30 <= current_rsi < 50 and parallel_down and bearish_pattern,
+        "zone_50_70_bullish": 50 <= current_rsi < 70 and parallel_up and bullish_pattern,
+        "zone_50_70_bearish": 50 <= current_rsi < 70 and parallel_down and bearish_pattern,
+        "zone_bullish": current_rsi < 70 and parallel_up and bullish_pattern,
+        "zone_bearish": current_rsi < 70 and parallel_down and bearish_pattern,
     }
     return result
 
@@ -765,15 +771,19 @@ def inspect_pair(symbol, label, state, macro_events=None, calendar_loaded_at=Non
     conditions["bullish_30_70"] = conditions.get("bullish_30_70", False) and higher_frames_agree_bull
     conditions["bearish_30_70"] = conditions.get("bearish_30_70", False) and higher_frames_agree_bear
     if macro_blocked:
-        for key in ("bullish_30_70", "bearish_30_70", "zone_bullish", "zone_bearish"):
+        for key in ("bullish_30_70", "bearish_30_70", "zone_bullish", "zone_bearish", "zone_below_30_bullish", "zone_below_30_bearish", "zone_30_50_bullish", "zone_30_50_bearish", "zone_50_70_bullish", "zone_50_70_bearish"):
             conditions[key] = False
         print(label + " : nouvelles prédictions suspendues — " + macro_reason)
     
     signal_rules = [
         ("bullish_30_70", "HAUSSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
         ("bearish_30_70", "BAISSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
-        ("zone_bullish", "HAUSSIÈRE", "zone_30_70", "STRATÉGIE SECONDAIRE RSI 30–70"),
-        ("zone_bearish", "BAISSIÈRE", "zone_30_70", "STRATÉGIE SECONDAIRE RSI 30–70"),
+        ("zone_below_30_bullish", "HAUSSIÈRE", "zone_below_30", "RSI inférieur à 30 · HAUSSIÈRE"),
+        ("zone_below_30_bearish", "BAISSIÈRE", "zone_below_30", "RSI inférieur à 30 · BAISSIÈRE"),
+        ("zone_30_50_bullish", "HAUSSIÈRE", "zone_30_50", "RSI de 30 à moins de 50 · HAUSSIÈRE"),
+        ("zone_30_50_bearish", "BAISSIÈRE", "zone_30_50", "RSI de 30 à moins de 50 · BAISSIÈRE"),
+        ("zone_50_70_bullish", "HAUSSIÈRE", "zone_50_70", "RSI de 50 à moins de 70 · HAUSSIÈRE"),
+        ("zone_50_70_bearish", "BAISSIÈRE", "zone_50_70", "RSI de 50 à moins de 70 · BAISSIÈRE"),
     ]
     state.setdefault("sent_signal_keys", [])
     sent_keys = set(state["sent_signal_keys"])
