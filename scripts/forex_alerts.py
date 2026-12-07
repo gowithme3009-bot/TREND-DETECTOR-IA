@@ -393,7 +393,7 @@ def strategy_quality_score(macd_values, rsi_values, bars, direction, timeframe_p
         "breakdown": breakdown,
         "atr_percentile": volatility_percentile,
         "level": "ÉLEVÉE" if sum(breakdown.values()) >= 85 else "ACCEPTABLE" if sum(breakdown.values()) >= 70 else "INSUFFISANTE",
-        "accepted": sum(breakdown.values()) >= 70,
+        "accepted": sum(breakdown.values()) >= 70 and (volatility_percentile is None or volatility_points > 0),
     }
 
 def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
