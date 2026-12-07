@@ -506,6 +506,34 @@ class TestThirdCandleOutcome(unittest.TestCase):
 
 
 
+class TestSixRsiZones(unittest.TestCase):
+    @patch("scripts.forex_alerts.confirm_candle_pattern", return_value=True)
+    @patch("scripts.forex_alerts.normalized_macd_rsi_parallel", side_effect=lambda m, r, d: d == "HAUSSIÈRE")
+    def test_each_bullish_rsi_zone_has_its_own_condition(self, _parallel, _pattern):
+        for value, key in ((25, "zone_below_30_bullish"), (40, "zone_30_50_bullish"), (60, "zone_50_70_bullish")):
+            with self.subTest(rsi=value):
+                result = detect_conditions([1, 2, 3], [value-2, value-1, value])
+                self.assertTrue(result[key])
+                self.assertFalse(result[key.replace("_bullish", "_bearish")])
+
+    @patch("scripts.forex_alerts.confirm_candle_pattern", return_value=True)
+    @patch("scripts.forex_alerts.normalized_macd_rsi_parallel", side_effect=lambda m, r, d: d == "BAISSIÈRE")
+    def test_each_bearish_rsi_zone_has_its_own_condition(self, _parallel, _pattern):
+        for value, key in ((25, "zone_below_30_bearish"), (40, "zone_30_50_bearish"), (60, "zone_50_70_bearish")):
+            with self.subTest(rsi=value):
+                result = detect_conditions([3, 2, 1], [value+2, value+1, value])
+                self.assertTrue(result[key])
+                self.assertFalse(result[key.replace("_bearish", "_bullish")])
+
+    @patch("scripts.forex_alerts.confirm_candle_pattern", return_value=True)
+    @patch("scripts.forex_alerts.normalized_macd_rsi_parallel", return_value=True)
+    def test_rsi_boundaries_belong_to_one_zone_only(self, _parallel, _pattern):
+        self.assertTrue(detect_conditions([1,2,3], [28,29,30])["zone_30_50_bullish"])
+        self.assertFalse(detect_conditions([1,2,3], [48,49,50])["zone_30_50_bullish"])
+        self.assertTrue(detect_conditions([1,2,3], [48,49,50])["zone_50_70_bullish"])
+        self.assertFalse(detect_conditions([1,2,3], [68,69,70])["zone_50_70_bullish"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
