@@ -379,10 +379,10 @@ def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
         # Six règles indépendantes : trois zones RSI, chacune dans les deux directions.
         "zone_below_30_bullish": current_rsi < 30 and parallel_up and bullish_pattern,
         "zone_below_30_bearish": current_rsi < 30 and parallel_down and bearish_pattern,
-        "zone_30_50_bullish": 30 <= current_rsi < 50 and parallel_up and bullish_pattern,
+        "zone_30_50_bullish": 30 <= current_rsi < 50 and not (previous_rsi <= 30 < current_rsi) and parallel_up and bullish_pattern,
         "zone_30_50_bearish": 30 <= current_rsi < 50 and parallel_down and bearish_pattern,
         "zone_50_70_bullish": 50 <= current_rsi < 70 and parallel_up and bullish_pattern,
-        "zone_50_70_bearish": 50 <= current_rsi < 70 and parallel_down and bearish_pattern,
+        "zone_50_70_bearish": 50 <= current_rsi < 70 and not (previous_rsi >= 70 > current_rsi) and parallel_down and bearish_pattern,
         "zone_bullish": current_rsi < 70 and parallel_up and bullish_pattern,
         "zone_bearish": current_rsi < 70 and parallel_down and bearish_pattern,
     }
@@ -789,6 +789,12 @@ def inspect_pair(symbol, label, state, macro_events=None, calendar_loaded_at=Non
     sent_keys = set(state["sent_signal_keys"])
     for condition_key, direction, strategy_key, strategy_label in signal_rules:
         if not conditions.get(condition_key):
+            continue
+        # Le franchissement RSI 30/70 reste prioritaire ; éviter une double alerte sur la même clôture.
+        if condition_key.startswith("zone_") and (
+            (direction == "HAUSSIÈRE" and conditions.get("bullish_30_70"))
+            or (direction == "BAISSIÈRE" and conditions.get("bearish_30_70"))
+        ):
             continue
         signal_key = "|".join((strategy_key, direction, str(bar_time)))
         if signal_key in sent_keys:
