@@ -24,7 +24,7 @@ jobs:
       - name: Vérifier les tests du backtest
         run: python3 -m unittest discover -s tests -p 'test_forex_backtest.py' -v
       - name: Rejouer les stratégies sur l'historique BiQuote
-        run: python3 -m scripts.forex_backtest > forex-backtest-report.json
+        run: python3 -m scripts.forex_backtest | tee forex-backtest-report.json
       - name: Publier le rapport historique
         uses: actions/upload-artifact@v4
         with:
