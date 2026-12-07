@@ -117,3 +117,27 @@ assert.equal(quality.breakdown.contexte,20);
 assert.equal(quality.accepted,quality.score>=70&&(qualityApi.atrVolatilityScore(qualityBars).percentile===null||quality.breakdown.volatilite>0));
 assert.match(app,/if\(conflict\|\|!qualityAccepted\)labels\.length=0/,'Le scan doit refuser les scores insuffisants et les directions contradictoires');
 assert.match(app,/if\(!quality\.accepted\)return/,'La surveillance doit refuser les scores inférieurs à 70');
+
+
+const evaluationStart=app.indexOf('function evaluateDetectionHistory(');
+const evaluationEnd=app.indexOf('\nfunction saveDetection(',evaluationStart);
+assert(evaluationStart>=0&&evaluationEnd>evaluationStart,'L’évaluation des prédictions doit exister');
+let evaluatedRsi=null;
+const evaluationContext={
+ detectionHistory:[{key:'legacy-test',pair:'EUR/USD',strategy:'principale_zone',direction:'HAUSSIÈRE',rsi:'40',candleTime:'2026-12-07T12:05:00Z',entry:1.3,status:'EN COURS'}],
+ normalizedMacdRsiParallel:(_macd,values)=>{evaluatedRsi=Array.from(values);return true;},
+ persistDetectionHistory:()=>{},renderPredictionHistory:()=>{},renderDetectionHistory:()=>{}
+};
+const evaluateOutcome=vm.runInNewContext(app.slice(evaluationStart,evaluationEnd)+'\nevaluateDetectionHistory',evaluationContext);
+const outcomeBars=[
+ {time:'2026-12-07T12:00:00Z',open:1.2,high:1.21,low:1.1,close:1.1},
+ {time:'2026-12-07T12:05:00Z',open:1.1,high:1.31,low:1.09,close:1.3},
+ {time:'2026-12-07T12:10:00Z',open:1.3,high:1.36,low:1.29,close:1.35},
+ {time:'2026-12-07T12:15:00Z',open:1.35,high:1.37,low:1.34,close:1.36},
+ {time:'2026-12-07T12:20:00Z',open:1.36,high:1.41,low:1.35,close:1.4}
+];
+evaluateOutcome('EUR/USD',outcomeBars.slice(0,4),[1,2,3,4],[0,1,2,3],[35,38,40,42]);
+assert.equal(evaluationContext.detectionHistory[0].status,'EN COURS','La prédiction reste ouverte avant la clôture de la troisième bougie suivante');
+evaluateOutcome('EUR/USD',outcomeBars,[1,2,3,4,5],[0,1,2,3,4],[35,38,40,42,44]);
+assert.equal(evaluationContext.detectionHistory[0].status,'GAGNÉE','Le résultat est calculé après la clôture de la troisième bougie suivante');
+assert.deepEqual(evaluatedRsi,[35,38,40],'L’évaluation utilise la série RSI fournie, sans variable globale implicite');
