@@ -498,7 +498,7 @@ function strategyQualityScore(macdValues,rsiValues,bars,direction,timeframePoint
  const contextPoints=Math.max(0,Math.min(20,Number(timeframePoints)||0));
  const volatility=atrVolatilityScore(bars),breakdown={macd:macdPoints,rsi:rsiPoints,bougies:candlePoints,contexte:contextPoints,volatilite:volatility.score};
  const score=Object.values(breakdown).reduce((sum,value)=>sum+value,0);
- return {score,breakdown,atrPercentile:volatility.percentile,level:score>=85?'ÉLEVÉE':score>=70?'ACCEPTABLE':'INSUFFISANTE',accepted:score>=70};
+ return {score,breakdown,atrPercentile:volatility.percentile,level:score>=85?'ÉLEVÉE':score>=70?'ACCEPTABLE':'INSUFFISANTE',accepted:score>=70&&(volatility.percentile===null||volatility.score>0)};
 }
 
 function diagnosePair(rules,values,index,m15,h1,higherFrameError=''){
