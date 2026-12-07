@@ -59,16 +59,22 @@ async function analyze(manual=false){
     const higherBull=!higherFrameError&&m15.direction==='HAUSSIÈRE'&&h1.direction==='HAUSSIÈRE';
     const higherBear=!higherFrameError&&m15.direction==='BAISSIÈRE'&&h1.direction==='BAISSIÈRE';
     const x=calc(b),i=b.length-1,last=b[i],rules=monitorConditions(x.line,x.sig,x.r,b);
-    const mainBull=rules.bullish_30_70&&higherBull,mainBear=rules.bearish_30_70&&higherBear;
-    const secondaryBull=rules.zone_bullish,secondaryBear=rules.zone_bearish;
+    const mainBull=(rules.bullish_30_70||rules.extreme_bullish)&&higherBull;
+    const mainBear=(rules.bearish_30_70||rules.extreme_bearish)&&higherBear;
+    const secondaryBull=rules.zone_bullish_30_50||rules.zone_bullish_50_70;
+    const secondaryBear=rules.zone_bearish_50_70||rules.zone_bearish_30_50;
     const bull=mainBull||secondaryBull,bear=mainBear||secondaryBear,s=bull&&!bear?1:bear&&!bull?-1:0;
     const labels=[
-     mainBull?'PRINCIPALE · RSI bleu franchit 30 · MACD rouge parallèle · modèle 4/5 bougies · M15/H1 haussiers':'',
-     mainBear?'PRINCIPALE · RSI bleu franchit 70 vers le bas · MACD rouge parallèle · modèle 4/5 bougies · M15/H1 baissiers':'',
-     secondaryBull?'SECONDAIRE · RSI 30–70 en hausse · MACD rouge parallèle · modèle 4/5 bougies M5':'',
-     secondaryBear?'SECONDAIRE · RSI 30–70 en baisse · MACD rouge parallèle · modèle 4/5 bougies M5':''
+     rules.bullish_30_70&&higherBull?'PRINCIPALE · RSI franchit 30 vers le haut · MACD parallèle · modèle 4/5 bougies · M15/H1 alignés':'',
+     rules.bearish_30_70&&higherBear?'PRINCIPALE · RSI franchit 70 vers le bas · MACD parallèle · modèle 4/5 bougies · M15/H1 alignés':'',
+     rules.extreme_bullish&&higherBull?'PRINCIPALE · RSI sous 30 en hausse · MACD parallèle · M15/H1 alignés':'',
+     rules.extreme_bearish&&higherBear?'PRINCIPALE · RSI au-dessus de 70 en baisse · MACD parallèle · M15/H1 alignés':'',
+     rules.zone_bullish_30_50?'SECONDAIRE · RSI 30–50 en hausse · modèle 4/5 bougies M5':'',
+     rules.zone_bullish_50_70?'SECONDAIRE · RSI 50–70 en hausse · modèle 4/5 bougies M5':'',
+     rules.zone_bearish_50_70?'SECONDAIRE · RSI 50–70 en baisse · modèle 4/5 bougies M5':'',
+     rules.zone_bearish_30_50?'SECONDAIRE · RSI 30–50 en baisse · modèle 4/5 bougies M5':''
     ].filter(Boolean);
-    const mainWaiting=(rules.bullish_30_70&&!higherBull)||(rules.bearish_30_70&&!higherBear);
+    const mainWaiting=((rules.bullish_30_70||rules.extreme_bullish)&&!higherBull)||((rules.bearish_30_70||rules.extreme_bearish)&&!higherBear);
     const filterNote=mainWaiting?'Stratégie principale non confirmée par M15/H1'+(higherFrameError?' · '+higherFrameError:' · M15 '+m15.direction+' / H1 '+h1.direction):'';
     return {pair,b,x,i,last,rules,s,labels,filterNote,xatr:x.a[i],error:null};
    }catch(e){return {pair,error:e.message};}
@@ -433,7 +439,8 @@ function confirmCandlePattern(bars,direction){
 }
 function monitorConditions(macdMain,macdSignal,r,bars=[]){
  const n=r.length,last=r[n-1],before=r[n-2];
- const result={bullish_30_70:false,bearish_30_70:false,extreme_bullish:false,extreme_bearish:false,zone_bullish:false,zone_bearish:false,
+ const result={bullish_30_70:false,bearish_30_70:false,extreme_bullish:false,extreme_bearish:false,
+  zone_bullish_30_50:false,zone_bullish_50_70:false,zone_bearish_50_70:false,zone_bearish_30_50:false,
   parallel_bullish:false,parallel_bearish:false,bullish_pattern:false,bearish_pattern:false};
  if(n<3||macdMain.length!==n||macdSignal.length!==n||bars.length<4||![last,before].every(Number.isFinite))return result;
  const parallelUp=normalizedMacdRsiParallel(macdMain,r,'HAUSSIÈRE');
@@ -448,8 +455,10 @@ function monitorConditions(macdMain,macdSignal,r,bars=[]){
  result.bullish_pattern=bullishCandles;result.bearish_pattern=bearishCandles;
  result.bullish_30_70=crossedUp&&parallelUp&&bullishCandles;
  result.bearish_30_70=crossedDown&&parallelDown&&bearishCandles;
- result.zone_bullish=last>30&&last<70&&parallelUp&&bullishCandles;
- result.zone_bearish=last>30&&last<70&&parallelDown&&bearishCandles;
+ result.zone_bullish_30_50=last>=30&&last<50&&parallelUp&&bullishCandles;
+ result.zone_bullish_50_70=last>=50&&last<70&&parallelUp&&bullishCandles;
+ result.zone_bearish_50_70=last>50&&last<=70&&parallelDown&&bearishCandles;
+ result.zone_bearish_30_50=last>30&&last<=50&&parallelDown&&bearishCandles;
  return result;
 }
 async function monitorOnePair(label,symbol){
@@ -477,9 +486,9 @@ async function monitorOnePair(label,symbol){
  const stage=(strategy,detail,signalDirection)=>{
   const episodeKey=strategy+'_'+signalDirection;
   if(state.episodes[episodeKey])return;
-  state.episodes[episodeKey]=true;
   const activeForPair=detectionHistory.some(item=>item.pair===label&&item.status==='EN COURS');
   if(activeForPair)return;
+  state.episodes[episodeKey]=true;
   const candleBased=strategy!=='rsi_extreme';
   const modelBars=candleBased?(confirmCandlePattern(bars.slice(-4),signalDirection)?bars.slice(-4):bars.slice(-5)):[];
   const checks=[['RSI conforme à la zone',true],['RSI bleu et MACD rouge presque parallèles sans croisement',true],
@@ -500,10 +509,14 @@ async function monitorOnePair(label,symbol){
   stage('rsi_extreme','STRATÉGIE 1 · RSI sous 30 en hausse · RSI bleu et MACD rouge presque parallèles · M15/H1 alignés','HAUSSIÈRE');
  else if(c.extreme_bearish&&higherFramesAgree)
   stage('rsi_extreme','STRATÉGIE 1 · RSI au-dessus de 70 en baisse · RSI bleu et MACD rouge presque parallèles · M15/H1 alignés','BAISSIÈRE');
- else if(c.zone_bullish)
-  stage('zone_30_70','STRATÉGIE 2 · RSI dans 30–70 · RSI bleu et MACD rouge presque parallèles · modèle 4/5 bougies M5','HAUSSIÈRE');
- else if(c.zone_bearish)
-  stage('zone_30_70','STRATÉGIE 2 · RSI dans 30–70 · RSI bleu et MACD rouge presque parallèles · modèle 4/5 bougies M5','BAISSIÈRE');
+ else if(c.zone_bullish_30_50)
+  stage('zone_30_50','STRATÉGIE 2 · RSI 30–50 en hausse · RSI bleu et MACD rouge presque parallèles · modèle 4/5 bougies M5','HAUSSIÈRE');
+ else if(c.zone_bullish_50_70)
+  stage('zone_50_70','STRATÉGIE 2 · RSI 50–70 en hausse · RSI bleu et MACD rouge presque parallèles · modèle 4/5 bougies M5','HAUSSIÈRE');
+ else if(c.zone_bearish_50_70)
+  stage('zone_50_70','STRATÉGIE 2 · RSI 50–70 en baisse · RSI bleu et MACD rouge presque parallèles · modèle 4/5 bougies M5','BAISSIÈRE');
+ else if(c.zone_bearish_30_50)
+  stage('zone_30_50','STRATÉGIE 2 · RSI 30–50 en baisse · RSI bleu et MACD rouge presque parallèles · modèle 4/5 bougies M5','BAISSIÈRE');
  persistMonitorPairs();
  evaluateDetectionHistory(label,bars,mac.main,mac.signal,r);
  return label+' OK · M5 analysé · M15 '+m15.direction+' · H1 '+h1.direction+
