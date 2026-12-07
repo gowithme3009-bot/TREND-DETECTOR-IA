@@ -33,14 +33,16 @@ class TestSixActiveRsiRules(unittest.TestCase):
         conditions = {
             "bullish_30_70": True, "bearish_30_70": True,
             "extreme_bullish": True, "extreme_bearish": True,
-            "zone_bullish": True, "zone_bearish": True,
+            "zone_bullish_30_50": True, "zone_bullish_50_70": True,
+            "zone_bearish_50_70": True, "zone_bearish_30_50": True,
         }
         rules = active_signal_rules(conditions)
-        self.assertEqual(len(rules), 6)
+        self.assertEqual(len(rules), 8)
         self.assertEqual(
             {rule[0] for rule in rules},
             {"bullish_30_70", "bearish_30_70", "extreme_bullish",
-             "extreme_bearish", "zone_bullish", "zone_bearish"},
+             "extreme_bearish", "zone_bullish_30_50", "zone_bullish_50_70",
+             "zone_bearish_50_70", "zone_bearish_30_50"},
         )
 
     def test_inactive_rsi_rules_do_not_create_alerts(self):
@@ -599,12 +601,20 @@ class TestSixSeparateRsiBands(unittest.TestCase):
         from scripts.forex_alerts import detect_conditions
         macd = [0.001, 0.002, 0.003] if direction == "HAUSSIÈRE" else [0.003, 0.002, 0.001]
         signal = [0.000, 0.001, 0.002] if direction == "HAUSSIÈRE" else [0.002, 0.001, 0.000]
-        bars = [
-            {"open": 1.10, "high": 1.11, "low": 1.09, "close": 1.095},
-            {"open": 1.095, "high": 1.105, "low": 1.09, "close": 1.102},
-            {"open": 1.102, "high": 1.115, "low": 1.101, "close": 1.112},
-            {"open": 1.112, "high": 1.125, "low": 1.111, "close": 1.122},
-        ]
+        if direction == "HAUSSIÈRE":
+            bars = [
+                {"open": 1.10, "high": 1.11, "low": 1.09, "close": 1.095},
+                {"open": 1.095, "high": 1.105, "low": 1.09, "close": 1.102},
+                {"open": 1.102, "high": 1.115, "low": 1.101, "close": 1.112},
+                {"open": 1.112, "high": 1.125, "low": 1.111, "close": 1.122},
+            ]
+        else:
+            bars = [
+                {"open": 1.095, "high": 1.11, "low": 1.09, "close": 1.10},
+                {"open": 1.102, "high": 1.105, "low": 1.09, "close": 1.095},
+                {"open": 1.112, "high": 1.115, "low": 1.101, "close": 1.102},
+                {"open": 1.122, "high": 1.125, "low": 1.111, "close": 1.112},
+            ]
         return detect_conditions(macd, values, signal, bars)
 
     def test_bullish_30_50_is_separate(self):
