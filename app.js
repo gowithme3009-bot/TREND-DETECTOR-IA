@@ -71,7 +71,7 @@ async function analyze(manual=false){
     ].filter(Boolean);
     const mainWaiting=((rules.bullish_30_70||rules.extreme_bullish)&&!higherBull)||((rules.bearish_30_70||rules.extreme_bearish)&&!higherBear);
     const filterNote=mainWaiting?'Stratégie principale non confirmée par M15/H1'+(higherFrameError?' · '+higherFrameError:' · M15 '+m15.direction+' / H1 '+h1.direction):'';
-    return {pair,b,x,i,last,rules,s,labels,filterNote,m15,h1,higherFrameError,xatr:x.a[i],error:null};
+    return {pair,b,x,i,last,rules,s,labels,filterNote,m15,h1,higherFrameError,error:null};
    }catch(e){return {pair,error:e.message};}
    finally{completedPairs++;$('status').textContent='Analyse des '+total+' paires Forex · '+completedPairs+'/'+total+' terminée(s)…';}
   }));
@@ -118,7 +118,6 @@ function renderDetectorTimers(){
 }
 setInterval(renderDetectorTimers,1000);
 
-function render(){$('history').innerHTML=history.length?history.slice(0,8).map(x=>'<p><b>'+x.pair+'</b> · '+x.tf+' · '+x.label+' · test '+(x.win===null?'—':(x.win*100).toFixed(1)+'%')+' ('+x.n+' trades) <small>'+x.time+'</small></p>').join(''):'Aucune analyse enregistrée.';}
 const DETECTION_HISTORY_KEY='trend-detector-detection-history-v1';
 let detectionHistory=[],historyNeedsNormalization=false;
 try{const saved=JSON.parse(localStorage.getItem(DETECTION_HISTORY_KEY)||'[]');if(Array.isArray(saved)){const normalized=normalizeDetectionHistory(saved);detectionHistory=normalized.items.slice(0,100);historyNeedsNormalization=normalized.changed;}}catch(e){}
@@ -689,7 +688,7 @@ async function loadMarketVariation(){
   }));
   renderMarketSummary(rows);renderMarketRows(rows);
   const available=rows.filter(x=>x.quote&&!x.error&&!x.closed&&!x.stale).length;
-  marketLoadedAt=Date.now();
+  
   const updated=$('market-updated');if(updated)updated.textContent='Source : BiQuote · '+available+'/7 cotations reçues · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Variation masquée si marché fermé ou cotation ancienne.';
  }catch(error){const root=$('market-rows');if(root)root.replaceChildren(safeText('tr','','Erreur de chargement : '+error.message));}
  finally{marketBusy=false;if(button)button.disabled=false;}
