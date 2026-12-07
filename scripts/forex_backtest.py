@@ -69,6 +69,12 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
     rsi_values = rsi(closes, 14)
     pip_size = 0.01 if symbol.endswith("JPY") else 0.0001
     records = []
+    diagnostics = {
+        "candidate_rules_detected": 0,
+        "rejected_by_m15_h1": 0,
+        "rejected_by_direction_conflict": 0,
+        "rejected_by_quality_score": 0,
+    }
 
     for index in range(60, len(m5_bars) - 3):
         prefix_bars = m5_bars[:index + 1]
@@ -78,6 +84,7 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
         candidates = active_signal_rules(conditions)
         if not candidates:
             continue
+        diagnostics["candidate_rules_detected"] += len(candidates)
 
         signal_close_time = utc_open_time(m5_bars[index]) + timedelta(minutes=5)
         m15_prefix = closed_bars_at(m15_bars, signal_close_time, 15 * 60)
@@ -91,6 +98,7 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
             if strategy_key in MAIN_STRATEGIES and not (
                 m15_direction == direction and h1_direction == direction
             ):
+                diagnostics["rejected_by_m15_h1"] += 1
                 continue
             eligible.append(rule)
         if not eligible:
@@ -98,6 +106,7 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
 
         directions = {rule[1] for rule in eligible}
         if len(directions) != 1:
+            diagnostics["rejected_by_direction_conflict"] += 1
             continue
         direction = next(iter(directions))
         selected = next(
@@ -119,6 +128,7 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
             macd[:index + 1], rsi_values[:index + 1], prefix_bars, direction, timeframe_points
         )
         if not quality["accepted"]:
+            diagnostics["rejected_by_quality_score"] += 1
             continue
 
         entry = float(m5_bars[index]["close"])
@@ -140,7 +150,8 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
             "m15_bias_at_signal": m15_direction or "INDISPONIBLE",
             "h1_bias_at_signal": h1_direction or "INDISPONIBLE",
         })
-    return records
+    diagnostics["signals_evaluated"] = len(records)
+    return records, diagnostics
 
 
 def summarize(records):
@@ -181,7 +192,7 @@ def run_backtest():
             validate_latest_bar_freshness(m5_bars)
             m15_bars = fetch_timeframe_bars(symbol, "15m", 15 * 60)
             h1_bars = fetch_timeframe_bars(symbol, "1h", 60 * 60)
-            records = backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars)
+            records, diagnostics = backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars)
             all_records.extend(records)
             pair_status.append({
                 "pair": label,
@@ -189,14 +200,16 @@ def run_backtest():
                 "m5_bars": len(m5_bars),
                 "m15_bars": len(m15_bars),
                 "h1_bars": len(h1_bars),
-                "signals_evaluated": len(records),
+                **diagnostics,
             })
         except Exception as exc:
             pair_status.append({"pair": label, "status": "INDISPONIBLE", "reason": str(exc)})
 
     signal_count = len(all_records)
     sample_status = (
-        "ÉCHANTILLON INSUFFISANT — aucune conclusion statistique"
+        "AUCUN SIGNAL DANS LA FENÊTRE — aucun taux de réussite calculable"
+        if signal_count == 0
+        else "ÉCHANTILLON INSUFFISANT — aucune conclusion statistique"
         if signal_count < 30
         else "RÉSULTATS DESCRIPTIFS — validation indépendante encore nécessaire"
     )
