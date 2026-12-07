@@ -281,8 +281,8 @@ class TestCanonicalStrategyParity(unittest.TestCase):
         self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
 
     def test_normalized_macd_rsi_parallel_matches_shared_rule(self):
-        macd = [0.3694, 1.1834, 2.7071, 3.6230, 4.6876]
-        rsi_values = [12, 20, 24, 28, 32]
+        macd = [5.5747, 6.4911, 8.4260, 9.1113, 10.2442]
+        rsi_values = [6.4305, 19.8652, 22.9241, 26.6002, 32.3881]
         self.assertTrue(normalized_macd_rsi_parallel(macd, rsi_values, "HAUSSIÈRE"))
         self.assertFalse(normalized_macd_rsi_parallel(macd[:4], rsi_values[:4], "HAUSSIÈRE"))
         self.assertFalse(normalized_macd_rsi_parallel(macd[:3], rsi_values[:3], "HAUSSIÈRE"))
@@ -292,6 +292,11 @@ class TestCanonicalStrategyParity(unittest.TestCase):
             )
         )
         self.assertFalse(normalized_macd_rsi_parallel([1, 2, 1], [20, 40, 60], "HAUSSIÈRE"))
+        self.assertFalse(
+            normalized_macd_rsi_parallel(
+                [0.3694, 1.1834, 2.7071, 3.6230, 4.6876], [12, 20, 24, 28, 32], "HAUSSIÈRE"
+            ), "Un écart qui s’ouvre brutalement doit être rejeté"
+        )
 
     def test_active_strategy_uses_rsi_macd_parallelism_even_when_signal_line_disagrees(self):
         bars = [
