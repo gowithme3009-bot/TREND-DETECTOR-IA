@@ -33,7 +33,7 @@ assert(monitorStart >= 0 && monitorEnd > monitorStart, 'Le moteur de détection 
 const monitorConditions = vm.runInNewContext(
   app.slice(monitorStart, monitorEnd) + '\nmonitorConditions',
   {
-    normalizedMacdRsiParallel: (_macd, _rsi, direction) => direction === 'HAUSSIÈRE' || direction === 'BAISSIÈRE',
+    normalizedMacdRsiParallel: (_macd, values, direction) => direction === 'HAUSSIÈRE' ? values.at(-1) > values.at(-2) : values.at(-1) < values.at(-2),
     confirmCandlePattern: (_bars, _direction) => true
   }
 );
@@ -46,9 +46,14 @@ const bearishExtreme = monitorConditions(macd, signal, [78, 76, 74, 72], fakeBar
 assert.equal(bearishExtreme.extreme_bearish, true, 'RSI au-dessus de 70 avec courbes descendantes : règle extrême baissière active');
 assert.equal(bearishExtreme.extreme_bullish, false);
 const bullishZone = monitorConditions(macd, signal, [42, 44, 46, 48], fakeBars);
-assert.equal(bullishZone.zone_bullish, true, 'Zone RSI 30–70 haussière active');
-const bearishZone = monitorConditions(macd, signal, [58, 56, 54, 52], fakeBars);
-assert.equal(bearishZone.zone_bearish, true, 'Zone RSI 30–70 baissière active');
+assert.equal(bullishZone.zone_bullish_30_50, true, 'Zone RSI 30–50 haussière active');
+const bullishUpperZone = monitorConditions(macd, signal, [62, 64, 66, 68], fakeBars);
+assert.equal(bullishUpperZone.zone_bullish_50_70, true, 'Zone RSI 50–70 haussière active');
+const bearishUpperZone = monitorConditions(macd.map(v => -v), signal.map(v => -v), [68, 66, 64, 62], fakeBars);
+assert.equal(bearishUpperZone.zone_bearish_50_70, true, 'Zone RSI 50–70 baissière active');
+const bearishZone = monitorConditions(macd.map(v => -v), signal.map(v => -v), [48, 46, 44, 42], fakeBars);
+assert.equal(bearishZone.zone_bearish_30_50, true, 'Zone RSI 30–50 baissière active');
+assert.equal(bearishZone.zone_bullish_30_50, false);
 assert.match(app, /c\.extreme_bullish&&higherFramesAgree/, 'La règle RSI extrême haussière exige M15/H1');
 assert.match(app, /c\.extreme_bearish&&higherFramesAgree/, 'La règle RSI extrême baissière exige M15/H1');
 

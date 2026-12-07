@@ -304,8 +304,13 @@ def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
         "bearish_pattern": bearish_pattern,
         "bullish_30_70": previous_rsi <= 30 < current_rsi and parallel_up and bullish_pattern,
         "bearish_30_70": previous_rsi >= 70 > current_rsi and parallel_down and bearish_pattern,
-        "zone_bullish": 30 < current_rsi < 70 and parallel_up and bullish_pattern,
-        "zone_bearish": 30 < current_rsi < 70 and parallel_down and bearish_pattern,
+        "zone_bullish_30_50": 30 <= current_rsi < 50 and parallel_up and bullish_pattern,
+        "zone_bullish_50_70": 50 <= current_rsi < 70 and parallel_up and bullish_pattern,
+        "zone_bearish_50_70": 50 < current_rsi <= 70 and parallel_down and bearish_pattern,
+        "zone_bearish_30_50": 30 < current_rsi <= 50 and parallel_down and bearish_pattern,
+        # Alias de compatibilité pour les anciens rapports et tests ; le routage utilise les quatre bandes distinctes.
+        "zone_bullish": (30 <= current_rsi < 50 or 50 <= current_rsi < 70) and parallel_up and bullish_pattern,
+        "zone_bearish": (50 < current_rsi <= 70 or 30 < current_rsi <= 50) and parallel_down and bearish_pattern,
     }
     return result
 
@@ -651,14 +656,16 @@ def active_prediction_conditions(conditions):
 
 
 def active_signal_rules(conditions):
-    """Retourne les six déclencheurs RSI actifs, avec une règle par sens et zone."""
+    """Retourne les déclencheurs RSI actifs ; les six zones sont indépendantes."""
     rules = [
         ("bullish_30_70", "HAUSSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
         ("bearish_30_70", "BAISSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
         ("extreme_bullish", "HAUSSIÈRE", "rsi_extreme", "STRATÉGIE PRINCIPALE RSI extrême sous 30"),
         ("extreme_bearish", "BAISSIÈRE", "rsi_extreme", "STRATÉGIE PRINCIPALE RSI extrême au-dessus de 70"),
-        ("zone_bullish", "HAUSSIÈRE", "zone_30_70", "STRATÉGIE SECONDAIRE RSI 30–70"),
-        ("zone_bearish", "BAISSIÈRE", "zone_30_70", "STRATÉGIE SECONDAIRE RSI 30–70"),
+        ("zone_bullish_30_50", "HAUSSIÈRE", "zone_30_50", "STRATÉGIE SECONDAIRE RSI 30–50 haussière"),
+        ("zone_bullish_50_70", "HAUSSIÈRE", "zone_50_70", "STRATÉGIE SECONDAIRE RSI 50–70 haussière"),
+        ("zone_bearish_50_70", "BAISSIÈRE", "zone_50_70", "STRATÉGIE SECONDAIRE RSI 50–70 baissière"),
+        ("zone_bearish_30_50", "BAISSIÈRE", "zone_30_50", "STRATÉGIE SECONDAIRE RSI 30–50 baissière"),
     ]
     return [rule for rule in rules if conditions.get(rule[0])]
 
