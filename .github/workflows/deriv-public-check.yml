@@ -99,6 +99,18 @@ jobs:
             };
           }
 
+          async function historyPages(ws, symbol, granularity, pageCount = 4) {
+            const pages = [];
+            let end = "latest";
+            for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+              const page = await historyCoverage(ws, symbol, granularity, 5000, end);
+              if (!page.valid.length) break;
+              pages.push(page);
+              end = String(Number(page.valid[0].epoch) - 1);
+            }
+            return pages;
+          }
+
           (async () => {
             const ws = await connect();
             try {
@@ -116,28 +128,22 @@ jobs:
                     continue;
                   }
                   const symbol = found.underlying_symbol || found.symbol;
-                  const [m5, m15, h1] = await Promise.all([
-                    historyCoverage(ws, symbol, 300, 5000),
-                    historyCoverage(ws, symbol, 900, 5000),
-                    historyCoverage(ws, symbol, 3600, 5000)
+                  const [m5Pages, m15Pages, h1Pages] = await Promise.all([
+                    historyPages(ws, symbol, 300, 4),
+                    historyPages(ws, symbol, 900, 4),
+                    historyPages(ws, symbol, 3600, 4)
                   ]);
-                  // Vérifie si l'API permet de remonter avant la fenêtre M5 la plus récente.
-                  const previousM5 = m5.valid.length
-                    ? await historyCoverage(ws, symbol, 300, 5000, String(Number(m5.valid[0].epoch) - 1))
-                    : { valid: [], closed: [], oldest: "INDISPONIBLE", newest: "INDISPONIBLE" };
-                  const olderM5 = previousM5.valid.length
-                    ? await historyCoverage(ws, symbol, 300, 5000, String(Number(previousM5.valid[0].epoch) - 1))
-                    : { valid: [], closed: [], oldest: "INDISPONIBLE", newest: "INDISPONIBLE" };
+                  const m5 = m5Pages[0] || { candles: [], valid: [], closed: [], oldest: "INDISPONIBLE", newest: "INDISPONIBLE" };
+                  const m15 = m15Pages[0] || { valid: [], closed: [], oldest: "INDISPONIBLE", newest: "INDISPONIBLE" };
+                  const h1 = h1Pages[0] || { valid: [], closed: [], oldest: "INDISPONIBLE", newest: "INDISPONIBLE" };
                   const candles = m5.candles;
                   const valid = m5.valid;
                   const closed = m5.closed;
                   const now = Math.floor(Date.now() / 1000);
                   console.log(pair + " | PROFONDEUR DERIV | " +
-                    "M5 " + m5.valid.length + " valides / " + m5.closed.length + " clôturées (" + m5.oldest + " → " + m5.newest + ") | " +
-                    "M15 " + m15.valid.length + " valides / " + m15.closed.length + " clôturées (" + m15.oldest + " → " + m15.newest + ") | " +
-                    "H1 " + h1.valid.length + " valides / " + h1.closed.length + " clôturées (" + h1.oldest + " → " + h1.newest + ") | " +
-                    "M5 antérieur page 1 " + previousM5.valid.length + " (" + previousM5.oldest + " → " + previousM5.newest + ") | " +
-                    "M5 antérieur page 2 " + olderM5.valid.length + " (" + olderM5.oldest + " → " + olderM5.newest + ")");
+                    "M5 " + m5Pages.reduce((n, p) => n + p.closed.length, 0) + " clôturées / " + m5Pages.length + " pages (" + (m5Pages.at(-1)?.oldest || "INDISPONIBLE") + " → " + m5.newest + ") | " +
+                    "M15 " + m15Pages.reduce((n, p) => n + p.closed.length, 0) + " clôturées / " + m15Pages.length + " pages (" + (m15Pages.at(-1)?.oldest || "INDISPONIBLE") + " → " + m15.newest + ") | " +
+                    "H1 " + h1Pages.reduce((n, p) => n + p.closed.length, 0) + " clôturées / " + h1Pages.length + " pages (" + (h1Pages.at(-1)?.oldest || "INDISPONIBLE") + " → " + h1.newest + ")");
                   if (!closed.length) {
                     console.log(pair + " | À VÉRIFIER | " + valid.length + "/" + candles.length + " bougies M5 valides, aucune clôture confirmée selon l'horloge GitHub");
                     continue;
