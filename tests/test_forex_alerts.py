@@ -621,8 +621,9 @@ class TestForexWeekendSchedule(unittest.TestCase):
 class TestSixSeparateRsiBands(unittest.TestCase):
     def _conditions(self, values, direction):
         from scripts.forex_alerts import detect_conditions
-        macd = [0.001, 0.002, 0.003] if direction == "HAUSSIÈRE" else [0.003, 0.002, 0.001]
-        signal = [0.000, 0.001, 0.002] if direction == "HAUSSIÈRE" else [0.002, 0.001, 0.000]
+        macd_up = [0.3694, 1.1834, 2.7071, 3.6230, 4.6876]
+        macd = macd_up if direction == "HAUSSIÈRE" else [-value for value in macd_up]
+        signal = [0.0, 0.1, 0.2, 0.3, 0.4]
         if direction == "HAUSSIÈRE":
             bars = [
                 {"open": 1.10, "high": 1.11, "low": 1.09, "close": 1.095},
@@ -640,21 +641,21 @@ class TestSixSeparateRsiBands(unittest.TestCase):
         return detect_conditions(macd, values, signal, bars)
 
     def test_bullish_30_50_is_separate(self):
-        result = self._conditions([40, 42, 44], "HAUSSIÈRE")
+        result = self._conditions([36, 40, 42, 44, 46], "HAUSSIÈRE")
         self.assertTrue(result["zone_bullish_30_50"])
         self.assertFalse(result["zone_bullish_50_70"])
 
     def test_bullish_50_70_is_separate(self):
-        result = self._conditions([60, 62, 64], "HAUSSIÈRE")
+        result = self._conditions([56, 60, 62, 64, 66], "HAUSSIÈRE")
         self.assertTrue(result["zone_bullish_50_70"])
         self.assertFalse(result["zone_bullish_30_50"])
 
     def test_bearish_50_70_is_separate(self):
-        result = self._conditions([66, 64, 62], "BAISSIÈRE")
+        result = self._conditions([70, 66, 64, 62, 60], "BAISSIÈRE")
         self.assertTrue(result["zone_bearish_50_70"])
         self.assertFalse(result["zone_bearish_30_50"])
 
     def test_bearish_30_50_is_separate(self):
-        result = self._conditions([48, 46, 44], "BAISSIÈRE")
+        result = self._conditions([50, 46, 44, 42, 40], "BAISSIÈRE")
         self.assertTrue(result["zone_bearish_30_50"])
         self.assertFalse(result["zone_bearish_50_70"])
