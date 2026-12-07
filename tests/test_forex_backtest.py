@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from scripts.forex_backtest import closed_bars_at, directional_outcome, summarize
+from scripts.forex_backtest import closed_bars_at, directional_outcome, next_three_m5_are_contiguous, summarize
 
 
 class TestForexBacktestHelpers(unittest.TestCase):
@@ -21,6 +21,32 @@ class TestForexBacktestHelpers(unittest.TestCase):
         self.assertEqual(closed_bars_at(bars, cutoff, 60 * 60), [])
         cutoff = datetime(2026, 12, 7, 13, 0, tzinfo=timezone.utc)
         self.assertEqual(closed_bars_at(bars, cutoff, 60 * 60), bars)
+
+    def test_evaluation_requires_three_consecutive_m5_candles(self):
+        start = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+        bars = [
+            {"openTime": (start + timedelta(minutes=5 * index)).isoformat()}
+            for index in range(4)
+        ]
+        self.assertTrue(next_three_m5_are_contiguous(bars, 0))
+
+    def test_evaluation_rejects_a_missing_m5_candle(self):
+        start = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+        bars = [
+            {"openTime": (start + timedelta(minutes=5 * index)).isoformat()}
+            for index in range(4)
+        ]
+        bars[3]["openTime"] = (start + timedelta(minutes=25)).isoformat()
+        self.assertFalse(next_three_m5_are_contiguous(bars, 0))
+
+    def test_evaluation_rejects_weekend_gap(self):
+        bars = [
+            {"openTime": "2026-12-04T16:50:00+00:00"},
+            {"openTime": "2026-12-04T16:55:00+00:00"},
+            {"openTime": "2026-12-06T22:00:00+00:00"},
+            {"openTime": "2026-12-06T22:05:00+00:00"},
+        ]
+        self.assertFalse(next_three_m5_are_contiguous(bars, 0))
 
     def test_bullish_outcome_uses_directional_movement(self):
         self.assertEqual(directional_outcome("HAUSSIÈRE", 1.1000, 1.1010, 0.0001), ("GAGNÉE", 10.0))

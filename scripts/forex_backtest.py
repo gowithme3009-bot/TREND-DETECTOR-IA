@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Backtest descriptif sans ordre : rejoue les règles actives sur des bougies clôturées."""
 
+import argparse
 import json
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from scripts.forex_alerts import (
     SYMBOLS,
@@ -49,6 +51,20 @@ def closed_bars_at(bars, cutoff, interval_seconds):
     ]
 
 
+def next_three_m5_are_contiguous(bars, index):
+    """Exige trois bougies M5 consécutives après le signal pour évaluer son résultat."""
+    if index < 0 or index + 3 >= len(bars):
+        return False
+    try:
+        stamps = [utc_open_time(bars[position]) for position in range(index, index + 4)]
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return all(
+        (stamps[position] - stamps[position - 1]).total_seconds() == 300
+        for position in range(1, len(stamps))
+    )
+
+
 def directional_outcome(direction, entry, final_close, pip_size):
     """Mesure le mouvement directionnel brut, avant spread, commission et glissement."""
     sign = 1 if direction == "HAUSSIÈRE" else -1 if direction == "BAISSIÈRE" else 0
@@ -78,6 +94,8 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
     }
 
     for index in range(60, len(m5_bars) - 3):
+        if not next_three_m5_are_contiguous(m5_bars, index):
+            continue
         prefix_bars = m5_bars[:index + 1]
         if macd[index] is None or rsi_values[index] is None:
             continue
@@ -190,18 +208,46 @@ def summarize(records):
     return result
 
 
-def run_backtest():
+def load_deriv_history(history_path):
+    """Charge un export Deriv séparé ; aucune donnée n'est mélangée à BiQuote."""
+    payload = json.loads(Path(history_path).read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or payload.get("source") != "Deriv public WebSocket candles":
+        raise RuntimeError("fichier historique Deriv absent ou source non reconnue")
+    if not isinstance(payload.get("pairs"), dict):
+        raise RuntimeError("structure de paires Deriv invalide")
+    return payload
+
+
+def run_backtest(source="biquote", history_path=None):
+    if source not in ("biquote", "deriv"):
+        raise ValueError("source doit être biquote ou deriv")
+    deriv_history = load_deriv_history(history_path) if source == "deriv" and history_path else None
+    if source == "deriv" and deriv_history is None:
+        raise ValueError("--data-file est obligatoire pour le backtest Deriv")
+
     all_records = []
     pair_status = []
     for symbol, label in SYMBOLS.items():
         try:
-            payload = get_json(API.format(symbol=symbol, interval="5m", limit=500))
-            if not isinstance(payload, dict):
-                raise RuntimeError("réponse OHLC M5 invalide")
-            m5_bars = prepare_closed_bars(payload.get("bars"))
-            validate_latest_bar_freshness(m5_bars)
-            m15_bars = fetch_timeframe_bars(symbol, "15m", 15 * 60)
-            h1_bars = fetch_timeframe_bars(symbol, "1h", 60 * 60)
+            if source == "deriv":
+                pair_data = deriv_history["pairs"].get(symbol)
+                if not isinstance(pair_data, dict) or pair_data.get("status") != "OK":
+                    reason = pair_data.get("reason", "paire absente de l'export Deriv") if isinstance(pair_data, dict) else "paire absente de l'export Deriv"
+                    raise RuntimeError(reason)
+                m5_bars = prepare_closed_bars(pair_data.get("M5"))
+                m15_bars = prepare_closed_bars(pair_data.get("M15"))
+                h1_bars = prepare_closed_bars(pair_data.get("H1"))
+                if len(m5_bars) < 80 or len(m15_bars) < 60 or len(h1_bars) < 60:
+                    raise RuntimeError("historique Deriv insuffisant sur M5/M15/H1")
+            else:
+                payload = get_json(API.format(symbol=symbol, interval="5m", limit=500))
+                if not isinstance(payload, dict):
+                    raise RuntimeError("réponse OHLC M5 invalide")
+                m5_bars = prepare_closed_bars(payload.get("bars"))
+                validate_latest_bar_freshness(m5_bars)
+                m15_bars = fetch_timeframe_bars(symbol, "15m", 15 * 60)
+                h1_bars = fetch_timeframe_bars(symbol, "1h", 60 * 60)
+
             records, diagnostics = backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars)
             all_records.extend(records)
             pair_status.append({
@@ -210,6 +256,8 @@ def run_backtest():
                 "m5_bars": len(m5_bars),
                 "m15_bars": len(m15_bars),
                 "h1_bars": len(h1_bars),
+                "m5_oldest_utc": m5_bars[0]["openTime"],
+                "m5_newest_utc": m5_bars[-1]["openTime"],
                 **diagnostics,
             })
         except Exception as exc:
@@ -225,8 +273,8 @@ def run_backtest():
     )
     return {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source": "BiQuote public OHLC",
-        "method": "M5 signal close; M15/H1 use only candles closed at signal time; outcome at close of the third following M5 candle.",
+        "source": "BiQuote public OHLC" if source == "biquote" else "Deriv public WebSocket candles (historique indépendant)",
+        "method": "M5 signal close; M15/H1 use only candles closed at signal time; outcome at close of the third following consecutive M5 candle.",
         "sample_status": sample_status,
         "total_signals": signal_count,
         "pairs": pair_status,
@@ -235,15 +283,18 @@ def run_backtest():
         "limitations": [
             "Le rapport ne constitue pas une probabilité de gain ni une garantie.",
             "Mouvement brut avant spread, commission, glissement et contraintes d'exécution.",
-            "Historique limité par la profondeur publique disponible chez le fournisseur.",
+            "Les résultats Deriv sont indépendants et ne sont pas interchangeables avec les prix BiQuote ou MT5.",
+            "Les bougies M5 interrompues par une fermeture de marché ou une lacune sont exclues de l'évaluation sur trois bougies consécutives.",
             "Les résultats descriptifs doivent être confirmés sur une période plus longue et par une source de prix indépendante.",
         ],
     }
 
-
 def main():
-    print(json.dumps(run_backtest(), ensure_ascii=False, indent=2))
-
+    parser = argparse.ArgumentParser(description="Backtest descriptif Forex sans exécution d'ordres.")
+    parser.add_argument("--source", choices=("biquote", "deriv"), default="biquote")
+    parser.add_argument("--data-file", help="Export JSON Deriv requis lorsque --source=deriv")
+    args = parser.parse_args()
+    print(json.dumps(run_backtest(source=args.source, history_path=args.data_file), ensure_ascii=False, indent=2))
 
 if __name__ == "__main__":
     main()
