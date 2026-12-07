@@ -59,14 +59,19 @@ class TestForexBacktestHelpers(unittest.TestCase):
 
     def test_summary_marks_win_rate_as_descriptive_and_before_costs(self):
         records = [
-            {"pair": "EUR/USD", "strategy": "zone_30_50", "result": "GAGNÉE",
+            {"pair": "EUR/USD", "rule_key": "zone_bullish_30_50", "direction": "HAUSSIÈRE",
+             "strategy": "zone_30_50", "result": "GAGNÉE",
              "directional_movement_pips_before_costs": 5.0, "quality_score": 80},
-            {"pair": "EUR/USD", "strategy": "zone_30_50", "result": "PERDUE",
+            {"pair": "EUR/USD", "rule_key": "zone_bullish_30_50", "direction": "HAUSSIÈRE",
+             "strategy": "zone_30_50", "result": "PERDUE",
              "directional_movement_pips_before_costs": -3.0, "quality_score": 75},
-            {"pair": "EUR/USD", "strategy": "zone_30_50", "result": "NEUTRE",
+            {"pair": "EUR/USD", "rule_key": "zone_bullish_30_50", "direction": "HAUSSIÈRE",
+             "strategy": "zone_30_50", "result": "NEUTRE",
              "directional_movement_pips_before_costs": 0.0, "quality_score": 72},
         ]
         summary = summarize(records)[0]
+        self.assertEqual(summary["rule_key"], "zone_bullish_30_50")
+        self.assertEqual(summary["direction"], "HAUSSIÈRE")
         self.assertEqual(summary["signals"], 3)
         self.assertEqual(summary["wins"], 1)
         self.assertEqual(summary["losses"], 1)
@@ -74,6 +79,19 @@ class TestForexBacktestHelpers(unittest.TestCase):
         self.assertEqual(summary["descriptive_win_rate_before_costs_percent"], 50.0)
         self.assertEqual(summary["gross_directional_movement_pips_before_costs"], 2.0)
 
+    def test_summary_keeps_opposite_rsi_directions_separate(self):
+        records = [
+            {"pair": "EUR/USD", "rule_key": "zone_bullish_30_50", "direction": "HAUSSIÈRE",
+             "strategy": "zone_30_50", "result": "GAGNÉE",
+             "directional_movement_pips_before_costs": 2.0, "quality_score": 80},
+            {"pair": "EUR/USD", "rule_key": "zone_bearish_30_50", "direction": "BAISSIÈRE",
+             "strategy": "zone_30_50", "result": "PERDUE",
+             "directional_movement_pips_before_costs": -4.0, "quality_score": 75},
+        ]
+        summaries = summarize(records)
+        self.assertEqual(len(summaries), 2)
+        self.assertEqual({item["rule_key"] for item in summaries},
+                         {"zone_bullish_30_50", "zone_bearish_30_50"})
 
 if __name__ == "__main__":
     unittest.main()
