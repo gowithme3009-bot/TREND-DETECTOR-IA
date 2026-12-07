@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "scripts/forex_backtest.py"
+      - "scripts/deriv_history_export.mjs"
       - "tests/test_forex_backtest.py"
       - ".github/workflows/forex-backtest.yml"
 
@@ -25,10 +26,17 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'test_forex_backtest.py' -v
       - name: Rejouer les stratégies sur l'historique BiQuote
         run: python3 -m scripts.forex_backtest | tee forex-backtest-report.json
-      - name: Publier le rapport historique
+      - name: Exporter un historique Deriv indépendant sur quatre pages
+        run: node scripts/deriv_history_export.mjs --output deriv-history.json
+      - name: Rejouer les stratégies sur l'historique Deriv indépendant
+        run: python3 -m scripts.forex_backtest --source deriv --data-file deriv-history.json | tee deriv-backtest-report.json
+      - name: Publier les rapports et les données historiques
         uses: actions/upload-artifact@v4
         with:
-          name: forex-backtest-report
-          path: forex-backtest-report.json
+          name: forex-backtest-reports
+          path: |
+            forex-backtest-report.json
+            deriv-backtest-report.json
+            deriv-history.json
           if-no-files-found: error
           retention-days: 30
