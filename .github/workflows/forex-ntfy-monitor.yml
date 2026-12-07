@@ -57,7 +57,7 @@ jobs:
           print("Notification de test acceptée par ntfy.")
           PY
 
-      - name: Lancer la surveillance des 8 instruments Forex M5
+      - name: Lancer la surveillance des 7 paires Forex M5
         run: python3 scripts/forex_alerts.py
 
       - name: Signaler un échec de surveillance via ntfy
