@@ -65,7 +65,7 @@ Deux backtests séparés sont disponibles dans GitHub Actions : workflow **« Ba
 - Le taux affiché est descriptif et avant spread, commission et glissement. Il ne représente ni une probabilité de gain ni une rentabilité nette.
 - Si moins de 30 signaux sont évalués, le rapport indique explicitement que l'échantillon est insuffisant pour tirer une conclusion statistique.
 - Le premier rapport utilise BiQuote, la source du laboratoire en direct.
-- Le second télécharge séparément quatre pages d'historique public Deriv en M5, M15 et H1 pour chacune des sept paires, puis rejoue les mêmes règles. Les flux ne sont jamais fusionnés.
+- Le second télécharge séparément un historique public Deriv d'environ six mois en M5, M15 et H1 pour chacune des sept paires, puis rejoue les mêmes règles. Les flux ne sont jamais fusionnés.
 - Le backtest Deriv exige que le signal et les trois bougies M5 d'évaluation soient consécutifs. Les séquences traversant une fermeture de marché ou une lacune sont écartées.
 - Les prix Deriv peuvent différer de BiQuote et de MT5 ; ce rapport est une vérification indépendante, pas une reproduction exacte des cours du laboratoire.
 

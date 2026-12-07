@@ -6,7 +6,6 @@
 import { writeFileSync } from "node:fs";
 
 const WS_URL = "wss://api.derivws.com/trading/v1/options/ws/public";
-const PAGE_COUNT = 4;
 const PAGE_SIZE = 5000;
 const PAIRS = [
   ["EURUSD", "EUR/USD"], ["GBPUSD", "GBP/USD"], ["USDJPY", "USD/JPY"],
@@ -14,7 +13,9 @@ const PAIRS = [
   ["NZDUSD", "NZD/USD"]
 ];
 const TIMEFRAMES = [
-  ["M5", 300], ["M15", 900], ["H1", 3600]
+  ["M5", 300, 24],
+  ["M15", 900, 12],
+  ["H1", 3600, 3]
 ];
 
 let nextRequestId = 1;
@@ -87,12 +88,12 @@ function normalizeCandle(candle, granularity, nowEpoch) {
   };
 }
 
-async function fetchTimeframe(ws, symbol, granularity) {
+async function fetchTimeframe(ws, symbol, granularity, pageCount) {
   const byEpoch = new Map();
   let end = "latest";
   let pagesFetched = 0;
 
-  for (let pageIndex = 0; pageIndex < PAGE_COUNT; pageIndex++) {
+  for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
     const response = await request(ws, {
       ticks_history: symbol,
       count: PAGE_SIZE,
@@ -135,7 +136,7 @@ async function main() {
     generated_at_utc: new Date().toISOString(),
     source: "Deriv public WebSocket candles",
     page_size_requested: PAGE_SIZE,
-    page_count_requested: PAGE_COUNT,
+    page_count_requested: Object.fromEntries(TIMEFRAMES.map(([name, , pages]) => [name, pages])),
     pairs: {}
   };
 
@@ -153,8 +154,11 @@ async function main() {
         const derivSymbol = found.underlying_symbol || found.symbol;
         const pairData = { label, deriv_symbol: derivSymbol, status: "OK" };
 
-        for (const [timeframe, granularity] of TIMEFRAMES) {
-          const result = await fetchTimeframe(ws, derivSymbol, granularity);
+        const timeframeResults = await Promise.all(TIMEFRAMES.map(async ([timeframe, granularity, pageCount]) => ({
+          timeframe,
+          result: await fetchTimeframe(ws, derivSymbol, granularity, pageCount)
+        })));
+        for (const { timeframe, result } of timeframeResults) {
           pairData[timeframe] = result.bars;
           pairData[timeframe + "_pages"] = result.pagesFetched;
           console.log(

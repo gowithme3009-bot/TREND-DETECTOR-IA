@@ -96,15 +96,24 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
     for index in range(60, len(m5_bars) - 3):
         if not next_three_m5_are_contiguous(m5_bars, index):
             continue
-        prefix_bars = m5_bars[:index + 1]
         if macd[index] is None or rsi_values[index] is None:
             continue
-        conditions = detect_conditions(macd[:index + 1], rsi_values[:index + 1], bars=prefix_bars)
+
+        # Les règles RSI/MACD et les modèles de bougies n'utilisent que les 20
+        # dernières valeurs et les 5 dernières bougies : éviter de recopier
+        # tout l'historique à chaque index.
+        recent_macd = macd[max(0, index - 19):index + 1]
+        recent_rsi = rsi_values[max(0, index - 19):index + 1]
+        recent_bars = m5_bars[max(0, index - 4):index + 1]
+        conditions = detect_conditions(recent_macd, recent_rsi, bars=recent_bars)
         candidates = active_signal_rules(conditions)
         if not candidates:
             continue
         diagnostics["candidate_rules_detected"] += len(candidates)
 
+        # Le préfixe complet n'est construit que pour un candidat, car le score
+        # ATR et les filtres temporels ont besoin de l'historique antérieur.
+        prefix_bars = m5_bars[:index + 1]
         signal_close_time = utc_open_time(m5_bars[index]) + timedelta(minutes=5)
         m15_prefix = closed_bars_at(m15_bars, signal_close_time, 15 * 60)
         h1_prefix = closed_bars_at(h1_bars, signal_close_time, 60 * 60)
@@ -144,7 +153,7 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
             20 if m5_direction == direction else 10 if m5_direction == "NEUTRE" else 0
         )
         quality = strategy_quality_score(
-            macd[:index + 1], rsi_values[:index + 1], prefix_bars, direction, timeframe_points
+            recent_macd, recent_rsi, prefix_bars, direction, timeframe_points
         )
         if not quality["accepted"]:
             diagnostics["rejected_by_quality_score"] += 1
