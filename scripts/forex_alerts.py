@@ -308,6 +308,9 @@ def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
         "zone_bullish_50_70": 50 <= current_rsi < 70 and parallel_up and bullish_pattern,
         "zone_bearish_50_70": 50 < current_rsi <= 70 and parallel_down and bearish_pattern,
         "zone_bearish_30_50": 30 < current_rsi <= 50 and parallel_down and bearish_pattern,
+        # Alias de compatibilité pour les anciens rapports et tests ; le routage utilise les quatre bandes distinctes.
+        "zone_bullish": (30 <= current_rsi < 50 or 50 <= current_rsi < 70) and parallel_up and bullish_pattern,
+        "zone_bearish": (50 < current_rsi <= 70 or 30 < current_rsi <= 50) and parallel_down and bearish_pattern,
     }
     return result
 
@@ -653,7 +656,7 @@ def active_prediction_conditions(conditions):
 
 
 def active_signal_rules(conditions):
-    """Retourne les six déclencheurs RSI actifs, avec une règle par sens et zone."""
+    """Retourne les déclencheurs RSI actifs ; les six zones sont indépendantes."""
     rules = [
         ("bullish_30_70", "HAUSSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
         ("bearish_30_70", "BAISSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
