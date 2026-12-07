@@ -405,14 +405,14 @@ class TestForexAlertConditions(unittest.TestCase):
         self.assertTrue(bearish["bearish_pattern"])
         self.assertTrue(bearish["extreme_bearish"])
 
-        main_up, signal_up = [-8.9429, 6.1930, -5.0090, -1.7132, 1.7052], [0, 1, 2, 3, 4]
+        main_up, signal_up = [1.2162, -8.0350, 0.4938, 3.5080, 5.8617], [0, 1, 2, 3, 4]
         bars_up = [
             {"open": 1.20, "high": 1.21, "low": 1.00, "close": 1.10},
             {"open": 1.10, "high": 1.26, "low": 1.00, "close": 1.25},
             {"open": 1.25, "high": 1.31, "low": 1.24, "close": 1.30},
             {"open": 1.30, "high": 1.36, "low": 1.29, "close": 1.35},
         ]
-        bullish = detect_conditions(main_up, [12, 20, 24, 28, 32], signal_up, bars_up)
+        bullish = detect_conditions(main_up, [10, 18, 22, 26, 29], signal_up, bars_up)
         self.assertTrue(bullish["parallel_bullish"])
         self.assertTrue(bullish["bullish_pattern"])
         self.assertTrue(bullish["extreme_bullish"])
