@@ -6,7 +6,6 @@ import sys
 from datetime import datetime, timedelta, timezone
 import urllib.error
 import urllib.request
-import urllib.parse
 import unicodedata
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -47,7 +46,7 @@ def get_json(url):
         return json.loads(response.read().decode("utf-8"))
 
 
-# Synchronisation des filtres M15/H1 et macro avec le moniteur du navigateur. Tests de parité corrigés.
+# Synchronisation des filtres M15/H1 et des règles RSI/MACD avec le moniteur du navigateur.
 API_ROOT = "https://biquote.io/api"
 PAIR_CURRENCIES = {
     "EURUSD": {"EUR", "USD"}, "GBPUSD": {"GBP", "USD"},
@@ -169,7 +168,7 @@ def rsi(values, period=14):
     return out
 
 
-def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
+def normalized_macd_rsi_parallel(macd_values, rsi_values, direction, require_visible_gap=True):
     """Compare les deux courbes normalisées : même sens, parallélisme et écart stable."""
     pairs = []
     for macd_value, rsi_value in zip(macd_values, rsi_values):
@@ -180,7 +179,8 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
         if math.isfinite(macd_value) and math.isfinite(rsi_value):
             pairs.append((macd_value, rsi_value))
     pairs = pairs[-20:]
-    if len(pairs) < 3 or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
+    minimum_pairs = 5 if require_visible_gap else 3
+    if len(pairs) < minimum_pairs or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
         return False
     macd = [item[0] for item in pairs]
     rsi_series = [item[1] for item in pairs]
@@ -209,7 +209,7 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
         and abs(macd_slope - rsi_slope) <= 0.35 * max(abs(macd_slope), abs(rsi_slope))
         for macd_slope, rsi_slope in zip(macd_slopes, rsi_slopes)
     )
-    return parallel and (len(pairs) < 5 or (same_side and visible_gap and gap_not_closing))
+    return parallel and (not require_visible_gap or (same_side and visible_gap and gap_not_closing))
 
 def confirm_candle_pattern(bars, direction):
     """Modèles validés à 4 ou 5 bougies, mèches presque alignées comme le dessin."""
@@ -331,24 +331,6 @@ def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
             raise RuntimeError("ntfy a répondu HTTP " + str(response.status))
 
 
-def format_alert_message(label, direction, current_rsi, rule, macd_state, bar_time):
-    """Construit un message ntfy complet, lisible comme une notification."""
-    try:
-        parsed = datetime.fromisoformat(bar_time.replace("Z", "+00:00"))
-        candle_time = parsed.astimezone(timezone.utc).strftime("%d/%m/%Y à %H:%M UTC")
-    except (ValueError, TypeError):
-        candle_time = str(bar_time)
-    return (
-        "Nouvelle détection " + direction + " — " + label + "\n"
-        "Timeframe : M5\n"
-        "RSI(14) : " + current_rsi + "\n"
-        "MACD : " + macd_state + "\n"
-        "Règle : " + rule + "\n"
-        "Bougie clôturée : " + candle_time + "\n\n"
-        "Surveillance technique uniquement. Aucun ordre envoyé."
-    )
-
-
 def candidate_confirmation_status(candidate, bars, macd, rsi_values):
     """Valide les confirmations avec les courbes RSI bleue et MACD rouge."""
     start = candidate.get("start_index")
@@ -371,7 +353,7 @@ def candidate_confirmation_status(candidate, bars, macd, rsi_values):
         valid = (prev_body < 0 and first_body > abs(prev_body) and second_body > 0) if direction == "HAUSSIÈRE" else (prev_body > 0 and first_body < 0 and abs(first_body) > prev_body and second_body < 0)
         if not valid or not (30 <= float(candidate.get("rsi") or 0) <= 70):
             return "INVALID"
-        return "VALID" if normalized_macd_rsi_parallel(macd[:start+2], rsi_values[:start+2], direction) else "INVALID"
+        return "VALID" if normalized_macd_rsi_parallel(macd[:start+2], rsi_values[:start+2], direction, require_visible_gap=False) else "INVALID"
     if strategy == "parallele_extreme":
         if start < 1:
             return "INVALID"
@@ -398,7 +380,7 @@ def candidate_confirmation_status(candidate, bars, macd, rsi_values):
         first_extremes_valid = abs(float(first["high"]) - float(previous["high"])) <= tolerance and float(first["low"]) < float(previous["low"])
     if not first_extremes_valid or sign * first_body <= 0 or sign * second_body <= 0:
         return "INVALID"
-    return "VALID" if normalized_macd_rsi_parallel(macd[:start+3], rsi_values[:start+3], direction) else "INVALID"
+    return "VALID" if normalized_macd_rsi_parallel(macd[:start+3], rsi_values[:start+3], direction, require_visible_gap=False) else "INVALID"
 
 def candidate_result(candidate, bars, macd, rsi_values, _legacy_macd_signal=None):
     """Évalue le résultat uniquement à la clôture de la troisième bougie après l'entrée."""
@@ -421,88 +403,6 @@ def candidate_result(candidate, bars, macd, rsi_values, _legacy_macd_signal=None
     if movement < 0:
         return "PERDUE", final_close
     return "NEUTRE", final_close
-
-
-def stage_candidate(state, key, label, direction, strategy, rule, bar_index, bars, entry_index=None, rsi_value=None):
-    """Enregistre un signal à la clôture, avec le prix de clôture comme entrée de référence."""
-    candidates = state.setdefault("pending_candidates", [])
-    if any(item.get("key") == key for item in candidates):
-        return
-    candidates.append({
-        "key": key, "label": label, "direction": direction, "strategy": strategy,
-        "rule": rule, "start_index": bar_index,
-        "start_time": bars[bar_index]["openTime"],
-        "entry_price": float(bars[entry_index if entry_index is not None else bar_index]["close"]),
-        "rsi": float(rsi_value) if rsi_value is not None else None,
-    })
-    actual_entry = bars[entry_index if entry_index is not None else bar_index]["close"]
-    print(label + " : signal " + direction + " provisoire (" + strategy + "), entrée de référence " + str(actual_entry))
-
-
-def evaluate_pending_candidates(state, bars, macd, rsi_values, macd_signal):
-    """Attend trois bougies M5 clôturées, puis classe le résultat et arrête le suivi."""
-    remaining = []
-    for candidate in state.setdefault("pending_candidates", []):
-        # Les indices sont recalculés à partir de l'horodatage pour rester valides entre les scans.
-        index_by_time = {bar["openTime"]: index for index, bar in enumerate(bars)}
-        start_index = index_by_time.get(candidate.get("start_time"))
-        if start_index is None:
-            continue
-        candidate["start_index"] = start_index
-        confirmation = candidate_confirmation_status(candidate, bars, macd, rsi_values)
-        if confirmation == "WAIT":
-            remaining.append(candidate)
-            continue
-        if confirmation == "INVALID":
-            print(candidate["label"] + " : signal " + candidate["direction"] + " invalidé pendant les confirmations.")
-            continue
-        if not candidate.get("prediction_sent", False):
-            confirmation_bar = bars[start_index + (1 if candidate.get("strategy") in ("principale_zone", "parallele_extreme") else 2)]
-            confirmation_time = confirmation_bar["openTime"]
-            try:
-                confirmation_utc = datetime.fromisoformat(confirmation_time.replace("Z", "+00:00")).astimezone(timezone.utc)
-                confirmation_label = confirmation_utc.strftime("%d/%m/%Y à %H:%M UTC")
-            except (ValueError, TypeError):
-                confirmation_label = str(confirmation_time)
-            prediction_message = (
-                candidate["label"] + " — " + candidate["direction"] + "\n"
-                "Stratégie : " + candidate["strategy"] + "\n"
-                "Entrée de référence : " + format(float(candidate["entry_price"]), ".6f") + "\n"
-                "Deux bougies de confirmation clôturées.\n"
-                "Clôture de confirmation : " + confirmation_label + "\n"
-                "Résultat final attendu après la troisième bougie M5.\n"
-                "Surveillance technique uniquement. Aucun ordre envoyé."
-            )
-            send_ntfy(candidate["label"] + " — PRÉDICTION " + candidate["direction"], prediction_message,
-                      tags="chart_with_upwards_trend,warning" if candidate["direction"] == "HAUSSIÈRE" else "chart_with_downwards_trend,warning")
-            candidate["prediction_sent"] = True
-            print(candidate["label"] + " : notification de prédiction envoyée après deux confirmations.")
-        status, final_close = candidate_result(candidate, bars, macd, rsi_values)
-        if status == "WAIT":
-            remaining.append(candidate)
-            continue
-        if status == "INVALID":
-            print(candidate["label"] + " : signal " + candidate["direction"] + " invalidé avant le résultat.")
-            continue
-
-        entry = float(candidate["entry_price"])
-        result_index = start_index + (2 if candidate.get("strategy") in ("principale_zone", "parallele_extreme") else 3)
-        result_time = bars[result_index]["openTime"]
-        message = (
-            candidate["label"] + " — " + candidate["direction"] + "\n"
-            "Stratégie : " + candidate["strategy"] + "\n"
-            "Entrée de référence : " + format(entry, ".6f") + "\n"
-            "Clôture de la 3e bougie : " + format(final_close, ".6f") + "\n"
-            "Résultat : " + status + "\n"
-            "Évaluation terminée après 3 bougies M5. Suivi arrêté.\n"
-            "Surveillance technique uniquement. Aucun ordre envoyé."
-        )
-        tags = "white_check_mark,chart_with_upwards_trend" if status == "GAGNÉE" else (
-            "warning,chart_with_downwards_trend" if status == "PERDUE" else "hourglass"
-        )
-        send_ntfy(candidate["label"] + " — " + status, message, tags=tags)
-        print(candidate["label"] + " : résultat " + status + " sur la troisième bougie, suivi terminé.")
-    state["pending_candidates"] = remaining
 
 
 def default_pair_state():
