@@ -38,9 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://gowithme3009-bot.github.io/TREND-DETECTOR-IA"
-          curl --fail --silent --show-error --location "$BASE/app.js?v=seven-pairs-20261207d" -o app.js
+          curl --fail --silent --show-error --location "$BASE/app.js?v=rsi-zones-20261207" -o app.js
           curl --fail --silent --show-error --location "$BASE/styles.css" -o styles.css
-          grep -q 'app.js?v=seven-pairs-20261207d' laboratoire.html
+          grep -q 'app.js?v=rsi-zones-20261207' laboratoire.html
           node --check app.js
           node tests/test_frontend_contract.js
           node tests/test_strategy_candles.js
