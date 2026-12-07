@@ -82,6 +82,15 @@ assert.doesNotMatch(app, /history=\[\]/, 'L’ancien historique vide ne doit plu
 assert.doesNotMatch(app, /function render\(\)|marketLoadedAt|xatr:x\.a\[i\]/, 'Les anciens affichages et calculs supprimés ne doivent plus être appelés');
 
 console.log('Contrat frontend validé : 7 paires exactes, listes synchronisées et requêtes mutualisées.');
+const directionStart=app.indexOf('function resolveSignalDirection(');
+const directionEnd=app.indexOf('\nfunction multiTimeframeScore',directionStart);
+assert(directionStart>=0&&directionEnd>directionStart,'La résolution des directions doit exister');
+const resolveDirection=vm.runInNewContext(app.slice(directionStart,directionEnd)+'\nresolveSignalDirection');
+assert.equal(resolveDirection(true,false),1,'Une direction haussière seule est conservée');
+assert.equal(resolveDirection(false,true),-1,'Une direction baissière seule est conservée');
+assert.equal(resolveDirection(true,true),0,'Deux directions opposées simultanées doivent être neutralisées');
+assert.equal(resolveDirection(false,false),0,'Aucune direction doit rester neutre');
+assert.match(app,/if\(conflict\|\|!qualityAccepted\)labels\.length=0/,'Les contradictions doivent empêcher toute détection affichée');
 
 const qualityStart=app.indexOf('function atrVolatilityScore(');
 const qualityEnd=app.indexOf('\nfunction diagnosePair(',qualityStart);
@@ -93,5 +102,5 @@ const quality=qualityApi.strategyQualityScore([1,2,3,4,5],[20,25,30,35,40],quali
 assert(quality.score>=0&&quality.score<=100,'Le score doit rester borné entre 0 et 100');
 assert.equal(quality.breakdown.contexte,20);
 assert.equal(quality.accepted,quality.score>=70&&(qualityApi.atrVolatilityScore(qualityBars).percentile===null||quality.breakdown.volatilite>0));
-assert.match(app,/if\(!qualityAccepted\)labels\.length=0/,'Le scan doit refuser les scores inférieurs à 70');
+assert.match(app,/if\(conflict\|\|!qualityAccepted\)labels\.length=0/,'Le scan doit refuser les scores insuffisants et les directions contradictoires');
 assert.match(app,/if\(!quality\.accepted\)return/,'La surveillance doit refuser les scores inférieurs à 70');
