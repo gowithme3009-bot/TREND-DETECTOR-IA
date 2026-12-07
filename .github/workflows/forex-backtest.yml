@@ -22,7 +22,7 @@ jobs:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
       - name: Vérifier les tests du backtest
-        run: python3 -m unittest tests.test_forex_backtest -v
+        run: python3 -m unittest discover -s tests -p 'test_forex_backtest.py' -v
       - name: Rejouer les stratégies sur l'historique BiQuote
         run: python3 -m scripts.forex_backtest > forex-backtest-report.json
       - name: Publier le rapport historique
