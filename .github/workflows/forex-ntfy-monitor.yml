@@ -1,4 +1,4 @@
-name: Surveillance Forex 8 instruments M5 — ntfy
+name: Surveillance Forex 7 paires M5 — ntfy
 
 on:
   push:
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   monitor:
     runs-on: ubuntu-latest
-    # Huit instruments surveillés peuvent prendre plusieurs minutes si l'API ralentit.
+    # Sept paires surveillées peuvent prendre plusieurs minutes si l'API ralentit.
     timeout-minutes: 8
     steps:
       - name: Récupérer le dépôt
@@ -70,7 +70,7 @@ jobs:
           stamp = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
           send_ntfy(
               "ALERTE — Surveillance Forex en échec",
-              "Le contrôle automatique des 8 instruments M5 a rencontré une erreur.\n"
+              "Le contrôle automatique des 7 paires Forex M5 a rencontré une erreur.\n"
               "Consulte les journaux GitHub Actions.\n"
               "Heure : " + stamp,
               tags="warning,rotating_light",
