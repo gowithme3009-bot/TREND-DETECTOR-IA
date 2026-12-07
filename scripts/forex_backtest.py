@@ -74,6 +74,7 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
         "rejected_by_m15_h1": 0,
         "rejected_by_direction_conflict": 0,
         "rejected_by_quality_score": 0,
+        "quality_rejection_details": [],
     }
 
     for index in range(60, len(m5_bars) - 3):
@@ -129,6 +130,15 @@ def backtest_pair(symbol, label, m5_bars, m15_bars, h1_bars):
         )
         if not quality["accepted"]:
             diagnostics["rejected_by_quality_score"] += 1
+            diagnostics["quality_rejection_details"].append({
+                "strategy": strategy_key,
+                "direction": direction,
+                "signal_candle_open_utc": m5_bars[index]["openTime"],
+                "score": quality["score"],
+                "level": quality["level"],
+                "breakdown": quality["breakdown"],
+                "atr_percentile": quality["atr_percentile"],
+            })
             continue
 
         entry = float(m5_bars[index]["close"])
