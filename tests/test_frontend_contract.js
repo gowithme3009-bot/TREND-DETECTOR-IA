@@ -26,4 +26,30 @@ assert.match(app, /const MARKET_WATCH=Object\.entries\(pairs\);/, 'Les cotations
 assert.match(app, /function fetchJsonDedup\(/, 'Les réponses OHLC identiques doivent être mutualisées');
 assert.match(app, /const MAX_HTTP_CONCURRENCY=5/, 'Les requêtes navigateur doivent être limitées');
 assert.match(app, /fetchMonitorTimeframe\(symbol,'5m',300000,500\)/, 'Le scan et la surveillance doivent partager le même historique M5');
+
+const monitorStart = app.indexOf('function monitorConditions(');
+const monitorEnd = app.indexOf('\nasync function monitorOnePair', monitorStart);
+assert(monitorStart >= 0 && monitorEnd > monitorStart, 'Le moteur de détection du navigateur doit exister');
+const monitorConditions = vm.runInNewContext(
+  app.slice(monitorStart, monitorEnd) + '\nmonitorConditions',
+  {
+    normalizedMacdRsiParallel: (_macd, _rsi, direction) => direction === 'HAUSSIÈRE' || direction === 'BAISSIÈRE',
+    confirmCandlePattern: (_bars, _direction) => true
+  }
+);
+const fakeBars = [0, 1, 2, 3].map(i => ({open: 1+i, high: 2+i, low: 0.5+i, close: 1.5+i, time: new Date(Date.UTC(2026, 0, 1, 0, i*5)).toISOString()}));
+const macd = [1, 2, 3, 4], signal = [0, 1, 2, 3];
+const bullishExtreme = monitorConditions(macd, signal, [22, 24, 26, 28], fakeBars);
+assert.equal(bullishExtreme.extreme_bullish, true, 'RSI sous 30 avec courbes montantes : règle extrême haussière active');
+assert.equal(bullishExtreme.extreme_bearish, false);
+const bearishExtreme = monitorConditions(macd, signal, [78, 76, 74, 72], fakeBars);
+assert.equal(bearishExtreme.extreme_bearish, true, 'RSI au-dessus de 70 avec courbes descendantes : règle extrême baissière active');
+assert.equal(bearishExtreme.extreme_bullish, false);
+const bullishZone = monitorConditions(macd, signal, [42, 44, 46, 48], fakeBars);
+assert.equal(bullishZone.zone_bullish, true, 'Zone RSI 30–70 haussière active');
+const bearishZone = monitorConditions(macd, signal, [58, 56, 54, 52], fakeBars);
+assert.equal(bearishZone.zone_bearish, true, 'Zone RSI 30–70 baissière active');
+assert.match(app, /c\.extreme_bullish&&higherFramesAgree/, 'La règle RSI extrême haussière exige M15/H1');
+assert.match(app, /c\.extreme_bearish&&higherFramesAgree/, 'La règle RSI extrême baissière exige M15/H1');
+
 console.log('Contrat frontend validé : 7 paires exactes, listes synchronisées et requêtes mutualisées.');
