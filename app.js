@@ -8,7 +8,7 @@ async function fetchJsonDedup(url,options={},timeoutMs=20000){const key=(options
 function validateRecentM5Continuity(bars,count=3){if(!Array.isArray(bars)||bars.length<count)throw new Error('Historique M5 insuffisant pour contrôler la continuité');const stamps=bars.slice(-count).map(x=>new Date(x.time).getTime());if(stamps.some(x=>!Number.isFinite(x)))throw new Error('Horodatage M5 invalide');for(let i=1;i<stamps.length;i++)if(stamps[i]-stamps[i-1]!==300000)throw new Error('Bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation');return stamps;}
 function parseOHLCOpenTime(value){if(typeof value!=='string'||!/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(value))return null;const stamp=Date.parse(value);return Number.isFinite(stamp)?stamp:null;}
 function isValidOHLCBar(q){if(!q||parseOHLCOpenTime(q.openTime)===null)return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
-function prepareClosedM5Bars(raw){
+function prepareClosedOHLCBars(raw){
  if(!Array.isArray(raw))throw Error('Format OHLC invalide');
  if(raw.some(q=>!q||typeof q!=='object'||Array.isArray(q)))throw Error('Entrée OHLC invalide · analyse refusée');
  const closed=raw.filter(q=>q.isOpen===false);
@@ -17,7 +17,7 @@ function prepareClosedM5Bars(raw){
  const bars=closed.map(q=>({time:q.openTime,open:Number(q.open),high:Number(q.high),low:Number(q.low),close:Number(q.close)}));
  bars.sort((a,b)=>parseOHLCOpenTime(a.time)-parseOHLCOpenTime(b.time));
  const stamps=bars.map(q=>parseOHLCOpenTime(q.time));
- if(new Set(stamps).size!==stamps.length)throw Error('Bougies M5 dupliquées · analyse refusée');
+ if(new Set(stamps).size!==stamps.length)throw Error('Bougies OHLC dupliquées · analyse refusée');
  return bars;
 }
 const avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
@@ -51,7 +51,7 @@ async function analyze(manual=false){
    try{
     const {response,data}=await fetchJsonDedup(API+'/'+symbol+'/ohlc?interval=5m&limit=500',{cache:'no-store'});
     if(!response.ok)throw Error('HTTP '+response.status);
-    const b=prepareClosedM5Bars(data.bars);
+    const b=prepareClosedOHLCBars(data.bars);
     if(b.length<230)throw Error('Historique insuffisant');
     const latestCloseTime=new Date(b[b.length-1].time).getTime()+300000;
     if(!Number.isFinite(latestCloseTime))throw Error('Horodatage de bougie M5 invalide');
@@ -370,10 +370,7 @@ async function fetchMonitorTimeframe(symbol,interval,stepMs,limit=220){
  const {response,data}=await fetchJsonDedup(API+'/'+symbol+'/ohlc?interval='+interval+'&limit='+limit,{cache:'no-store'});
  if(!response.ok)throw new Error(interval+' HTTP '+response.status);
  if(!Array.isArray(data.bars))throw new Error(interval+' : format OHLC invalide');
- const bars=data.bars.filter(q=>q.isOpen===false&&isValidOHLCBar(q))
-  .map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close}))
-  .sort((a,b)=>new Date(a.time)-new Date(b.time));
- if(new Set(bars.map(x=>new Date(x.time).getTime())).size!==bars.length)throw new Error(interval+' : bougies dupliquées');
+ const bars=prepareClosedOHLCBars(data.bars);
  if(bars.length<60)throw new Error(interval+' : historique insuffisant');
  const stamps=bars.slice(-3).map(x=>new Date(x.time).getTime());
  if(stamps.some(x=>!Number.isFinite(x)))throw new Error(interval+' : horodatage invalide');
