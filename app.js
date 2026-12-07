@@ -1,9 +1,9 @@
 const $=id=>document.getElementById(id),API='https://biquote.io/api';
-const pairs={'EUR/USD':'EURUSD','GBP/USD':'GBPUSD','USD/JPY':'USDJPY','AUD/USD':'AUDUSD','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD','XAU/USD':'XAUUSD'},history=[];
+const pairs={'EUR/USD':'EURUSD','GBP/USD':'GBPUSD','USD/JPY':'USDJPY','AUD/USD':'AUDUSD','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD'},history=[];
 async function fetchWithTimeout(url,options={},timeoutMs=20000){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal});}catch(error){if(controller.signal.aborted)throw new Error('Délai de réponse dépassé (20 s) · réessayez');throw error;}finally{clearTimeout(timer);}}
 function validateRecentM5Continuity(bars,count=3){if(!Array.isArray(bars)||bars.length<count)throw new Error('Historique M5 insuffisant pour contrôler la continuité');const stamps=bars.slice(-count).map(x=>new Date(x.time).getTime());if(stamps.some(x=>!Number.isFinite(x)))throw new Error('Horodatage M5 invalide');for(let i=1;i<stamps.length;i++)if(stamps[i]-stamps[i-1]!==300000)throw new Error('Bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation');return stamps;}
 function isValidOHLCBar(q){if(!q||!Number.isFinite(new Date(q.openTime).getTime()))return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
-const pip=p=>(p.includes('JPY')||p.includes('XAU')) ? .01 : .0001,avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
+const pip=p=>p.includes('JPY') ? .01 : .0001,avg=a=>a.reduce((s,v)=>s+v,0)/a.length;
 const REFRESH_MS=5*60*1000,M5_CLOSE_GRACE_MS=7000;
 // Horaires Forex basés sur New York (17:00 vendredi -> 17:00 dimanche),
 // avec prise en compte automatique de l'heure d'été et d'hiver.
@@ -24,11 +24,76 @@ function calc(b){let c=b.map(x=>x.close),e20=ema(c,20),e50=ema(c,50),e200=ema(c,
 function side(i,b,x){if(x.e200[i]===null||x.r[i]===null||x.hist[i]===null)return 0;let c=b[i].close;return x.e50[i]>x.e200[i]&&c>x.e20[i]&&x.r[i]>=50&&x.r[i]<=68&&x.hist[i]>0?1:x.e50[i]<x.e200[i]&&c<x.e20[i]&&x.r[i]>=32&&x.r[i]<=50&&x.hist[i]<0?-1:0;}
 function wilson(w,n){let z=1.96,p=w/n,z2=z*z,d=1+z2/n,m=(p+z2/(2*n))/d,h=z*Math.sqrt((p*(1-p)+z2/(4*n))/n)/d;return [Math.max(0,m-h),Math.min(1,m+h)];}
 function test(b,x,pair,cost){let start=Math.floor(b.length*.7),ts=[],i=Math.max(200,start),onePip=pip(pair);while(i<b.length-2){let s=side(i,b,x),risk=1.5*x.a[i];if(!s||!risk||!Number.isFinite(risk)){i++;continue;}let en=b[i].close,sl=en-s*risk,tp=en+s*2*risk,out=null,exit=i;for(let j=i+1;j<Math.min(b.length,i+49);j++){let q=b[j],stop=s===1?q.low<=sl:q.high>=sl,target=s===1?q.high>=tp:q.low<=tp;if(stop){out=-1;exit=j;break;}if(target){out=2;exit=j;break;}}if(out===null){exit=Math.min(b.length-1,i+48);out=s*(b[exit].close-en)/risk;}out-=cost*onePip/risk;ts.push(out);i=exit+1;}let n=ts.length,w=ts.filter(x=>x>0).length,win=n?w/n:null,gw=ts.filter(x=>x>0).reduce((a,v)=>a+v,0),gl=-ts.filter(x=>x<0).reduce((a,v)=>a+v,0);return {n,w,win,avg:n?avg(ts):null,pf:gl?gw/gl:gw?Infinity:null,net:ts.reduce((a,v)=>a+v,0),ci:n?wilson(w,n):null};}
-function price(v,p){return Number(v).toFixed(p.includes('XAU')?2:p.includes('JPY')?3:5);}
+function price(v,p){return Number(v).toFixed(p.includes('JPY')?3:5);}
 function displayTest(t){$('trades').textContent=t.n;$('sample').textContent=t.n<30?'Échantillon trop faible':'Échantillon historique uniquement';$('winrate').textContent=t.n?(t.win*100).toFixed(1)+' %':'—';$('expectancy').textContent=t.n?t.avg.toFixed(2)+' R':'—';$('confidence').textContent=t.ci?(t.ci[0]*100).toFixed(1)+'–'+(t.ci[1]*100).toFixed(1)+' %':'—';$('pf').textContent=t.pf===Infinity?'∞':t.pf===null?'—':t.pf.toFixed(2);$('netr').textContent=t.n?t.net.toFixed(2)+' R':'—';$('backtest-note').textContent=t.n<30?'Moins de 30 trades : taux de gain trop instable pour être interprété.':'Intervalle de Wilson à 95 % sur cet échantillon uniquement ; il ne prédit pas les performances futures.';}
-async function analyze(manual=false){if(isForexWeekend()){$('status').textContent=WEEKEND_PAUSE_MESSAGE;$('scan-countdown').textContent='Pause week-end · aucune analyse ni requête de marché';return;}if(analysisBusy){if(manual){manualScanQueued=true;$('status').textContent='Analyse en cours · nouvelle analyse complète demandée, elle démarrera juste après.';}return;}analysisBusy=true;let completedPairs=0;const cost=Number($('cost').value),btn=$('analyze');if(!Number.isFinite(cost)||cost<0||cost>10){$('status').textContent='Coût invalide : valeur attendue entre 0 et 10 pips.';analysisBusy=false;return;}btn.disabled=false;$('status').textContent='Analyse des 8 instruments M5…';try{const scans=await Promise.all(Object.entries(pairs).map(async([pair,symbol])=>{try{const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval=5m&limit=500',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(!Array.isArray(data.bars))throw Error('Format OHLC invalide');const b=data.bars.filter(q=>!q.isOpen&&isValidOHLCBar(q)).map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close})).sort((a,c)=>new Date(a.time)-new Date(c.time));const uniqueTimes=new Set(b.map(q=>new Date(q.time).getTime()));if(uniqueTimes.size!==b.length)throw Error('Bougies M5 dupliquées · analyse refusée');if(b.length<230)throw Error('Historique insuffisant');const latestCloseTime=new Date(b[b.length-1].time).getTime()+5*60*1000;if(!Number.isFinite(latestCloseTime))throw Error('Horodatage de bougie M5 invalide');if(latestCloseTime-Date.now()>2*60*1000)throw Error('Horodatage M5 dans le futur · analyse refusée');if(Date.now()-latestCloseTime>15*60*1000)throw Error('Données M5 trop anciennes · dernier cours clôturé indisponible');const x=calc(b),i=b.length-1,last=b[i],rules=monitorConditions(x.line,x.sig,x.r,b),bull=rules.bullish_30_70||rules.zone_bullish,bear=rules.bearish_30_70||rules.zone_bearish,s=bull&&!bear?1:bear&&!bull?-1:0;const labels=[rules.bullish_30_70?'PRINCIPALE · RSI franchit 30 · bougies M5 validées':'',rules.bearish_30_70?'PRINCIPALE · RSI franchit 70 · bougies M5 validées':'',rules.zone_bullish?'SECONDAIRE · zone RSI 30–70 · bougies M5 validées':'',rules.zone_bearish?'SECONDAIRE · zone RSI 30–70 · bougies M5 validées':''].filter(Boolean);return {pair,b,x,i,last,rules,s,labels,xatr:x.a[i],error:null};}catch(e){return {pair,error:e.message};}finally{completedPairs++;$('status').textContent='Analyse complète des 8 instruments · '+completedPairs+'/8 terminée(s)…';}}));const valid=scans.filter(x=>!x.error),signals=valid.filter(x=>x.labels.length),errors=scans.filter(x=>x.error);
-// Les résultats du scan manuel sont informatifs ; seules les règles du moniteur synchronisé créent des prédictions.
-$('auto-results').innerHTML=scans.map(x=>{const hasSignal=!x.error&&x.labels.length>0;const cls=x.error?'unavailable':!hasSignal?'neutral':x.s===1?'bullish':x.s===-1?'bearish':'mixed';const status=x.error?'DONNÉES INDISPONIBLES':!hasSignal?'AUCUNE DÉTECTION':x.s===1?'CONDITIONS HAUSSIÈRES PRÉSENTES':x.s===-1?'CONDITIONS BAISSIÈRES PRÉSENTES':'CONDITIONS MIXTES';const candleClose=!x.error?new Date(x.last.time).getTime()+5*60*1000:0;const candleAge=!x.error?Math.max(0,Math.floor((Date.now()-candleClose)/60000)):null;const candleCloseUtc=!x.error?new Date(candleClose).toISOString().replace('T',' ').replace('.000Z',' UTC'):'';const rsiValue=hasSignal?x.x.r[x.i].toFixed(2):(!x.error&&x.x.r[x.i]!==null?x.x.r[x.i].toFixed(2):"—");const quality=x.error?"Contrôle impossible":hasSignal?"Conditions présentes sur la dernière clôture M5 · "+x.labels.length+" règle(s) validée(s)":"Clôture M5 confirmée · aucune règle complète";return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):' · Aucune configuration complète active'))+'</div><small class="detection-quality">'+quality+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small></article>';}).join('');renderDetectorTimers();$('bars').textContent=valid.length+'/8';$('updated').textContent='Scan UTC : '+new Date().toISOString().slice(11,19);$('source').textContent='Source : BiQuote · M5 · horodatages UTC';$('pair-label').textContent=signals.length+' paire(s) avec condition détectée(s)';$('signal-note').textContent=signals.length?signals.length+' signal(aux) technique(s) détecté(s)':'Aucune des 6 règles déclenchée';$('direction').textContent=signals.length?(signals.length===1?(signals[0].s===1?'HAUSSIÈRE':signals[0].s===-1?'BAISSIÈRE':'MIXTE'):'VOIR LES RÉSULTATS'):'NEUTRE';$('direction').style.color=signals.some(x=>x.s===1)?'var(--green)':signals.some(x=>x.s===-1)?'var(--red)':'var(--amber)';const chosen=signals[0]||valid[0];if(chosen){const {pair,b,x,i,last,s}=chosen;$('price').textContent=price(last.close,pair);$('ema').textContent=x.e50[i]>x.e200[i]?'EMA50 au-dessus EMA200':x.e50[i]<x.e200[i]?'EMA50 sous EMA200':'Neutre';$('rsi').textContent=x.r[i].toFixed(2);$('macd').textContent='MACD rouge '+x.line[i].toFixed(6);$('atr').textContent=price(x.a[i],pair);$('explanation').textContent='Paire affichée automatiquement : '+pair+'. Dernière bougie clôturée UTC : '+new Date(new Date(last.time).getTime()+300000).toISOString()+'. Indicateurs calculés sur '+b.length+' bougies M5 clôturées.';$('entry').textContent=price(last.close,pair);$('sl').textContent=s?price(last.close-s*1.5*x.a[i],pair):'—';$('tp').textContent=s?price(last.close+s*3*x.a[i],pair):'—';displayTest(test(b,x,pair,cost));}else{$('price').textContent='—';$('ema').textContent=$('rsi').textContent=$('macd').textContent=$('atr').textContent='—';$('explanation').textContent='Aucune donnée exploitable pour afficher les indicateurs.';}if(errors.length===7)throw Error('Aucune paire n’a pu être analysée.');$('status').textContent='Scan terminé : '+valid.length+'/8 instruments analysés, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');}catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}finally{btn.disabled=false;analysisBusy=false;if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else if(autoRefreshEnabled&&autoRefreshTimer===null){autoRefreshTimer=scheduleM5(()=>{autoRefreshTimer=null;analyze();});$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}if(autoRefreshEnabled)nextScanAt=nextM5CheckAt();}}
+async function analyze(manual=false){
+ if(isForexWeekend()){$('status').textContent=WEEKEND_PAUSE_MESSAGE;$('scan-countdown').textContent='Pause week-end · aucune analyse ni requête de marché';return;}
+ if(analysisBusy){if(manual){manualScanQueued=true;$('status').textContent='Analyse en cours · nouvelle analyse complète demandée, elle démarrera juste après.';}return;}
+ analysisBusy=true;
+ let completedPairs=0;
+ const cost=Number($('cost').value),btn=$('analyze'),total=Object.keys(pairs).length;
+ if(!Number.isFinite(cost)||cost<0||cost>10){$('status').textContent='Coût invalide : valeur attendue entre 0 et 10 pips.';analysisBusy=false;return;}
+ btn.disabled=false;$('status').textContent='Analyse des '+total+' paires Forex M5…';
+ try{
+  const scans=await Promise.all(Object.entries(pairs).map(async([pair,symbol])=>{
+   try{
+    const response=await fetchWithTimeout(API+'/'+symbol+'/ohlc?interval=5m&limit=500',{cache:'no-store'});
+    if(!response.ok)throw Error('HTTP '+response.status);
+    const data=await response.json();if(!Array.isArray(data.bars))throw Error('Format OHLC invalide');
+    const b=data.bars.filter(q=>!q.isOpen&&isValidOHLCBar(q)).map(q=>({time:q.openTime,open:+q.open,high:+q.high,low:+q.low,close:+q.close})).sort((a,c)=>new Date(a.time)-new Date(c.time));
+    const uniqueTimes=new Set(b.map(q=>new Date(q.time).getTime()));
+    if(uniqueTimes.size!==b.length)throw Error('Bougies M5 dupliquées · analyse refusée');
+    if(b.length<230)throw Error('Historique insuffisant');
+    const latestCloseTime=new Date(b[b.length-1].time).getTime()+300000;
+    if(!Number.isFinite(latestCloseTime))throw Error('Horodatage de bougie M5 invalide');
+    if(latestCloseTime-Date.now()>120000)throw Error('Horodatage M5 dans le futur · analyse refusée');
+    if(Date.now()-latestCloseTime>900000)throw Error('Données M5 trop anciennes · dernier cours clôturé indisponible');
+    const [m15Result,h1Result]=await Promise.allSettled([fetchMonitorTimeframe(symbol,'15m',900000),fetchMonitorTimeframe(symbol,'1h',3600000)]);
+    let m15={direction:'INDISPONIBLE'},h1={direction:'INDISPONIBLE'},higherFrameError='';
+    if(m15Result.status==='fulfilled'){try{m15=timeframeBias(m15Result.value);}catch(e){higherFrameError='M15 : '+e.message;}}else higherFrameError='M15 : '+m15Result.reason.message;
+    if(h1Result.status==='fulfilled'){try{h1=timeframeBias(h1Result.value);}catch(e){higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+e.message;}}else higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+h1Result.reason.message;
+    const higherBull=!higherFrameError&&m15.direction==='HAUSSIÈRE'&&h1.direction==='HAUSSIÈRE';
+    const higherBear=!higherFrameError&&m15.direction==='BAISSIÈRE'&&h1.direction==='BAISSIÈRE';
+    const x=calc(b),i=b.length-1,last=b[i],rules=monitorConditions(x.line,x.sig,x.r,b);
+    const mainBull=rules.bullish_30_70&&higherBull,mainBear=rules.bearish_30_70&&higherBear;
+    const secondaryBull=rules.zone_bullish,secondaryBear=rules.zone_bearish;
+    const bull=mainBull||secondaryBull,bear=mainBear||secondaryBear,s=bull&&!bear?1:bear&&!bull?-1:0;
+    const labels=[
+     mainBull?'PRINCIPALE · RSI bleu franchit 30 · MACD rouge parallèle · modèle 4/5 bougies · M15/H1 haussiers':'',
+     mainBear?'PRINCIPALE · RSI bleu franchit 70 vers le bas · MACD rouge parallèle · modèle 4/5 bougies · M15/H1 baissiers':'',
+     secondaryBull?'SECONDAIRE · RSI 30–70 en hausse · MACD rouge parallèle · modèle 4/5 bougies M5':'',
+     secondaryBear?'SECONDAIRE · RSI 30–70 en baisse · MACD rouge parallèle · modèle 4/5 bougies M5':''
+    ].filter(Boolean);
+    const mainWaiting=(rules.bullish_30_70&&!higherBull)||(rules.bearish_30_70&&!higherBear);
+    const filterNote=mainWaiting?'Stratégie principale non confirmée par M15/H1'+(higherFrameError?' · '+higherFrameError:' · M15 '+m15.direction+' / H1 '+h1.direction):'';
+    return {pair,b,x,i,last,rules,s,labels,filterNote,xatr:x.a[i],error:null};
+   }catch(e){return {pair,error:e.message};}
+   finally{completedPairs++;$('status').textContent='Analyse des '+total+' paires Forex · '+completedPairs+'/'+total+' terminée(s)…';}
+  }));
+  const valid=scans.filter(x=>!x.error),signals=valid.filter(x=>x.labels.length),errors=scans.filter(x=>x.error);
+  $('auto-results').innerHTML=scans.map(x=>{
+   const hasSignal=!x.error&&x.labels.length>0,cls=x.error?'unavailable':!hasSignal?'neutral':x.s===1?'bullish':x.s===-1?'bearish':'mixed';
+   const status=x.error?'DONNÉES INDISPONIBLES':!hasSignal?'AUCUNE DÉTECTION':x.s===1?'CONDITIONS HAUSSIÈRES PRÉSENTES':x.s===-1?'CONDITIONS BAISSIÈRES PRÉSENTES':'CONDITIONS MIXTES';
+   const candleClose=!x.error?new Date(x.last.time).getTime()+300000:0,candleAge=!x.error?Math.max(0,Math.floor((Date.now()-candleClose)/60000)):null;
+   const candleCloseUtc=!x.error?new Date(candleClose).toISOString().replace('T',' ').replace('.000Z',' UTC'):'';
+   const rsiValue=!x.error&&x.x.r[x.i]!==null?x.x.r[x.i].toFixed(2):'—';
+   const quality=x.error?'Contrôle impossible':hasSignal?'Conditions complètes sur la dernière clôture M5 · '+x.labels.length+' règle(s) confirmée(s)':'Clôture M5 confirmée · aucune règle complète';
+   const extra=!x.error?(x.labels.length?'':(x.filterNote?' · '+x.filterNote:' · Aucune configuration complète active')):'';
+   return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):extra))+'</div><small class="detection-quality">'+quality+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small></article>';
+  }).join('');
+  renderDetectorTimers();$('bars').textContent=valid.length+'/'+total;$('updated').textContent='Scan UTC : '+new Date().toISOString().slice(11,19);
+  $('source').textContent='Source : BiQuote · M5 · horodatages UTC';$('pair-label').textContent=signals.length+' paire(s) avec condition détectée(s)';
+  $('signal-note').textContent=signals.length?signals.length+' signal(aux) technique(s) détecté(s)':'Aucune des 6 règles déclenchée';
+  $('direction').textContent=signals.length?(signals.length===1?(signals[0].s===1?'HAUSSIÈRE':signals[0].s===-1?'BAISSIÈRE':'MIXTE'):'VOIR LES RÉSULTATS'):'NEUTRE';
+  $('direction').style.color=signals.some(x=>x.s===1)?'var(--green)':signals.some(x=>x.s===-1)?'var(--red)':'var(--amber)';
+  const chosen=signals[0]||valid[0];
+  if(chosen){const {pair,b,x,i,last,s}=chosen;$('price').textContent=price(last.close,pair);$('ema').textContent=x.e50[i]>x.e200[i]?'EMA50 au-dessus EMA200':x.e50[i]<x.e200[i]?'EMA50 sous EMA200':'Neutre';$('rsi').textContent=x.r[i].toFixed(2);$('macd').textContent='MACD rouge '+x.line[i].toFixed(6);$('atr').textContent=price(x.a[i],pair);$('explanation').textContent='Paire affichée automatiquement : '+pair+'. Dernière bougie clôturée UTC : '+new Date(new Date(last.time).getTime()+300000).toISOString()+'. Indicateurs calculés sur '+b.length+' bougies M5 clôturées.';$('entry').textContent=price(last.close,pair);$('sl').textContent=s?price(last.close-s*1.5*x.a[i],pair):'—';$('tp').textContent=s?price(last.close+s*3*x.a[i],pair):'—';displayTest(test(b,x,pair,cost));}
+  else{$('price').textContent='—';$('ema').textContent=$('rsi').textContent=$('macd').textContent=$('atr').textContent='—';$('explanation').textContent='Aucune donnée exploitable pour afficher les indicateurs.';}
+  if(errors.length===total)throw Error('Aucune paire Forex n’a pu être analysée.');
+  $('status').textContent='Scan terminé : '+valid.length+'/'+total+' paires Forex analysées, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');
+ }catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}
+ finally{btn.disabled=false;analysisBusy=false;if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else if(autoRefreshEnabled&&autoRefreshTimer===null){autoRefreshTimer=scheduleM5(()=>{autoRefreshTimer=null;analyze();});$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}if(autoRefreshEnabled)nextScanAt=nextM5CheckAt();}
+}
 
 const DETECTOR_CANDLE_MS=5*60*1000;
 function renderDetectorTimers(){
@@ -249,16 +314,16 @@ $('export-history')?.addEventListener('click',()=>{
 $('analyze').addEventListener('click',()=>analyze(true));$('clear').addEventListener('click',()=>{history.length=0;render();});
 // Après le premier chargement manuel, réactualiser les données et recalculer les indicateurs toutes les 5 minutes.
 autoRefreshEnabled=true;
-// Le premier scan des 8 instruments démarre automatiquement à l'ouverture du laboratoire.
+// Le premier scan des 7 paires Forex démarre automatiquement à l'ouverture du laboratoire.
 window.addEventListener('load',()=>analyze(),{once:true});
 
 // --- Stratégie MACD + RSI synchronisée avec le détecteur GitHub ---
 const monitorPairs = {
   'EUR/USD':'EURUSD','AUD/USD':'AUDUSD','GBP/USD':'GBPUSD',
-  'USD/JPY':'USDJPY','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD','XAU/USD':'XAUUSD'
+  'USD/JPY':'USDJPY','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD'
 };
 const MONITOR_STATE_KEY='trend-detector-monitor-state-v1';
-function loadMonitorPairs(){try{const saved=JSON.parse(localStorage.getItem(MONITOR_STATE_KEY)||'{}');return saved&&saved.pairs&&typeof saved.pairs==='object'?saved.pairs:{ };}catch(e){return {};}}
+function loadMonitorPairs(){try{const saved=JSON.parse(localStorage.getItem(MONITOR_STATE_KEY)||'{}');const pairs=saved&&saved.pairs&&typeof saved.pairs==='object'?saved.pairs:{};delete pairs['XAU/USD'];return pairs;}catch(e){return {};}}
 function persistMonitorPairs(){try{localStorage.setItem(MONITOR_STATE_KEY,JSON.stringify({pairs:monitorState.pairs}));}catch(e){monitorStatus('Surveillance active · mémoire locale indisponible : les doublons peuvent réapparaître après fermeture.');}}
 const monitorState = {timer:null,active:false,pairs:loadMonitorPairs()};
 function monitorStatus(message){$('monitor-status').textContent=message;}
@@ -294,9 +359,7 @@ async function fetchMonitorTimeframe(symbol,interval,stepMs){
  if(bars.length<60)throw new Error(interval+' : historique insuffisant');
  const stamps=bars.slice(-3).map(x=>new Date(x.time).getTime());
  if(stamps.some(x=>!Number.isFinite(x)))throw new Error(interval+' : horodatage invalide');
- // BiQuote peut omettre un créneau H1 sur XAU/USD. Tolérance limitée à un seul créneau manquant,
- // uniquement sur H1 de l'or ; les bougies restent triées, uniques et la fraîcheur reste contrôlée.
- const maxGap= symbol==='XAUUSD'&&interval==='1h' ? stepMs*2 : stepMs;
+ const maxGap=stepMs;
  const gaps=[stamps[1]-stamps[0],stamps[2]-stamps[1]];
  if(gaps.some(gap=>gap<stepMs||gap>maxGap||gap%stepMs!==0))throw new Error(interval+' : continuité des bougies invalide');
  const closeStamp=stamps[2]+stepMs,age=(Date.now()-closeStamp)/1000;
@@ -441,7 +504,7 @@ async function monitorTick(){
     catch(e){return {label,ok:false,message:e.message};}
   }));
   const errors=results.filter(x=>!x.ok),checked=results.filter(x=>x.ok).length;  const details=errors.map(x=>x.label+' : '+x.message);
-  monitorStatus('Surveillance active · '+checked+'/8 instruments contrôlés · contrôle UTC '+new Date().toISOString()+(details.length?' · Erreurs : '+details.join(' | '):''));
+  monitorStatus('Surveillance active · '+checked+'/7 paires Forex contrôlées · contrôle UTC '+new Date().toISOString()+(details.length?' · Erreurs : '+details.join(' | '):''));
 }
 function scheduleMonitorTick(){
   monitorState.timer=scheduleM5(async()=>{
@@ -528,8 +591,8 @@ else window.addEventListener('load',startLabScans,{once:true});
 const MARKET_WATCH=Object.entries(pairs);
 const MARKET_REFRESH_MS=60*1000;
 let marketLoadedAt=0,marketBusy=false;
-const marketNames={'EUR/USD':'Euro / Dollar','GBP/USD':'Livre / Dollar','USD/JPY':'Dollar / Yen','AUD/USD':'Dollar australien','USD/CHF':'Dollar / Franc suisse','USD/CAD':'Dollar / Dollar canadien','NZD/USD':'Dollar néo-zélandais','XAU/USD':'Or / Dollar'};
-const PAIR_CURRENCIES={'EUR/USD':['EUR','USD'],'GBP/USD':['GBP','USD'],'USD/JPY':['USD','JPY'],'AUD/USD':['AUD','USD'],'USD/CHF':['USD','CHF'],'USD/CAD':['USD','CAD'],'NZD/USD':['NZD','USD'],'XAU/USD':['USD']};
+const marketNames={'EUR/USD':'Euro / Dollar','GBP/USD':'Livre / Dollar','USD/JPY':'Dollar / Yen','AUD/USD':'Dollar australien','USD/CHF':'Dollar / Franc suisse','USD/CAD':'Dollar / Dollar canadien','NZD/USD':'Dollar néo-zélandais',};
+const PAIR_CURRENCIES={'EUR/USD':['EUR','USD'],'GBP/USD':['GBP','USD'],'USD/JPY':['USD','JPY'],'AUD/USD':['AUD','USD'],'USD/CHF':['USD','CHF'],'USD/CAD':['USD','CAD'],'NZD/USD':['NZD','USD']};
 function safeText(tag,cls,value){const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=value==null?'':String(value);return el;}
 function formatMarketPrice(value,pair){return Number.isFinite(Number(value))?price(Number(value),pair):'—';}
 function formatPercent(value){return Number.isFinite(Number(value))?(Number(value)>0?'+':'')+Number(value).toFixed(2)+' %':'—';}
@@ -588,7 +651,7 @@ async function loadMarketVariation(){
   renderMarketSummary(rows);renderMarketRows(rows);
   const available=rows.filter(x=>x.quote&&!x.error&&!x.closed&&!x.stale).length;
   marketLoadedAt=Date.now();
-  const updated=$('market-updated');if(updated)updated.textContent='Source : BiQuote · '+available+'/8 cotations reçues · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Variation masquée si marché fermé ou cotation ancienne.';
+  const updated=$('market-updated');if(updated)updated.textContent='Source : BiQuote · '+available+'/7 cotations reçues · actualisé à '+new Date().toLocaleTimeString('fr-FR',{timeZone:'Indian/Antananarivo'})+' (Madagascar). Variation masquée si marché fermé ou cotation ancienne.';
  }catch(error){const root=$('market-rows');if(root)root.replaceChildren(safeText('tr','','Erreur de chargement : '+error.message));}
  finally{marketBusy=false;if(button)button.disabled=false;}
 }

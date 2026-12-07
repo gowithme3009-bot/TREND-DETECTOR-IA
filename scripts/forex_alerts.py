@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Surveillance de 8 instruments Forex en M5 avec MACD/RSI et notifications ntfy. Aucun ordre n'est envoyé."""
+"""Surveillance de 7 paires Forex en M5 avec MACD/RSI et notifications ntfy. Aucun ordre n'est envoyé."""
 import json
 import math
 import sys
@@ -19,7 +19,6 @@ SYMBOLS = {
     "USDCHF": "USD/CHF",
     "USDCAD": "USD/CAD",
     "NZDUSD": "NZD/USD",
-    "XAUUSD": "XAU/USD",
 }
 API_BASE = "https://biquote.io/api/{symbol}/ohlc?interval=5m&limit=100"
 NTFY_TOPIC = "trend-detector-eurusd-a3719549093ab95ffe114547e230a247"
@@ -54,7 +53,7 @@ PAIR_CURRENCIES = {
     "EURUSD": {"EUR", "USD"}, "GBPUSD": {"GBP", "USD"},
     "USDJPY": {"USD", "JPY"}, "AUDUSD": {"AUD", "USD"},
     "USDCHF": {"USD", "CHF"}, "USDCAD": {"USD", "CAD"},
-    "NZDUSD": {"NZD", "USD"}, "XAUUSD": {"USD"},
+    "NZDUSD": {"NZD", "USD"},
 }
 
 

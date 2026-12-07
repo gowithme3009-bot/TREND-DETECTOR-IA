@@ -36,21 +36,17 @@
 
     <main>
       <section class="dashboard-strip" aria-label="Indicateurs du laboratoire">
-        <article class="stat-card"><span class="stat-icon blue">▥</span><div><small>INSTRUMENTS SURVEILLÉS</small><strong>8</strong><span>7 paires Forex + XAU/USD</span></div></article>
+        <article class="stat-card"><span class="stat-icon blue">▥</span><div><small>INSTRUMENTS SURVEILLÉS</small><strong>7</strong><span>7 paires Forex · sans or</span></div></article>
         <article class="stat-card"><span class="stat-icon green">⌁</span><div><small>ÉTAT DU SCAN</small><strong id="direction">—</strong><span id="signal-note">En attente</span></div></article>
         <article class="stat-card"><span class="stat-icon violet">◷</span><div><small>BOUGIES ANALYSÉES</small><strong id="bars">—</strong><span id="updated">Mise à jour en attente</span></div></article>
-        <article class="stat-card"><span class="stat-icon cyan">↗</span><div><small>DERNIER PRIX</small><strong id="price">—</strong><span id="pair-label">7 paires + XAU/USD</span></div></article>
+        <article class="stat-card"><span class="stat-icon cyan">↗</span><div><small>DERNIER PRIX</small><strong id="price">—</strong><span id="pair-label">7 paires Forex</span></div></article>
       </section>
       
 
-      <section class="macro-safety-alert ui-hidden-section" id="macro-safety-alert" role="status" aria-live="polite"><strong>FILTRE MACROÉCONOMIQUE · IMPACT ÉLEVÉ</strong><span id="macro-safety-message">Chargement des annonces majeures…</span></section>
-      
-      
-
       <section class="panel controls simple-controls">
-        <div><p class="eyebrow">SCAN AUTOMATIQUE</p><h3>Scan M5 · filtre M15/H1 pour la stratégie 1</h3></div>
+        <div><p class="eyebrow">SCAN AUTOMATIQUE</p><h3>Scan M5 · M15 et H1 obligatoires pour la stratégie principale</h3></div>
         <label>Coût estimé (pips)<input id="cost" type="number" min="0" max="10" step="0.1" value="1.2"></label>
-        <button id="analyze">Analyser les 8 instruments <span aria-hidden="true">↗</span></button>
+        <button id="analyze">Analyser les 7 paires Forex <span aria-hidden="true">↗</span></button>
       </section>
       <div id="status" class="statusline main-status" role="status">Scan automatique en cours…</div>
       <div class="scan-tools"><span id="scan-countdown" role="status">Prochain scan : préparation…</span><button id="export-history" class="secondary" type="button">↓ Exporter CSV</button></div>
@@ -62,7 +58,7 @@
 
       <section class="panel market-panel" id="market-variation">
         <div class="section-head">
-          <div><p class="eyebrow">ÉTAT DU MARCHÉ · 8 INSTRUMENTS</p><h3>Variation et cotations</h3></div>
+          <div><p class="eyebrow">ÉTAT DU MARCHÉ · 7 PAIRES FOREX</p><h3>Variation et cotations</h3></div>
           <button id="refresh-market" class="secondary" type="button">↻ Actualiser</button>
         </div>
         <div id="market-summary" class="market-summary" aria-live="polite"><p class="market-note">Chargement des variations…</p></div>
@@ -118,25 +114,11 @@
         <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
       </section>
       <section class="panel alert-panel" id="surveillance">
-        <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Contrôle technique · 8 instruments</h3></div>
+        <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Contrôle technique · 7 paires Forex</h3></div>
         <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
         <p id="monitor-log" class="muted">Le navigateur surveille lorsque cette page reste ouverte. GitHub Actions assure séparément la surveillance cloud et les notifications ntfy, même lorsque le téléphone est éteint. Aucun ordre n'est envoyé.</p>
       </section>
-      <section class="panel calendar-panel ui-hidden-section" id="economic-calendar">
-        <div class="section-head">
-          <div><p class="eyebrow">MACROÉCONOMIE · ÉVÉNEMENTS PLANIFIÉS</p><h3>Calendrier économique</h3><small class="muted">Événements USD, EUR, GBP, JPY, CHF, CAD, AUD et NZD</small></div>
-          <button id="refresh-calendar" class="secondary" type="button">↻ Actualiser</button>
-        </div>
-        <div class="calendar-toolbar">
-          <span class="calendar-zone">Heures affichées : Madagascar (UTC+3)</span>
-          <span class="calendar-high-only">★ Impact élevé uniquement</span>
-          <label class="calendar-toggle"><input type="checkbox" id="calendar-upcoming-only" checked> À venir uniquement</label>
-        </div>
-        <div id="calendar-status" class="statusline" role="status">Chargement du calendrier économique…</div>
-        <section class="macro-advantage" aria-label="Avantage macroéconomique par instrument"><div class="macro-advantage-title"><b>INDICE D’AVANTAGE MACRO · 8 INSTRUMENTS</b><small>Comparaison des surprises économiques publiées</small></div><div id="macro-advantage-list" class="macro-advantage-list"><p class="macro-empty">Calcul en attente du calendrier…</p></div></section>
-        <div id="calendar-events" class="calendar-events" aria-live="polite"><p>Récupération des événements…</p></div>
-        <p class="data-footnote" id="calendar-updated">Source : BiQuote (calendrier agrégé) · Horaires convertis en heure de Madagascar.</p>
-      </section>
+
 
       <div hidden aria-hidden="true">
         <span id="ema"></span><span id="rsi"></span><span id="macd"></span><span id="atr"></span><span id="explanation"></span>
