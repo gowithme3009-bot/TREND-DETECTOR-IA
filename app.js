@@ -72,7 +72,7 @@ function compareDerivWithBiQuote(biquote,deriv,pair){
  if(rows.length<80)throw new Error('Moins de 80 bougies M5 communes et consécutives');
  const b=rows.map(row=>row.biquote),d=rows.map(row=>row.deriv);
  const bi=calc(b),de=calc(d),lastB=b.at(-1),lastD=d.at(-1),idx=b.length-1;
- const pip=pair.includes('JPY')?.01:.0001;
+ const pip=pair.includes('JPY') ? 0.01 : 0.0001;
  const mean=rows.reduce((sum,row)=>sum+Math.abs(row.deriv.close-row.biquote.close)/pip,0)/rows.length;
  const lastClose=Math.abs(lastD.close-lastB.close)/pip;
  const rsiDelta=Math.abs(bi.r[idx]-de.r[idx]);
