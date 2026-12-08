@@ -51,8 +51,8 @@ Le laboratoire web et le moniteur ntfy utilisent les chandeliers publics BiQuote
 
 Deux backtests séparés sont disponibles dans GitHub Actions : workflow **« Backtest descriptif Forex — sur demande et hebdomadaire »**. Il peut être lancé manuellement et s'exécute aussi chaque lundi. Les rapports et l'export historique sont conservés comme artefacts pendant 30 jours.
 
-- Le moteur rejoue les règles actives sur des bougies M5 clôturées, avec les filtres M15/H1 calculés uniquement à partir de bougies déjà clôturées à l'instant du signal.
-- Chaque résultat est mesuré à la clôture de la troisième bougie M5 suivant le signal, selon la même convention que l'historique du laboratoire.
+- Le rapport historique conserve les règles historiques décrites par la version rejouée ; il ne valide pas automatiquement le nouveau moteur Trend Pullback à une bougie.
+- Les anciens rapports à trois bougies restent des références historiques et ne doivent pas être comparés directement aux nouveaux résultats Trend Pullback à une bougie.
 - Le rapport sépare les paires et les stratégies, compte les résultats gagnés/perdus/neutres et mesure le mouvement directionnel brut en pips.
 - Le taux affiché est descriptif et avant spread, commission et glissement. Il ne représente ni une probabilité de gain ni une rentabilité nette.
 - Si moins de 30 signaux sont évalués, le rapport indique explicitement que l'échantillon est insuffisant pour tirer une conclusion statistique.
@@ -99,7 +99,7 @@ GitHub Actions n'est pas un serveur temps réel : le cron de 5 minutes peut êtr
 
 ## Historique enrichi
 - Chaque signal conserve un schéma en chandeliers construit à partir des bougies OHLC M5 réellement reçues et du modèle confirmé (4 ou 5 bougies).
-- Les valeurs RSI(14) bleu et MACD principal rouge sont archivées avec le sens M15/H1/M5 et un score d'alignement multi-unités sur 100. Ce score n'est ni un score de conformité des règles ni une probabilité de gain.
+- Les valeurs RSI(14), MACD, EMA20/EMA50, contexte M15/H1 et modèle de bougies sont archivés lorsqu'ils sont disponibles. Aucun score n'est présenté comme une probabilité de gain.
 - Le résultat du signal actif est évalué à la clôture de la seule bougie M5 immédiatement suivante. Les prédictions en cours et les résultats terminés restent séparés.
-- Le graphique de fiabilité ne mélange que les résultats des deux stratégies actives et masque le taux avant 30 cas gagnés/perdus. Les anciennes entrées restent conservées dans la liste historique, sans être mélangées aux statistiques actuelles.
+- Le graphique de fiabilité ne mélange que les résultats Trend Pullback et masque le taux avant 30 cas gagnés/perdus. Les anciennes entrées restent conservées dans la liste historique, sans être mélangées aux statistiques actuelles.
 - Les schémas sont générés à partir des OHLC archivés ; ils ne sont pas des captures d'écran du terminal MT5.
