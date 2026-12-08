@@ -915,3 +915,17 @@ body[data-theme="light"] .strategy-rules>div{background:#eff9ff}
 
 /* Sections masquées dans l'interface simplifiée : logique de sécurité conservée dans app.js */
 .ui-hidden-section{display:none!important}
+
+
+/* Compteur de progression du scan automatique en pourcentage */
+.scan-progress-panel{margin:4px 12px 8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:rgba(56,189,248,.055)}
+.scan-progress-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:9px;font-size:12px}
+.scan-progress-heading b{color:var(--text)}
+.scan-progress-heading strong{color:var(--cyan);font-variant-numeric:tabular-nums}
+#scan-progress-bar{display:block;width:100%;height:12px;border:0;border-radius:999px;overflow:hidden;background:#263650;accent-color:#38bdf8}
+#scan-progress-bar::-webkit-progress-bar{background:#263650;border-radius:999px}
+#scan-progress-bar::-webkit-progress-value{background:linear-gradient(90deg,#0284c7,#38bdf8);border-radius:999px;transition:width .25s ease}
+#scan-progress-bar::-moz-progress-bar{background:linear-gradient(90deg,#0284c7,#38bdf8);border-radius:999px}
+body[data-theme="light"] .scan-progress-panel{background:#eaf7ff;border-color:#b9def1}
+body[data-theme="light"] #scan-progress-bar,body[data-theme="light"] #scan-progress-bar::-webkit-progress-bar{background:#cde7f5}
+@media(max-width:650px){.scan-progress-panel{margin-left:4px;margin-right:4px}.scan-progress-heading{align-items:flex-start;flex-direction:column;gap:3px}}
