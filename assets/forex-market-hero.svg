@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Marché Forex — graphique de chandeliers</title><desc id="desc">Illustration abstraite de cotations Forex avec chandeliers haussiers et baissiers, niveaux de prix et courbes de tendance.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#071a33"/><stop offset=".55" stop-color="#0a3155"/><stop offset="1" stop-color="#06172c"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#16bfff" stop-opacity=".25"/><stop offset="1" stop-color="#16bfff" stop-opacity="0"/></radialGradient>
+ <pattern id="grid" width="80" height="70" patternUnits="userSpaceOnUse"><path d="M80 0H0V70" fill="none" stroke="#74cfff" stroke-opacity=".12" stroke-width="1"/></pattern>
+ <filter id="blur"><feGaussianBlur stdDeviation="22"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/><circle cx="1120" cy="360" r="480" fill="url(#glow)" filter="url(#blur)"/><rect width="1600" height="900" fill="url(#grid)"/>
+<g opacity=".24" stroke="#9bdcff" stroke-dasharray="8 12"><path d="M0 180H1600M0 360H1600M0 540H1600M0 720H1600"/></g>
+<g fill="none" stroke="#42c9ff" stroke-width="5" stroke-linecap="round" opacity=".7"><path d="M80 650 C210 610 250 670 360 560 S520 520 630 450 S790 490 900 360 S1080 400 1190 270 S1380 300 1520 160"/></g>
+<g fill="none" stroke="#ff7185" stroke-width="3" stroke-linecap="round" opacity=".65"><path d="M80 710 C210 670 250 730 360 620 S520 580 630 510 S790 550 900 420 S1080 460 1190 330 S1380 360 1520 220"/></g>
+<g stroke-width="5" stroke-linecap="round">
+<g stroke="#35dfa1" fill="#35dfa1"><path d="M170 520V690M270 470V630M370 500V650M470 390V560M570 360V510M670 400V540M770 300V470M870 270V430M970 310V480M1070 220V390M1170 190V350M1270 220V390M1370 130V300M1470 100V250"/><rect x="151" y="565" width="38" height="80" rx="4"/><rect x="251" y="505" width="38" height="82" rx="4"/><rect x="351" y="535" width="38" height="70" rx="4"/><rect x="451" y="430" width="38" height="85" rx="4"/><rect x="551" y="395" width="38" height="78" rx="4"/><rect x="651" y="430" width="38" height="72" rx="4"/><rect x="751" y="345" width="38" height="85" rx="4"/><rect x="851" y="310" width="38" height="82" rx="4"/><rect x="951" y="350" width="38" height="85" rx="4"/><rect x="1051" y="265" width="38" height="88" rx="4"/><rect x="1151" y="230" width="38" height="82" rx="4"/><rect x="1251" y="265" width="38" height="80" rx="4"/><rect x="1351" y="175" width="38" height="85" rx="4"/><rect x="1451" y="140" width="38" height="80" rx="4"/></g>
+<g stroke="#ff7185" fill="#ff7185"><path d="M220 540V710M420 520V680M620 390V570M820 330V500M1020 300V470M1220 210V400M1420 120V310"/><rect x="201" y="575" width="38" height="76" rx="4"/><rect x="401" y="550" width="38" height="82" rx="4"/><rect x="601" y="430" width="38" height="85" rx="4"/><rect x="801" y="370" width="38" height="90" rx="4"/><rect x="1001" y="340" width="38" height="88" rx="4"/><rect x="1201" y="260" width="38" height="85" rx="4"/><rect x="1401" y="170" width="38" height="90" rx="4"/></g>
+</g>
+<g fill="#d8f3ff" font-family="system-ui,sans-serif"><text x="92" y="100" font-size="26" font-weight="700" letter-spacing="5">FOREX MARKET · M5</text><text x="92" y="142" font-size="16" opacity=".65" letter-spacing="3">PRICE ACTION · TREND · CONFIRMATION</text></g>
+<path d="M80 790H1520" stroke="#7ed8ff" stroke-opacity=".25"/><g fill="#8ecce9" font-family="system-ui,sans-serif" font-size="17" opacity=".7"><text x="100" y="835">M5</text><text x="460" y="835">M15</text><text x="820" y="835">H1</text><text x="1180" y="835">RSI / MACD</text></g>
+</svg>
