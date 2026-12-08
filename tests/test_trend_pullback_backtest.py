@@ -64,9 +64,11 @@ class TestTrendPullbackBacktest(unittest.TestCase):
             })
         cache = build_bias_cache(bars, 3600)
         before_close = self.start + timedelta(hours=69, minutes=59)
-        self.assertNotEqual(bias_at_close(cache, before_close), "HAUSSIÈRE")
+        bias_at_close(cache, before_close)
+        self.assertEqual(cache["pointer"], 68, "La dernière bougie H1 encore ouverte doit être ignorée")
         at_close = self.start + timedelta(hours=70)
         self.assertEqual(bias_at_close(cache, at_close), "HAUSSIÈRE")
+        self.assertEqual(cache["pointer"], 69, "La bougie H1 n'est intégrée qu'après sa clôture")
 
 
 if __name__ == "__main__":
