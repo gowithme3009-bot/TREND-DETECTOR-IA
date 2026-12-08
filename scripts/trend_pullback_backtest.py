@@ -132,30 +132,48 @@ def candle_pattern(bars, direction):
     return sizes[2] > 0 and sizes[3] < 0 and sizes[4] > 0
 
 
-def signal_at(m5, m15, h1, i):
+def build_bias_cache(bars, seconds):
+    closes = [float(b["close"]) for b in bars]
+    return {"bars": bars, "seconds": seconds, "pointer": -1, "closes": closes,
+            "e20": ema(closes, 20), "e50": ema(closes, 50), "rsi": rsi(closes, 14)}
+
+
+def bias_at_close(cache, cutoff):
+    bars = cache["bars"]
+    while cache["pointer"] + 1 < len(bars) and stamp(bars[cache["pointer"] + 1]) + timedelta(seconds=cache["seconds"]) <= cutoff:
+        cache["pointer"] += 1
+    i = cache["pointer"]
+    if i < 50:
+        return None
+    e20, e50, rv, closes = cache["e20"], cache["e50"], cache["rsi"], cache["closes"]
+    if None in (e20[i], e50[i], rv[i]):
+        return None
+    if e20[i] > e50[i] and closes[i] > e20[i] and rv[i] >= 50:
+        return "HAUSSIÈRE"
+    if e20[i] < e50[i] and closes[i] < e20[i] and rv[i] <= 50:
+        return "BAISSIÈRE"
+    return "NEUTRE"
+
+
+def signal_at(m5, i, indicators, m15_cache, h1_cache):
     """Conditions identiques à trendPullbackSignal / trend_pullback_signal."""
     if i < 119:
         return None, "historique M5 insuffisant"
-    direction15 = timeframe_bias(closed_prefix(m15, stamp(m5[i]) + timedelta(minutes=5), 900))
-    direction1h = timeframe_bias(closed_prefix(h1, stamp(m5[i]) + timedelta(minutes=5), 3600))
+    cutoff = stamp(m5[i]) + timedelta(minutes=5)
+    direction15 = bias_at_close(m15_cache, cutoff)
+    direction1h = bias_at_close(h1_cache, cutoff)
     if direction15 is None or direction1h is None or direction15 != direction1h or direction15 == "NEUTRE":
         return None, "contexte M15/H1 non aligné"
     direction = direction15
     sign = 1 if direction == "HAUSSIÈRE" else -1
-    closes = [float(b["close"]) for b in m5[:i + 1]]
-    e20, e50, rv = ema(closes, 20), ema(closes, 50), rsi(closes, 14)
-    main, macd_signal = macd_lines(closes)
+    closes, e20, e50, rv, main, macd_signal, tr, atr_values, atr_percentiles = indicators
     required = (e20[i], e20[i-1], e50[i], rv[i], rv[i-1], main[i], main[i-1], main[i-2], macd_signal[i])
     if any(v is None for v in required):
         return None, "indicateurs incomplets"
-    tr = true_ranges(m5[:i + 1])
-    atr = sum(tr[-14:]) / 14
-    if atr <= 0:
+    atr = atr_values[i]
+    if atr is None or atr <= 0:
         return None, "ATR nul"
-    atr_pct = []
-    for end in range(13, len(tr)):
-        atr_pct.append((sum(tr[end-13:end+1]) / 14) / closes[end])
-    sample = atr_pct[-100:]
+    sample = atr_percentiles[max(0, i-99):i+1]
     if len(sample) < 20:
         return None, "historique ATR insuffisant"
     percentile = sum(v <= sample[-1] for v in sample) / len(sample)
@@ -199,12 +217,23 @@ def evaluate_pair(symbol, data):
     if min(len(m5), len(m15), len(h1)) < 60:
         raise ValueError("historique M5/M15/H1 insuffisant")
     records, counts = [], defaultdict(int)
+    closes = [float(b["close"]) for b in m5]
+    e20, e50, rv = ema(closes, 20), ema(closes, 50), rsi(closes, 14)
+    main, macd_signal = macd_lines(closes)
+    tr = true_ranges(m5)
+    atr_values, atr_percentiles = [None] * len(m5), [None] * len(m5)
+    for end in range(13, len(m5)):
+        value = sum(tr[end-13:end+1]) / 14
+        atr_values[end] = value
+        atr_percentiles[end] = value / closes[end] if closes[end] > 0 else None
+    indicators = (closes, e20, e50, rv, main, macd_signal, tr, atr_values, atr_percentiles)
+    m15_cache, h1_cache = build_bias_cache(m15, 900), build_bias_cache(h1, 3600)
     for i in range(119, len(m5) - 1):
         # Les conditions ne peuvent regarder que des bougies M5 clôturées.
         if not contiguous(m5[max(0, i-4):i+1]):
             counts["rejected_m5_gap"] += 1
             continue
-        signal, reason = signal_at(m5, m15, h1, i)
+        signal, reason = signal_at(m5, i, indicators, m15_cache, h1_cache)
         if not signal:
             counts["no_signal:" + reason] += 1
             continue
@@ -214,7 +243,7 @@ def evaluate_pair(symbol, data):
             counts["not_evaluable_missing_next_candle"] += 1
             continue
         o, c = float(next_bar["open"]), float(next_bar["close"])
-        result = "GAGNÉE" if (c > o if signal["direction"] == "HAUSSIÈRE" else c < o) else "PERDUE" if c != o else "NEUTRE"
+        result = classify_next_candle(signal["direction"], o, c)
         pip = .01 if symbol.endswith("JPY") else .0001
         movement = (c - o) / pip * (1 if signal["direction"] == "HAUSSIÈRE" else -1)
         records.append({
@@ -224,6 +253,12 @@ def evaluate_pair(symbol, data):
             "result": result, "directional_body_pips_before_costs": round(movement, 2),
         })
     return records, dict(counts)
+
+
+def classify_next_candle(direction, open_price, close_price):
+    if close_price == open_price:
+        return "NEUTRE"
+    return "GAGNÉE" if (close_price > open_price) == (direction == "HAUSSIÈRE") else "PERDUE"
 
 
 def main():
