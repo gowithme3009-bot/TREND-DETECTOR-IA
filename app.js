@@ -17,6 +17,72 @@ function isValidMarketBarGap(previousStamp,currentStamp,stepMs){
  return gap===stepMs||(gap>stepMs&&isForexWeekendSessionGap(previousStamp,currentStamp,stepMs));
 }
 function validateRecentM5Continuity(bars,count=3){if(!Array.isArray(bars)||bars.length<count)throw new Error('Historique M5 insuffisant pour contrôler la continuité');const stamps=bars.slice(-count).map(x=>new Date(x.time).getTime());if(stamps.some(x=>!Number.isFinite(x)))throw new Error('Horodatage M5 invalide');for(let i=1;i<stamps.length;i++)if(!isValidMarketBarGap(stamps[i-1],stamps[i],300000))throw new Error('Bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation');return stamps;}
+let derivRequestSequence=0;
+async function fetchDerivM5Candles(code){
+ const ws=new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');
+ const pending=new Map();
+ let opened=false;
+ const timeout=(promise,ms,label)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label)),ms))]);
+ try{
+  await timeout(new Promise((resolve,reject)=>{
+   ws.addEventListener('open',()=>{opened=true;resolve();},{once:true});
+   ws.addEventListener('error',()=>reject(new Error('Connexion Deriv impossible')),{once:true});
+  }),12000,'Connexion Deriv dépassée');
+  ws.addEventListener('message',event=>{
+   let data;try{data=JSON.parse(event.data);}catch{return;}
+   const waiter=pending.get(data.req_id);if(!waiter)return;
+   pending.delete(data.req_id);clearTimeout(waiter.timer);
+   if(data.error)waiter.reject(new Error(data.error.message||'Erreur Deriv'));
+   else if(data.msg_type!==waiter.expected)waiter.reject(new Error('Réponse Deriv inattendue : '+data.msg_type));
+   else waiter.resolve(data);
+  });
+  const request=(payload,expected,ms=15000)=>new Promise((resolve,reject)=>{
+   const req_id=++derivRequestSequence;
+   const timer=setTimeout(()=>{pending.delete(req_id);reject(new Error('Délai Deriv dépassé : '+expected));},ms);
+   pending.set(req_id,{resolve,reject,expected,timer});
+   ws.send(JSON.stringify({...payload,req_id}));
+  });
+  const active=await request({active_symbols:'brief'},'active_symbols');
+  const symbols=active.active_symbols||[];
+  const found=symbols.find(item=>String(item.underlying_symbol||item.symbol||'').toUpperCase()==='FRX'+code)
+   ||symbols.find(item=>String(item.underlying_symbol_name||item.display_name||'').toUpperCase().replace(/[^A-Z]/g,'')===code);
+  if(!found)throw new Error('Paire absente des symboles Deriv');
+  const symbol=found.underlying_symbol||found.symbol;
+  const response=await request({ticks_history:symbol,count:500,end:'latest',style:'candles',granularity:300},'candles');
+  const now=Date.now();
+  const raw=(response.candles||[]).filter(c=>Number.isFinite(Number(c.epoch))&&[c.open,c.high,c.low,c.close].every(v=>Number.isFinite(Number(v)))&&Number(c.high)>=Math.max(Number(c.open),Number(c.close))&&Number(c.low)<=Math.min(Number(c.open),Number(c.close))&&Number(c.epoch)+300<=Math.floor(now/1000))
+   .map(c=>({openTime:new Date(Number(c.epoch)*1000).toISOString(),open:Number(c.open),high:Number(c.high),low:Number(c.low),close:Number(c.close),isOpen:false}));
+  const bars=prepareClosedOHLCBars(raw);
+  if(bars.length<230)throw new Error('Historique Deriv M5 insuffisant');
+  validateRecentM5Continuity(bars,5);
+  const closeTime=Date.parse(bars.at(-1).time)+300000;
+  if(now-closeTime>900000||closeTime-now>120000)throw new Error('Dernière clôture Deriv M5 trop ancienne ou future');
+  return bars;
+ }finally{
+  for(const item of pending.values()){clearTimeout(item.timer);item.reject(new Error('Connexion Deriv fermée'));}
+  pending.clear();
+  if(opened||ws.readyState===WebSocket.CONNECTING)try{ws.close();}catch{}
+ }
+}
+function compareDerivWithBiQuote(biquote,deriv,pair){
+ const byTime=new Map(deriv.map(bar=>[Date.parse(bar.time),bar]));
+ const aligned=biquote.map(bar=>({epoch:Date.parse(bar.time),biquote:bar,deriv:byTime.get(Date.parse(bar.time))})).filter(row=>row.deriv);
+ let start=0;for(let i=1;i<aligned.length;i++)if(aligned[i].epoch-aligned[i-1].epoch!==300000)start=i;
+ const rows=aligned.slice(start);
+ if(rows.length<80)throw new Error('Moins de 80 bougies M5 communes et consécutives');
+ const b=rows.map(row=>row.biquote),d=rows.map(row=>row.deriv);
+ const bi=calc(b),de=calc(d),lastB=b.at(-1),lastD=d.at(-1),idx=b.length-1;
+ const pip=pair.includes('JPY') ? 0.01 : 0.0001;
+ const mean=rows.reduce((sum,row)=>sum+Math.abs(row.deriv.close-row.biquote.close)/pip,0)/rows.length;
+ const lastClose=Math.abs(lastD.close-lastB.close)/pip;
+ const rsiDelta=Math.abs(bi.r[idx]-de.r[idx]);
+ const macdDelta=Math.abs(bi.line[idx]-de.line[idx]);
+ return {bars:rows.length,closeTime:new Date(Date.parse(lastB.time)+300000).toISOString(),rsiDelta,macdDelta,meanClosePips:mean,lastClosePips:lastClose};
+}
+async function fetchDerivComparison(code,pair,biquote){
+ const bars=await fetchDerivM5Candles(code);
+ return compareDerivWithBiQuote(biquote,bars,pair);
+}
 function parseOHLCOpenTime(value){if(typeof value!=='string'||!/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(value))return null;const stamp=Date.parse(value);return Number.isFinite(stamp)?stamp:null;}
 function isValidOHLCBar(q){if(!q||parseOHLCOpenTime(q.openTime)===null)return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
 function prepareClosedOHLCBars(raw){
@@ -75,11 +141,11 @@ async function analyze(manual=false){
     if(h1Result.status==='fulfilled'){try{h1=timeframeBias(h1Result.value);}catch(e){higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+e.message;}}else higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+h1Result.reason.message;
     const higherBull=!higherFrameError&&m15.direction==='HAUSSIÈRE'&&h1.direction==='HAUSSIÈRE';
     const higherBear=!higherFrameError&&m15.direction==='BAISSIÈRE'&&h1.direction==='BAISSIÈRE';
-    const x=calc(b),i=b.length-1,last=b[i],signal=trendPullbackSignal(b,m15Result.status==='fulfilled'?m15Result.value:[],h1Result.status==='fulfilled'?h1Result.value:[]);
+    const derivResult=await Promise.allSettled([fetchDerivComparison(symbol,pair,b)]);const derivCheck=derivResult[0].status==='fulfilled'?derivResult[0].value:null;const derivCheckError=derivResult[0].status==='rejected'?derivResult[0].reason.message:'';const x=calc(b),i=b.length-1,last=b[i],signal=trendPullbackSignal(b,m15Result.status==='fulfilled'?m15Result.value:[],h1Result.status==='fulfilled'?h1Result.value:[]);
     const s=signal.direction==='HAUSSIÈRE'?1:signal.direction==='BAISSIÈRE'?-1:0;
     const labels=signal.direction?['TREND PULLBACK · repli EMA20 puis reprise · RSI/MACD confirmés · modèle '+signal.modelBars+' bougies · une seule bougie suivante']:[];
     const rules={},quality=null,conflict=false;
-    return {pair,b,x,i,last,rules,s,labels,filterNote:signal.reason,m15,h1,higherFrameError,quality,conflict,signal,error:null};
+    return {pair,b,x,i,last,rules,s,labels,filterNote:signal.reason,m15,h1,higherFrameError,quality,conflict,signal,derivCheck,derivCheckError,error:null};
    }catch(e){return {pair,error:e.message};}
    finally{completedPairs++;$('status').textContent='Analyse des '+total+' paires Forex · '+completedPairs+'/'+total+' terminée(s)…';}
   }));
@@ -93,10 +159,10 @@ async function analyze(manual=false){
    const qualityText=x.error?'Contrôle impossible':x.conflict?'Conditions haussières et baissières contradictoires · signal refusé':hasSignal?'Trend Pullback confirmé · prochaine bougie M5 uniquement':'Clôture M5 confirmée · '+(x.signal?.reason||'aucune condition complète');
    const diagnostic=!x.error?(x.signal?.reason||'Aucune condition complète'):'';
    const extra=!x.error?(x.labels.length?'':' · '+diagnostic):'';
-   return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):extra))+'</div><small class="detection-quality">'+qualityText+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+'</small></article>';
+   return '<article class="detection-row '+cls+'"><div class="detection-top"><b>'+x.pair+'</b><strong>'+status+'</strong></div><div class="detection-detail">'+(x.error?x.error:'RSI '+rsiValue+(x.labels.length?' · '+x.labels.join(' ; '):extra))+'</div><small class="detection-quality">'+qualityText+(!x.error?' · clôture UTC '+candleCloseUtc+' · clôturée il y a '+candleAge+' min':'')+(hasSignal?' · Sens '+(x.s===1?'haussier':x.s===-1?'baissier':'mixte'):' · Pas de signal confirmé')+(x.derivCheck?' · Contrôle Deriv : '+x.derivCheck.bars+' bougies communes · Δ RSI '+x.derivCheck.rsiDelta.toFixed(2)+' · Δ MACD '+x.derivCheck.macdDelta.toFixed(8)+' · clôture moyenne '+x.derivCheck.meanClosePips.toFixed(2)+' pip · dernière clôture '+x.derivCheck.lastClosePips.toFixed(2)+' pip':x.derivCheckError?' · Contrôle Deriv indisponible : '+x.derivCheckError:'')+'</small></article>';
   }).join('');
   renderDetectorTimers();$('bars').textContent=valid.length+'/'+total;$('updated').textContent='Scan UTC : '+new Date().toISOString().slice(11,19);
-  $('source').textContent='Source : BiQuote · M5 · horodatages UTC';$('pair-label').textContent=signals.length+' paire(s) avec condition détectée(s)';
+  $('source').textContent='Source d’analyse : BiQuote · M5 UTC | Contrôle indépendant : Deriv public';$('pair-label').textContent=signals.length+' paire(s) avec condition détectée(s)';
   $('signal-note').textContent=signals.length?signals.length+' signal(aux) technique(s) détecté(s)':'Aucun Trend Pullback confirmé';
   $('direction').textContent=signals.length?(signals.length===1?(signals[0].s===1?'HAUSSIÈRE':signals[0].s===-1?'BAISSIÈRE':'MIXTE'):'VOIR LES RÉSULTATS'):'NEUTRE';
   $('direction').style.color=signals.some(x=>x.s===1)?'var(--green)':signals.some(x=>x.s===-1)?'var(--red)':'var(--amber)';
