@@ -143,7 +143,7 @@ def bias_at_close(cache, cutoff):
     while cache["pointer"] + 1 < len(bars) and stamp(bars[cache["pointer"] + 1]) + timedelta(seconds=cache["seconds"]) <= cutoff:
         cache["pointer"] += 1
     i = cache["pointer"]
-    if i < 50:
+    if i < 50 or not contiguous(bars[max(0, i-2):i+1], cache["seconds"]):
         return None
     e20, e50, rv, closes = cache["e20"], cache["e50"], cache["rsi"], cache["closes"]
     if None in (e20[i], e50[i], rv[i]):
