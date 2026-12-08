@@ -809,6 +809,31 @@ def inspect_pair(symbol, label, state):
         print(label + " : contexte M15/H1 indisponible ; aucun signal Trend Pullback ne sera créé.", file=sys.stderr)
     state.setdefault("sent_signal_keys", [])
     sent_keys = set(state["sent_signal_keys"])
+
+    # Les règles RSI/MACD secondaires doivent être exécutées par le moniteur,
+    # pas seulement calculées par detect_conditions() pour les tests.
+    conditions = detect_conditions(macd, values_rsi, macd_signal, bars)
+    for rule_key, rule_direction, _strategy_key, rule_label in active_signal_rules(conditions):
+        rule_signal_key = "|".join(("rsi_macd", rule_key, rule_direction, str(bar_time)))
+        if rule_signal_key in sent_keys:
+            continue
+        rule_message = (
+            label + " — " + rule_direction + "\\n"
+            + rule_label + "\\n"
+            + "RSI(14) : " + current_rsi + " · MACD parallèle confirmé\\n"
+            + "Modèle de bougies validé sur bougies M5 clôturées\\n"
+            + "Prévision : direction de la prochaine bougie M5 uniquement\\n"
+            + "Clôture de confirmation UTC : " + str(bar_time) + "\\n"
+            + "Surveillance technique uniquement. Aucun ordre envoyé."
+        )
+        send_ntfy(
+            label + " — " + rule_direction + " — " + rule_label,
+            rule_message,
+            tags="chart_with_upwards_trend,warning" if rule_direction == "HAUSSIÈRE" else "chart_with_downwards_trend,warning",
+        )
+        sent_keys.add(rule_signal_key)
+        print(label + " : signal RSI/MACD " + rule_key + " " + rule_direction + " envoyé.")
+
     candidate = trend_pullback_signal(bars, higher_frames_agree_bull, higher_frames_agree_bear)
     if candidate:
         direction = candidate["direction"]
