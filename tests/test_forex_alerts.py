@@ -15,7 +15,7 @@ class TestTrendPullbackMacdLinesParallel(unittest.TestCase):
         self.assertTrue(macd_lines_parallel([1.4, 1.2, 1.0], [0.9, 0.7, 0.5], "BAISSIÈRE"))
 
     def test_crossing_macd_lines_are_rejected(self):
-        self.assertFalse(macd_lines_parallel([1.0, 1.2, 1.4], [1.1, 1.3, 1.5], "HAUSSIÈRE"))
+        self.assertFalse(macd_lines_parallel([1.0, 1.2, 1.4], [1.1, 1.19, 1.3], "HAUSSIÈRE"))
 
     def test_diverging_macd_lines_are_rejected(self):
         self.assertFalse(macd_lines_parallel([1.0, 1.3, 1.8], [0.5, 0.6, 0.7], "HAUSSIÈRE"))
