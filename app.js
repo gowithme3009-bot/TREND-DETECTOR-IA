@@ -136,8 +136,7 @@ function runDueAutoRefresh(){
 }
 function ensureAutoRefreshScheduled(){
  if(!autoRefreshEnabled||isForexWeekend())return;
- if(analysisBusy)return;
- if(autoRefreshPending){autoRefreshPending=false;analyze();return;}
+ if(autoRefreshPending&&!analysisBusy){autoRefreshPending=false;analyze();return;}
  // Répare aussi un état incohérent : poignée de minuteur présente mais échéance perdue.
  if(autoRefreshTimer!==null&&nextScanAt===0){
   if(typeof autoRefreshTimer==='function')autoRefreshTimer();
@@ -160,8 +159,8 @@ function updateScanCountdown(){
  const showState=(message,time='--:--',percent=0)=>{el.textContent=message;if(clock)clock.textContent=time;if(fill)fill.style.width=Math.max(0,Math.min(100,percent))+'%';};
  if(isForexWeekend()){showState('Pause week-end · reprise automatique à la réouverture','PAUSE',0);return;}
  if(!navigator.onLine){showState('Connexion réseau indisponible','HORS LIGNE',0);return;}
- if(analysisBusy){const total=Math.max(1,currentScanProgress.total||Object.keys(pairs).length),done=Math.max(0,Math.min(total,currentScanProgress.done||0)),percent=Math.round(done/total*100);showState('Analyse automatique en cours · '+done+'/'+total+' paires · '+percent+' %',String(done).padStart(2,'0')+'/'+String(total).padStart(2,'0'),percent);return;}
  ensureAutoRefreshScheduled();
+ if(autoRefreshPending&&analysisBusy){showState('Cycle M5 en attente de la fin de l’analyse','EN ATTENTE',0);return;}
  if(!nextScanAt){showState('Réparation du programmateur automatique…','--:--',0);return;}
  const remainingMs=Math.max(0,nextScanAt-Date.now()),left=Math.ceil(remainingMs/1000);
  const minutes=Math.floor(left/60),seconds=left%60;
