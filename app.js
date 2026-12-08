@@ -183,6 +183,7 @@ async function analyze(manual=false){
  analysisBusy=true;
  let completedPairs=0;
  const total=Object.keys(pairs).length;
+ updateScanProgress(0,total);
  
  $('status').textContent='Analyse des '+total+' paires Forex M5…';
  try{
