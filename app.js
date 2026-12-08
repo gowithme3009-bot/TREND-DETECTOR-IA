@@ -171,6 +171,12 @@ function ema(v,n){let o=Array(v.length).fill(null);if(v.length<n)return o;let p=
 function rsi(v,n=14){let o=Array(v.length).fill(null),g=0,l=0;if(v.length<=n)return o;for(let i=1;i<=n;i++){let d=v[i]-v[i-1];g+=Math.max(d,0);l+=Math.max(-d,0);}g/=n;l/=n;o[n]=l===0?100:100-100/(1+g/l);for(let i=n+1;i<v.length;i++){let d=v[i]-v[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;o[i]=l===0?100:100-100/(1+g/l);}return o;}
 function calc(b){const c=b.map(x=>x.close),r=rsi(c),m12=ema(c,12),m26=ema(c,26),line=c.map((_,i)=>m12[i]===null||m26[i]===null?null:m12[i]-m26[i]),first=line.findIndex(x=>x!==null),sigPart=ema(line.slice(first).map(Number),9),sig=Array(c.length).fill(null);sigPart.forEach((v,j)=>sig[first+j]=v);return {r,line,sig};}
 function price(v,p){return Number(v).toFixed(p.includes('JPY')?3:5);}
+function updateScanProgress(done,total,state='Analyse automatique en cours'){
+ const bar=$('scan-progress-bar'),label=$('scan-progress-label');if(!bar||!label)return;
+ const percent=total?Math.max(0,Math.min(100,Math.round(done/total*100))):0;
+ bar.value=percent;bar.setAttribute('aria-valuenow',String(percent));
+ label.textContent=state+' · '+percent+' % · '+done+'/'+total+' paires';
+}
 async function analyze(manual=false){
  if(isForexWeekend()){$('status').textContent=WEEKEND_PAUSE_MESSAGE;$('scan-countdown').textContent='Pause week-end · aucune analyse ni requête de marché';return;}
  if(analysisBusy){if(manual){manualScanQueued=true;$('status').textContent='Analyse en cours · nouvelle analyse complète demandée, elle démarrera juste après.';}return;}
@@ -203,7 +209,7 @@ async function analyze(manual=false){
     const rules={},quality=null,conflict=false;
     return {pair,b,x,i,last,rules,s,labels,filterNote:signal.reason,m15,h1,higherFrameError,quality,conflict,signal,derivCheck,derivCheckError,error:null};
    }catch(e){return {pair,error:e.message};}
-   finally{completedPairs++;$('status').textContent='Analyse des '+total+' paires Forex · '+completedPairs+'/'+total+' terminée(s)…';}
+   finally{completedPairs++;updateScanProgress(completedPairs,total);$('status').textContent='Analyse des '+total+' paires Forex · '+completedPairs+'/'+total+' terminée(s)…';}
   }));
   const valid=scans.filter(x=>!x.error),signals=valid.filter(x=>x.labels.length),errors=scans.filter(x=>x.error);
   $('auto-results').innerHTML=scans.map(x=>{
@@ -227,7 +233,7 @@ async function analyze(manual=false){
   if(errors.length===total)throw Error('Aucune paire Forex n’a pu être analysée.');
   $('status').textContent='Scan terminé : '+valid.length+'/'+total+' paires Forex analysées, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');
  }catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}
- finally{btn.disabled=false;analysisBusy=false;if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}}
+ finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}}
 }
 
 const DETECTOR_CANDLE_MS=5*60*1000;
