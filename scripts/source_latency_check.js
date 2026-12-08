@@ -2,8 +2,9 @@
 'use strict';
 
 // Mesure expérimentale du délai OBSERVÉ de publication des bougies M5.
-// Le délai inclut la cadence de sondage et le temps réseau/API : ce n'est
-// pas une mesure interne des serveurs des fournisseurs.
+// Chaque cycle interroge BiQuote et Deriv en parallèle. Le délai inclut
+// la cadence de sondage et le temps réseau/API : ce n'est pas une mesure
+// interne des serveurs des fournisseurs.
 const PAIRS = [
   ['EUR/USD', 'EURUSD'], ['GBP/USD', 'GBPUSD'], ['USD/JPY', 'USDJPY'],
   ['AUD/USD', 'AUDUSD'], ['USD/CHF', 'USDCHF'], ['USD/CAD', 'USDCAD'],
@@ -68,12 +69,13 @@ async function fetchBiQuote(code, targetOpen) {
     headers: { 'cache-control': 'no-cache' },
     signal: AbortSignal.timeout(8000)
   });
+  const observedAt = Date.now();
   if (!response.ok) throw new Error('BiQuote HTTP ' + response.status);
   const payload = await response.json();
   const bar = (payload.bars || []).find(item =>
     item && item.isOpen === false && Date.parse(item.openTime) === targetOpen
   );
-  return bar ? { observedAt: Date.now(), candleOpen: Date.parse(bar.openTime) } : null;
+  return bar ? { observedAt, candleOpen: Date.parse(bar.openTime) } : null;
 }
 
 async function fetchDeriv(request, symbol, targetOpen) {
@@ -81,11 +83,12 @@ async function fetchDeriv(request, symbol, targetOpen) {
     ticks_history: symbol, count: 3, end: 'latest',
     style: 'candles', granularity: STEP
   });
+  const observedAt = Date.now();
   const candle = (response.candles || []).find(item =>
     Number(item.epoch) * 1000 === targetOpen &&
-    Number(item.epoch) + STEP <= Math.floor(Date.now() / 1000)
+    Number(item.epoch) + STEP <= Math.floor(observedAt / 1000)
   );
-  return candle ? { observedAt: Date.now(), candleOpen: Number(candle.epoch) * 1000 } : null;
+  return candle ? { observedAt, candleOpen: Number(candle.epoch) * 1000 } : null;
 }
 
 (async () => {
@@ -110,31 +113,44 @@ async function fetchDeriv(request, symbol, targetOpen) {
     const observations = new Map();
     const errors = new Map();
     const deadline = Date.now() + WINDOW_MS;
+    let pollCount = 0;
+
     while (Date.now() < deadline && observations.size < PAIRS.length * 2) {
+      const cycleStartedAt = Date.now();
+      pollCount++;
       const jobs = PAIRS.map(async ([pair, code]) => {
         const keyB = pair + '|BiQuote';
         const keyD = pair + '|Deriv';
+        const tasks = [];
+
         if (!observations.has(keyB)) {
-          try {
-            const result = await fetchBiQuote(code, targetOpen);
-            if (result) observations.set(keyB, result);
-          } catch (error) { errors.set(keyB, error.message); }
+          tasks.push(fetchBiQuote(code, targetOpen).then(result => {
+            if (result && !observations.has(keyB)) observations.set(keyB, result);
+          }).catch(error => errors.set(keyB, error.message)));
         }
+
         if (!observations.has(keyD)) {
           const symbol = mapped.get(pair);
-          if (!symbol) errors.set(keyD, 'Symbole Deriv introuvable');
-          else {
-            try {
-              const result = await fetchDeriv(request, symbol, targetOpen);
-              if (result) observations.set(keyD, result);
-            } catch (error) { errors.set(keyD, error.message); }
+          if (!symbol) {
+            errors.set(keyD, 'Symbole Deriv introuvable');
+          } else {
+            tasks.push(fetchDeriv(request, symbol, targetOpen).then(result => {
+              if (result && !observations.has(keyD)) observations.set(keyD, result);
+            }).catch(error => errors.set(keyD, error.message)));
           }
         }
+
+        await Promise.all(tasks);
       });
+
       await Promise.all(jobs);
-      if (observations.size < PAIRS.length * 2 && Date.now() < deadline) await sleep(POLL_MS);
+      const remaining = POLL_MS - (Date.now() - cycleStartedAt);
+      if (observations.size < PAIRS.length * 2 && Date.now() < deadline && remaining > 0) {
+        await sleep(remaining);
+      }
     }
 
+    console.log('Cycles de sondage : ' + pollCount + ' ; cadence cible : ' + (POLL_MS / 1000) + ' s ; interrogation parallèle des deux sources.');
     console.log('Paire | BiQuote observé (s après clôture) | Deriv public observé (s) | Écart BiQuote-Deriv (s) | État');
     const deltas = [];
     for (const [pair] of PAIRS) {
@@ -159,7 +175,7 @@ async function fetchDeriv(request, symbol, targetOpen) {
     } else {
       console.log('Comparaison impossible : les deux sources n’ont pas confirmé la même bougie dans la fenêtre.');
     }
-    console.log('Limite : mesure observée côté GitHub, sondage toutes les 2 s ; réseau, API et planification influencent le résultat. Deriv public n’est pas garanti identique au flux MT5 du terminal.');
+    console.log('Limite : mesure observée côté GitHub, sondage cible toutes les 2 s ; réseau, API et planification influencent le résultat. Les deux requêtes sont lancées en parallèle pour limiter le biais d’ordre. Deriv public n’est pas garanti identique au flux MT5 du terminal.');
   } finally {
     if (ws) try { ws.close(); } catch {}
   }
