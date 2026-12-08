@@ -163,6 +163,10 @@ function ensureAutoRefreshScheduled(){
   setTimeout(()=>{if(!analysisBusy&&!isForexWeekend())analyze();else if(analysisBusy)autoRefreshPending=true;},0);
   return;
  }
+ if(autoRefreshTimer!==null&&nextScanAt===0){
+  if(typeof autoRefreshTimer==='function')autoRefreshTimer();
+  autoRefreshTimer=null;
+ }
  if(nextScanAt>0&&Date.now()>=nextScanAt){runDueAutoRefresh();return;}
  if(autoRefreshTimer!==null)return;
  if(!nextScanAt)nextScanAt=nextM5CheckAt();
