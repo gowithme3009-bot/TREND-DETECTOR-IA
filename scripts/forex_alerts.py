@@ -698,7 +698,7 @@ def trend_pullback_signal(bars, higher_bull, higher_bear):
     percentile = sum(value <= sample[-1] for value in sample) / len(sample)
     if percentile < 0.10 or percentile > 0.90:
         return None
-    if sign * (e20[i]-e50[i]) <= 0 or sign * (e20[i]-e20[i-3]) <= 0:
+    if sign * (e20[i]-e50[i]) <= 0:
         return None
     pullback = any(
         bar["low"] <= e20[i-4+j] + atr*0.25 if sign > 0
