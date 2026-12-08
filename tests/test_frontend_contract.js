@@ -84,3 +84,8 @@ assert.deepEqual(
   [Date.parse('2026-12-04T21:50:00Z'), fridayClose, sundayOpen],
   'Le contrôle M5 doit conserver les horodatages UTC exacts'
 );
+
+assert.match(app,/fetchDerivM5Candles/,'Le contrôle public Deriv doit être intégré au laboratoire');
+assert.match(app,/ticks_history:symbol,count:500,end:'latest',style:'candles',granularity:300/,'Le contrôle Deriv doit demander des bougies M5 historiques');
+assert.match(app,/compareDerivWithBiQuote/,'Le contrôle Deriv doit comparer les mêmes horodatages M5');
+assert.match(app,/Contrôle Deriv/,'Le résultat du contrôle Deriv doit être visible dans le laboratoire');
