@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "deriv-test.html"
+      - "app.js"
       - ".github/workflows/deriv-public-check.yml"
 
 permissions:
@@ -112,7 +113,7 @@ jobs:
           function compareAlignedCandles(aligned, code) {
             const continuous = latestContinuousOverlap(aligned);
             if (continuous.length < 80) {
-              throw new Error("seulement " + continuous.length + " bougies communes consécutives (100 requises)");
+              throw new Error("seulement " + continuous.length + " bougies communes consécutives (80 requises)");
             }
             const derivCloses = continuous.map(row => Number(row.deriv.close));
             const biquoteCloses = continuous.map(row => Number(row.biquote.close));
