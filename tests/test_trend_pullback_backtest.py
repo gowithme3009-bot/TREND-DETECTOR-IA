@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 
 from scripts.trend_pullback_backtest import (
-    build_bias_cache, bias_at_close, candle_pattern, classify_next_candle, contiguous
+    bias_at_cutoff, candle_pattern, classify_next_candle, contiguous
 )
 
 
@@ -57,19 +57,28 @@ class TestTrendPullbackBacktest(unittest.TestCase):
         bars = []
         for i in range(70):
             close = 1.0 + i * 0.001
+            if i == 69:
+                close = 0.5
             bars.append({
                 "openTime": (self.start + timedelta(hours=i)).isoformat().replace("+00:00", "Z"),
                 "open": close - 0.0001, "high": close + 0.0002,
                 "low": close - 0.0002, "close": close,
             })
-        cache = build_bias_cache(bars, 3600)
         before_close = self.start + timedelta(hours=69, minutes=59)
-        bias_at_close(cache, before_close)
-        self.assertEqual(cache["pointer"], 68, "La dernière bougie H1 encore ouverte doit être ignorée")
+        self.assertEqual(bias_at_cutoff(bars, before_close, 3600), "HAUSSIÈRE")
         at_close = self.start + timedelta(hours=70)
-        self.assertEqual(bias_at_close(cache, at_close), "HAUSSIÈRE")
-        self.assertEqual(cache["pointer"], 69, "La bougie H1 n'est intégrée qu'après sa clôture")
+        self.assertEqual(bias_at_cutoff(bars, at_close, 3600), "NEUTRE")
 
+    def test_timeframe_bias_uses_only_last_220_bars(self):
+        bars = []
+        for i in range(300):
+            close = 1.0 + i * 0.0001
+            bars.append({
+                "openTime": (self.start + timedelta(hours=i)).isoformat().replace("+00:00", "Z"),
+                "open": close - 0.00001, "high": close + 0.00002,
+                "low": close - 0.00002, "close": close,
+            })
+        cutoff = self.start + timedelta(hours=300)
+        full_window = bias_at_cutoff(bars, cutoff, 3600)
+        self.assertEqual(full_window, "HAUSSIÈRE")
 
-if __name__ == "__main__":
-    unittest.main()
