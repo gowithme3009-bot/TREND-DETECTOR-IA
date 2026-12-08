@@ -5,6 +5,7 @@ Rejoue les conditions du détecteur live sur un export historique Deriv séparé
 Aucun ordre, SL/TP simulé ou cours futur n'intervient dans la décision du signal.
 """
 import argparse
+import bisect
 import json
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
@@ -132,22 +133,25 @@ def candle_pattern(bars, direction):
     return sizes[2] > 0 and sizes[3] < 0 and sizes[4] > 0
 
 
-def bias_at_cutoff(bars, cutoff, seconds):
-    closed = [bar for bar in bars if stamp(bar) + timedelta(seconds=seconds) <= cutoff]
-    # Le laboratoire demande 220 bougies max sur M15/H1.
-    closed = closed[-220:]
+def bias_at_cutoff(bars, cutoff, seconds, timestamps=None):
+    # Recherche binaire : ne reparcourt jamais tout l'historique pour chaque M5.
+    timestamps = timestamps if timestamps is not None else [stamp(bar) for bar in bars]
+    last = bisect.bisect_right(timestamps, cutoff - timedelta(seconds=seconds)) - 1
+    if last < 59:
+        return None
+    closed = bars[max(0, last - 219):last + 1]
     if len(closed) < 60 or not contiguous(closed[-3:], seconds):
         return None
     return timeframe_bias(closed)
 
 
-def signal_at(m5, i, indicators, m15, h1):
+def signal_at(m5, i, indicators, m15, h1, m15_times=None, h1_times=None):
     """Conditions identiques à trendPullbackSignal / trend_pullback_signal."""
     if i < 119:
         return None, "historique M5 insuffisant"
     cutoff = stamp(m5[i]) + timedelta(minutes=5)
-    direction15 = bias_at_cutoff(m15, cutoff, 900)
-    direction1h = bias_at_cutoff(h1, cutoff, 3600)
+    direction15 = bias_at_cutoff(m15, cutoff, 900, m15_times)
+    direction1h = bias_at_cutoff(h1, cutoff, 3600, h1_times)
     if direction15 is None or direction1h is None or direction15 != direction1h or direction15 == "NEUTRE":
         return None, "contexte M15/H1 non aligné"
     direction = direction15
@@ -203,10 +207,15 @@ def evaluate_pair(symbol, data, start_utc, end_utc):
     if min(len(m5_all), len(m15), len(h1)) < 60:
         raise ValueError("historique M5/M15/H1 insuffisant")
     records, counts = [], defaultdict(int)
-    for i in range(119, len(m5_all) - 1):
-        signal_time = stamp(m5_all[i])
-        if signal_time < start_utc or signal_time >= end_utc:
-            continue
+    # Bornes calculées une seule fois : l'historique antérieur reste disponible
+    # pour les indicateurs, mais seules les bougies de la fenêtre sont rejouées.
+    m5_times = [stamp(bar) for bar in m5_all]
+    m15_times = [stamp(bar) for bar in m15]
+    h1_times = [stamp(bar) for bar in h1]
+    first = max(119, bisect.bisect_left(m5_times, start_utc))
+    stop = min(len(m5_all) - 1, bisect.bisect_left(m5_times, end_utc))
+    for i in range(first, stop):
+        signal_time = m5_times[i]
         # Reproduit les limites du scanner live : 500 bougies M5,
         # 220 bougies M15/H1, toutes clôturées au moment du signal.
         m5 = m5_all[max(0, i-499):i+1]
@@ -224,7 +233,7 @@ def evaluate_pair(symbol, data, start_utc, end_utc):
             atr_values[end] = value
             atr_percentiles[end] = value / closes[end] if closes[end] > 0 else None
         indicators = (closes, e20, e50, rv, main, macd_signal, tr, atr_values, atr_percentiles)
-        signal, reason = signal_at(m5, local_i, indicators, m15, h1)
+        signal, reason = signal_at(m5, local_i, indicators, m15, h1, m15_times, h1_times)
         if not signal:
             counts["no_signal:" + reason] += 1
             continue
