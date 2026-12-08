@@ -49,7 +49,7 @@
       </section>
       <div id="status" class="statusline main-status" role="status">Scan automatique en cours…</div>
       <section class="scan-progress-panel" aria-label="Progression du scan automatique"><div class="scan-progress-heading"><b>Progression du scan automatique</b><strong id="scan-progress-label">En attente · 0 % · 0/7 paires</strong></div><progress id="scan-progress-bar" max="100" value="0" aria-label="Pourcentage de progression du scan automatique">0%</progress></section>
-      <div class="scan-tools"><span id="scan-countdown" role="status">Prochain scan : préparation…</span><button id="export-history" class="secondary" type="button">↓ Exporter CSV</button></div>
+      <section class="m5-countdown-panel" aria-label="Compte à rebours du prochain scan M5"><div class="m5-countdown-copy"><span class="eyebrow">PROCHAIN CYCLE AUTOMATIQUE · M5</span><strong id="scan-countdown-time">05:00</strong><span id="scan-countdown" role="status">Préparation du prochain scan…</span></div><div class="m5-countdown-track" aria-hidden="true"><span id="scan-countdown-fill"></span></div><div class="m5-countdown-foot"><span>Cycle de 5 minutes</span><span>Déclenchement à la clôture + 7 s</span></div></section><div class="scan-tools"><button id="export-history" class="secondary" type="button">↓ Exporter CSV</button></div>
 
       <section class="panel results-panel" id="resultats">
         <div class="section-head"><div><p class="eyebrow">RADAR · DÉTECTIONS AUTOMATIQUES</p><h3>Résultats par paire</h3></div><span class="tag" id="source">M5</span></div>
@@ -124,6 +124,6 @@
     <footer>Trend Detector IA · Démonstration technique · Aucun ordre envoyé</footer>
   </div>
 </div>
-<script src="app.js?v=scan-progress-20261208-1"></script>
+<script src="app.js?v=visible-m5-countdown-20261208-1"></script>
 </body>
 </html>
