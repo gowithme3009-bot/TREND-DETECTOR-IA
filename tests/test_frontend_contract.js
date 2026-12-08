@@ -89,3 +89,9 @@ assert.match(app,/fetchDerivM5Candles/,'Le contrôle public Deriv doit être int
 assert.match(app,/ticks_history:symbol,count:500,end:'latest',style:'candles',granularity:300/,'Le contrôle Deriv doit demander des bougies M5 historiques');
 assert.match(app,/compareDerivWithBiQuote/,'Le contrôle Deriv doit comparer les mêmes horodatages M5');
 assert.match(app,/Contrôle Deriv/,'Le résultat du contrôle Deriv doit être visible dans le laboratoire');
+
+
+assert.match(app,/function ensureAutoRefreshScheduled\(/,'Le programmateur M5 doit disposer d’un mécanisme de réarmement');
+assert.match(app,/autoRefreshTimer!==null/,'Le watchdog doit empêcher la création de minuteurs en double');
+assert.match(app,/Watchdog : réarme le cycle/,'Le compte à rebours doit réparer un minuteur perdu');
+assert.match(app,/nextScanAt=0;\s*analyze\(\);/,'Le prochain scan doit réinitialiser son échéance avant de relancer l’analyse');
