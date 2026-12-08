@@ -767,3 +767,30 @@ class TestStrategyQualityScore(unittest.TestCase):
         self.assertEqual(result["breakdown"]["macd"], 0)
         self.assertEqual(result["breakdown"]["rsi"], 0)
         self.assertFalse(result["accepted"])
+
+class TestActiveRsiPredictionRouting(unittest.TestCase):
+    def test_all_rsi_prediction_rules_are_routed_to_notifications(self):
+        expected = {
+            "bullish_30_70": "HAUSSIÈRE",
+            "bearish_30_70": "BAISSIÈRE",
+            "extreme_bullish": "HAUSSIÈRE",
+            "extreme_bearish": "BAISSIÈRE",
+            "zone_bullish_30_50": "HAUSSIÈRE",
+            "zone_bullish_50_70": "HAUSSIÈRE",
+            "zone_bearish_50_70": "BAISSIÈRE",
+            "zone_bearish_30_50": "BAISSIÈRE",
+        }
+        for rule_key, direction in expected.items():
+            with self.subTest(rule=rule_key):
+                rules = active_signal_rules({rule_key: True})
+                self.assertEqual(len(rules), 1)
+                self.assertEqual(rules[0][0], rule_key)
+                self.assertEqual(rules[0][1], direction)
+
+    def test_inactive_or_unconfirmed_rsi_rules_do_not_route(self):
+        self.assertEqual(active_signal_rules({}), [])
+        self.assertEqual(active_signal_rules({
+            "zone_bullish_30_50": False,
+            "zone_bearish_50_70": False,
+        }), [])
+
