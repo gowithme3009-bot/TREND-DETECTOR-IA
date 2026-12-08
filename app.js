@@ -365,7 +365,7 @@ function trendPullbackSignal(m5,m15,h1){
  const percentile=sample.filter(v=>v<=sample.at(-1)).length/sample.length;
  if(percentile<.10||percentile>.90)return {...noSignal,reason:'Volatilité anormale · signal écarté'};
  const direction=bias.h1,sign=direction==='HAUSSIÈRE'?1:-1;
- if(sign*(e20[i]-e50[i])<=0||sign*(e20[i]-e20[i-3])<=0)return {...noSignal,reason:'Tendance M5 non cohérente'};
+ if(sign*(e20[i]-e50[i])<=0)return {...noSignal,reason:'Tendance M5 non cohérente'};
  const pullback=m5.slice(-5,-1).some((bar,j)=>sign>0?bar.low<=e20[i-4+j]+atr*.25:bar.high>=e20[i-4+j]-atr*.25);
  const reclaim=sign>0?m5[i-1].close<=e20[i-1]+atr*.10&&m5[i].close>e20[i]:m5[i-1].close>=e20[i-1]-atr*.10&&m5[i].close<e20[i];
  const rsiConfirm=sign>0?rv[i-1]<=50&&rv[i]>50:rv[i-1]>=50&&rv[i]<50;
