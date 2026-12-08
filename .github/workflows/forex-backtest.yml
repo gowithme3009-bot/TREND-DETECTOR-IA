@@ -11,6 +11,7 @@ on:
       - "scripts/forex_trend_pullback_research.py"
       - "scripts/deriv_history_export.mjs"
       - "tests/test_forex_backtest.py"
+      - "tests/test_trend_pullback_backtest.py"
       - ".github/workflows/forex-backtest.yml"
 
 permissions:
@@ -24,14 +25,18 @@ jobs:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
       - name: Vérifier les tests du backtest
-        run: python3 -m unittest discover -s tests -p 'test_forex*.py' -v
+        run: |
+          python3 -m unittest discover -s tests -p 'test_forex*.py' -v
+          python3 -m unittest discover -s tests -p 'test_trend_pullback_backtest.py' -v
       - name: Rejouer les stratégies sur l'historique BiQuote
         run: python3 -m scripts.forex_backtest | tee forex-backtest-report.json
       - name: Exporter un historique Deriv indépendant sur environ six mois
         run: node scripts/deriv_history_export.mjs --output deriv-history.json
       - name: Rejouer les stratégies sur l'historique Deriv indépendant
         run: python3 -m scripts.forex_backtest --source deriv --data-file deriv-history.json | tee deriv-backtest-report.json
-      - name: Tester la stratégie expérimentale Trend Pullback 80 sur Deriv
+      - name: Rejouer les règles exactes du moteur Trend Pullback live sur Deriv, une seule bougie suivante
+        run: python3 -m scripts.trend_pullback_backtest --data-file deriv-history.json --output trend-pullback-exact-report.json | tee trend-pullback-exact-summary.json
+      - name: Tester séparément l’ancienne recherche expérimentale Trend Pullback 80 sur Deriv
         run: python3 -m scripts.forex_trend_pullback_research --data-file deriv-history.json --output trend-pullback-research-report.json | tee trend-pullback-summary.json
       - name: Publier les rapports et les données historiques
         uses: actions/upload-artifact@v4
@@ -42,6 +47,8 @@ jobs:
             deriv-backtest-report.json
             trend-pullback-research-report.json
             trend-pullback-summary.json
+            trend-pullback-exact-report.json
+            trend-pullback-exact-summary.json
             deriv-history.json
           if-no-files-found: error
           retention-days: 30
