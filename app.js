@@ -151,10 +151,13 @@ function ensureAutoRefreshScheduled(){
   if(typeof autoRefreshTimer==='function')autoRefreshTimer();
   autoRefreshTimer=null;
  }
- if(autoRefreshTimer!==null){
-  if(Date.now()>=nextScanAt){runDueAutoRefresh();}
+ // Filet de sécurité : si le navigateur a retardé/perdu le callback du minuteur,
+ // déclencher le cycle dès que l'échéance est dépassée, même si le handle a disparu.
+ if(nextScanAt>0&&Date.now()>=nextScanAt){
+  runDueAutoRefresh();
   return;
  }
+ if(autoRefreshTimer!==null)return;
  nextScanAt=nextM5CheckAt();
  const scheduledAt=nextScanAt;
  autoRefreshTimer=scheduleM5(()=>{
