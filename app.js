@@ -152,14 +152,16 @@ function ensureAutoRefreshScheduled(){
  },scheduledAt);
 }
 function updateScanCountdown(){
- const el=$('scan-countdown');if(!el)return;
- if(isForexWeekend()){el.textContent='Pause week-end · reprise automatique à la réouverture';return;}
- if(!navigator.onLine){el.textContent='Connexion réseau indisponible';return;}
- if(analysisBusy){el.textContent='Analyse automatique en cours · 7 paires Forex';return;}
+ const el=$('scan-countdown'),clock=$('scan-countdown-time'),fill=$('scan-countdown-fill');if(!el)return;
+ const showState=(message,time='--:--',percent=0)=>{el.textContent=message;if(clock)clock.textContent=time;if(fill)fill.style.width=Math.max(0,Math.min(100,percent))+'%';};
+ if(isForexWeekend()){showState('Pause week-end · reprise automatique à la réouverture','PAUSE',0);return;}
+ if(!navigator.onLine){showState('Connexion réseau indisponible','HORS LIGNE',0);return;}
+ if(analysisBusy){showState('Analyse automatique des 7 paires en cours','SCAN',100);return;}
  ensureAutoRefreshScheduled();
- if(!nextScanAt){el.textContent='Réparation du programmateur automatique…';return;}
- const left=Math.max(0,Math.ceil((nextScanAt-Date.now())/1000));
- el.textContent=left===0?'Prochain scan : démarrage…':'Prochain scan dans '+Math.floor(left/60)+' min '+String(left%60).padStart(2,'0')+' s';
+ if(!nextScanAt){showState('Réparation du programmateur automatique…','--:--',0);return;}
+ const remainingMs=Math.max(0,nextScanAt-Date.now()),left=Math.ceil(remainingMs/1000);
+ const minutes=Math.floor(left/60),seconds=left%60;
+ showState(left===0?'Prochain scan : démarrage…':'Temps avant le prochain scan',String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0'),(1-remainingMs/REFRESH_MS)*100);
 }
 setInterval(updateScanCountdown,1000);
 document.addEventListener('visibilitychange',()=>{

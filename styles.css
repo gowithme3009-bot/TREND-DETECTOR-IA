@@ -929,3 +929,13 @@ body[data-theme="light"] .strategy-rules>div{background:#eff9ff}
 body[data-theme="light"] .scan-progress-panel{background:#eaf7ff;border-color:#b9def1}
 body[data-theme="light"] #scan-progress-bar,body[data-theme="light"] #scan-progress-bar::-webkit-progress-bar{background:#cde7f5}
 @media(max-width:650px){.scan-progress-panel{margin-left:4px;margin-right:4px}.scan-progress-heading{align-items:flex-start;flex-direction:column;gap:3px}}
+
+/* Compte à rebours M5 : affichage grand et lisible, indépendant de la progression des 7 paires */
+.m5-countdown-panel{margin:12px 0 14px;padding:18px 20px;border:1px solid var(--sky);border-radius:16px;background:linear-gradient(120deg,#102b43,#14243a);box-shadow:0 8px 26px #0284c722}
+.m5-countdown-copy{display:grid;gap:4px}.m5-countdown-copy strong{font-size:clamp(38px,8vw,54px);line-height:1.08;letter-spacing:2px;font-variant-numeric:tabular-nums;color:#7dd3fc}.m5-countdown-copy>span:last-child{font-size:12px;color:var(--muted)}
+.m5-countdown-track{height:10px;margin:14px 0 9px;border-radius:20px;overflow:hidden;background:#263c55}.m5-countdown-track span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#4ade80);transition:width .35s linear}
+.m5-countdown-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:10px}
+body[data-theme="light"] .m5-countdown-panel{background:linear-gradient(120deg,#e0f5ff,#f4fbff);border-color:#38bdf8}
+body[data-theme="light"] .m5-countdown-copy strong{color:#0369a1}
+body[data-theme="light"] .m5-countdown-track{background:#c8e8f8}
+@media(max-width:650px){.m5-countdown-panel{padding:15px}.m5-countdown-foot{font-size:9px}}
