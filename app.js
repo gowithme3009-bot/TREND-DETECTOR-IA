@@ -233,7 +233,7 @@ function renderDetectionHistory(){
   const max=Math.max(1,...values.map(x=>x[1]));chart.replaceChildren();
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 600 140');svg.setAttribute('role','presentation');
   values.forEach((v,i)=>{const y=8+i*44;const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x','0');label.setAttribute('y',String(y+14));label.setAttribute('class','chart-label');label.textContent=v[0];svg.append(label);const bg=document.createElementNS(svg.namespaceURI,'rect');bg.setAttribute('x','105');bg.setAttribute('y',String(y));bg.setAttribute('width','430');bg.setAttribute('height','22');bg.setAttribute('rx','6');bg.setAttribute('class','chart-track');svg.append(bg);const bar=document.createElementNS(svg.namespaceURI,'rect');bar.setAttribute('x','105');bar.setAttribute('y',String(y));bar.setAttribute('width',String(430*v[1]/max));bar.setAttribute('height','22');bar.setAttribute('rx','6');bar.setAttribute('fill',v[2]);svg.append(bar);const value=document.createElementNS(svg.namespaceURI,'text');value.setAttribute('x','550');value.setAttribute('y',String(y+16));value.setAttribute('class','chart-count');value.textContent=String(v[1]);svg.append(value);});
-  chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed>=30?('Taux observé des stratégies 1 et 2 : '+rate.toFixed(1)+' % sur '+closed+' cas terminés. Repère descriptif sur cet échantillon uniquement, sans garantie de performance future. Les résultats neutres sont exclus.'):'Échantillon insuffisant pour les stratégies 1 et 2 : taux masqué jusqu’à 30 résultats gagnés ou perdus ('+closed+'/30). Les anciennes règles restent visibles dans la liste, mais ne sont pas mélangées à ce graphique.';chart.append(note);
+  chart.append(svg);const note=document.createElement('p');note.className='chart-caption';note.textContent=closed>=30?('Taux observé Trend Pullback : '+rate.toFixed(1)+' % sur '+closed+' cas terminés. Repère descriptif sur cet échantillon uniquement, sans garantie de performance future. Les résultats neutres sont exclus.'):'Échantillon insuffisant pour Trend Pullback : taux masqué jusqu’à 30 résultats gagnés ou perdus ('+closed+'/30). Les anciennes règles restent historiques et ne sont pas mélangées à ce graphique.';chart.append(note);
  }
  if(!completed.length){root.textContent='Aucun résultat terminé pour le moment. Les signaux en cours sont affichés dans Prédictions.';return;}
  completed.slice(0,50).forEach(item=>{const row=document.createElement('article');row.className='history-entry '+(item.direction==='HAUSSIÈRE'?'bullish':item.direction==='BAISSIÈRE'?'bearish':'mixed');const top=document.createElement('div');top.className='history-entry-top';const pair=document.createElement('b');pair.textContent=item.pair;const direction=document.createElement('strong');direction.textContent=item.direction+' · '+item.status;top.append(pair,direction);appendSafetyBadge(top,item);const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+strategyLabel(item.strategy)+' · Entrée '+(item.entry??'—')+' · clôture finale '+(item.finalClose??'—');const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR')+(item.closedAt?' · Terminé : '+new Date(item.closedAt).toLocaleString('fr-FR'):'');row.append(top,detail,time);appendHistorySchematic(row,item);root.append(row);});
@@ -251,11 +251,11 @@ function evaluateDetectionHistory(pair,bars,macd,signal,rsiValues){
  let changed=false;
  const keep=[];
  for(const item of detectionHistory){
-  if(item.pair!==pair||item.status!=='EN COURS'||!item.strategy){keep.push(item);continue;}
+  if(item.pair!==pair||item.status!=='EN COURS'||item.strategy!=='trend_pullback'){keep.push(item);continue;}
   const start=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());
   if(start<0){keep.push(item);continue;}
   const legacyZone=item.strategy==='principale_zone';
-  // Les stratégies actives sont évaluées à la clôture de la 3e bougie M5 suivant le signal.
+  // Une prédiction Trend Pullback est évaluée uniquement à la clôture de la bougie M5 suivante.
   const resultIndex=start+1;
   if(resultIndex>=bars.length){keep.push(item);continue;}
   const sign=item.direction==='HAUSSIÈRE'?1:-1;
