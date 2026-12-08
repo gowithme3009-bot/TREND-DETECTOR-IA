@@ -5,8 +5,8 @@ Application pédagogique d'analyse Forex, mobile-first, sans connexion à un cou
 ## Fonctions principales
 - Surveillance automatique des sept paires Forex : EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CHF, USD/CAD et NZD/USD.
 - Calcul des indicateurs RSI(14) et MACD(12,26,9) à partir des bougies BiQuote clôturées.
-- Deux stratégies actives, avec modèles de bougies complets de quatre ou cinq bougies.
-- Confirmation M15/H1 obligatoire pour la stratégie principale ; stratégie secondaire confirmée sur M5.
+- Une stratégie active Trend Pullback, avec modèles de bougies complets de quatre ou cinq bougies.
+- Confirmation M15/H1 obligatoire ; une seule prévision pour la prochaine bougie M5.
 - Alertes ntfy via GitHub Actions et surveillance dans le navigateur lorsque le laboratoire reste ouvert.
 - Publication gratuite du laboratoire avec GitHub Pages.
 
@@ -75,8 +75,8 @@ Aucun ordre n'est transmis à un courtier. Ne pas utiliser les statistiques pour
 ## Surveillance cloud et alertes ntfy — 7 paires Forex
 
 - Le workflow `.github/workflows/forex-ntfy-monitor.yml` contrôle les sept paires Forex M5 environ toutes les cinq minutes via GitHub Actions. Le calendrier cron peut être retardé par GitHub ; il ne garantit pas une exécution à la seconde près.
-- Le moniteur analyse uniquement les bougies clôturées, contrôle leur fraîcheur et leur continuité, et applique les deux stratégies décrites ci-dessus.
-- La stratégie principale demande aussi l'accord des tendances M15 et H1. Si ces données sont indisponibles, la stratégie principale est suspendue ; la stratégie secondaire M5 peut continuer si ses propres données sont valides.
+- Le moniteur analyse uniquement les bougies clôturées, contrôle leur fraîcheur et leur continuité, et applique le moteur Trend Pullback décrit ci-dessus.
+- Trend Pullback exige l'accord des tendances M15 et H1. Si ces données sont indisponibles ou contradictoires, aucun signal n'est émis.
 - Les notifications ntfy ne sont envoyées que pour les conditions confirmées et sont protégées contre les doublons par instrument, stratégie, sens et bougie.
 - La page web réalise aussi une surveillance dans le navigateur, mais celle-ci nécessite que la page reste ouverte. La surveillance GitHub Actions est indépendante du navigateur et du téléphone.
 - Aucun ordre n'est transmis à un courtier et aucun compte de trading n'est connecté.
