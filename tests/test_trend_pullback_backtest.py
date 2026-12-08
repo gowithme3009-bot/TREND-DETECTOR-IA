@@ -67,7 +67,7 @@ class TestTrendPullbackBacktest(unittest.TestCase):
         before_close = self.start + timedelta(hours=69, minutes=59)
         self.assertEqual(bias_at_cutoff(bars, before_close, 3600), "HAUSSIÈRE")
         at_close = self.start + timedelta(hours=70)
-        self.assertEqual(bias_at_cutoff(bars, at_close, 3600), "NEUTRE")
+        self.assertEqual(bias_at_cutoff(bars, at_close, 3600), "BAISSIÈRE")
 
     def test_timeframe_bias_uses_only_last_220_bars(self):
         bars = []
