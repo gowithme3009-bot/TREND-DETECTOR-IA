@@ -55,3 +55,32 @@ save('EUR/USD','Trend Pullback duplicate','HAUSSIÈRE',54,'2026-12-07T12:05:00Z'
 assert.equal(saveContext.detectionHistory.length,1,'Une paire ne peut pas créer deux prédictions identiques sur la même bougie M5');
 
 console.log('Contrat frontend validé : 7 paires, Trend Pullback, confirmation clôturée, une seule bougie suivante et anti-doublon.');
+
+
+const continuityStart = app.indexOf('function isForexWeekendSessionGap(');
+const continuityEnd = app.indexOf('\nfunction parseOHLCOpenTime', continuityStart);
+assert(continuityStart >= 0 && continuityEnd > continuityStart,
+  'La validation de continuité doit autoriser uniquement la fermeture hebdomadaire Forex');
+const continuityContext = { Intl, Date, Error };
+const continuityFns = vm.runInNewContext(
+  app.slice(continuityStart, continuityEnd) +
+  '\n({isForexWeekendSessionGap, isValidMarketBarGap, validateRecentM5Continuity})',
+  continuityContext
+);
+const fridayClose = Date.parse('2026-12-04T21:55:00Z');
+const sundayOpen = Date.parse('2026-12-06T22:00:00Z');
+assert.equal(continuityFns.isValidMarketBarGap(fridayClose, sundayOpen, 300000), true,
+  'Le saut normal de fermeture/réouverture Forex doit être accepté');
+assert.equal(continuityFns.isValidMarketBarGap(Date.parse('2026-12-07T10:00:00Z'), Date.parse('2026-12-07T10:10:00Z'), 300000), false,
+  'Un trou de dix minutes en séance doit rester refusé');
+assert.equal(continuityFns.isValidMarketBarGap(Date.parse('2026-12-04T22:05:00Z'), sundayOpen, 300000), false,
+  'Un saut commençant après la clôture du vendredi ne doit pas être accepté');
+assert.deepEqual(
+  Array.from(continuityFns.validateRecentM5Continuity([
+    {time:'2026-12-04T21:50:00Z'},
+    {time:'2026-12-04T21:55:00Z'},
+    {time:'2026-12-06T22:00:00Z'}
+  ], 3)),
+  [Date.parse('2026-12-04T21:50:00Z'), fridayClose, sundayOpen],
+  'Le contrôle M5 doit conserver les horodatages UTC exacts'
+);
