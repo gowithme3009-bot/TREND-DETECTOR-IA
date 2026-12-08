@@ -147,38 +147,33 @@ function runDueAutoRefresh(){
  const cancel=autoRefreshTimer;
  autoRefreshTimer=null;nextScanAt=0;
  if(typeof cancel==='function')cancel();
+ // Prépare immédiatement le cycle M5 suivant : le compteur ne reste jamais bloqué à 0 pendant l'analyse.
+ ensureAutoRefreshScheduled();
  if(analysisBusy){autoRefreshPending=true;return true;}
  analyze();
  return true;
 }
 function ensureAutoRefreshScheduled(){
  if(!autoRefreshEnabled||isForexWeekend())return;
- if(autoRefreshPending){
-  if(!analysisBusy){
-   autoRefreshPending=false;
-   if(typeof autoRefreshTimer==='function')autoRefreshTimer();
-   autoRefreshTimer=null;nextScanAt=0;
-   analyze();
-  }
-  // L'échéance M5 est atteinte : aucun second minuteur pendant la fin du scan.
-  return;
+ // Une échéance atteinte pendant une analyse est mise en attente, sans perdre le cycle suivant.
+ if(autoRefreshPending&&!analysisBusy){
+  autoRefreshPending=false;
+  setTimeout(()=>analyze(),0);
  }
- // Répare aussi un état incohérent : poignée de minuteur présente mais échéance perdue.
  if(autoRefreshTimer!==null&&nextScanAt===0){
   if(typeof autoRefreshTimer==='function')autoRefreshTimer();
   autoRefreshTimer=null;
  }
- // Filet de sécurité : si le navigateur a retardé/perdu le callback du minuteur,
- // déclencher le cycle dès que l'échéance est dépassée, même si le handle a disparu.
  if(nextScanAt>0&&Date.now()>=nextScanAt){
-  runDueAutoRefresh();
-  return;
+  runDueAutoRefresh();return;
  }
  if(autoRefreshTimer!==null)return;
  nextScanAt=nextM5CheckAt();
  const scheduledAt=nextScanAt;
  autoRefreshTimer=scheduleM5(()=>{
   autoRefreshTimer=null;nextScanAt=0;
+  // Ancre le prochain compte à rebours sur la prochaine clôture M5 avant de lancer le scan.
+  ensureAutoRefreshScheduled();
   if(analysisBusy){autoRefreshPending=true;return;}
   analyze();
  },scheduledAt);
@@ -270,7 +265,7 @@ async function analyze(manual=false){
   if(errors.length===total)throw Error('Aucune paire Forex n’a pu être analysée.');
   $('status').textContent='Scan terminé : '+valid.length+'/'+total+' paires Forex analysées, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');
  }catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}
- finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;currentScanProgress={done:completedPairs,total};if(manualScanQueued){manualScanQueued=false;if(autoRefreshPending){autoRefreshPending=false;if(typeof autoRefreshTimer==='function')autoRefreshTimer();autoRefreshTimer=null;nextScanAt=0;}setTimeout(()=>analyze(true),0);}else if(autoRefreshPending){autoRefreshPending=false;if(typeof autoRefreshTimer==='function')autoRefreshTimer();autoRefreshTimer=null;nextScanAt=0;setTimeout(()=>analyze(),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}updateScanCountdown();}
+ finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;currentScanProgress={done:completedPairs,total};if(manualScanQueued){manualScanQueued=false;if(autoRefreshPending)autoRefreshPending=false;setTimeout(()=>analyze(true),0);}else if(autoRefreshPending){autoRefreshPending=false;setTimeout(()=>analyze(),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}updateScanCountdown();}
 }
 
 const DETECTOR_CANDLE_MS=5*60*1000;
