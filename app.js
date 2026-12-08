@@ -124,17 +124,20 @@ function scheduleM5(callback,scheduledAt=nextM5CheckAt()){
  document.addEventListener('visibilitychange',onVisibility);
  return cancel;
 }
-let autoRefreshTimer=null,analysisBusy=false,manualScanQueued=false,autoRefreshEnabled=false,nextScanAt=0,currentScanProgress={done:0,total:Object.keys(pairs).length};
+let autoRefreshTimer=null,analysisBusy=false,manualScanQueued=false,autoRefreshPending=false,autoRefreshEnabled=false,nextScanAt=0,currentScanProgress={done:0,total:Object.keys(pairs).length};
 function runDueAutoRefresh(){
- if(!autoRefreshEnabled||analysisBusy||!nextScanAt||Date.now()<nextScanAt||isForexWeekend())return false;
+ if(!autoRefreshEnabled||!nextScanAt||Date.now()<nextScanAt||isForexWeekend())return false;
  const cancel=autoRefreshTimer;
  autoRefreshTimer=null;nextScanAt=0;
  if(typeof cancel==='function')cancel();
+ if(analysisBusy){autoRefreshPending=true;return true;}
  analyze();
  return true;
 }
 function ensureAutoRefreshScheduled(){
- if(!autoRefreshEnabled||analysisBusy||isForexWeekend())return;
+ if(!autoRefreshEnabled||isForexWeekend())return;
+ if(analysisBusy)return;
+ if(autoRefreshPending){autoRefreshPending=false;analyze();return;}
  // Répare aussi un état incohérent : poignée de minuteur présente mais échéance perdue.
  if(autoRefreshTimer!==null&&nextScanAt===0){
   if(typeof autoRefreshTimer==='function')autoRefreshTimer();
@@ -148,6 +151,7 @@ function ensureAutoRefreshScheduled(){
  const scheduledAt=nextScanAt;
  autoRefreshTimer=scheduleM5(()=>{
   autoRefreshTimer=null;nextScanAt=0;
+  if(analysisBusy){autoRefreshPending=true;return;}
   analyze();
  },scheduledAt);
 }
@@ -202,13 +206,13 @@ async function analyze(manual=false){
     if(!Number.isFinite(latestCloseTime))throw Error('Horodatage de bougie M5 invalide');
     if(latestCloseTime-Date.now()>120000)throw Error('Horodatage M5 dans le futur · analyse refusée');
     if(Date.now()-latestCloseTime>900000)throw Error('Données M5 trop anciennes · dernier cours clôturé indisponible');
-    const [m15Result,h1Result]=await Promise.allSettled([fetchMonitorTimeframe(symbol,'15m',900000),fetchMonitorTimeframe(symbol,'1h',3600000)]);
+    const [m15Result,h1Result,derivResult]=await Promise.allSettled([fetchMonitorTimeframe(symbol,'15m',900000),fetchMonitorTimeframe(symbol,'1h',3600000),fetchDerivComparison(symbol,pair,b)]);
     let m15={direction:'INDISPONIBLE'},h1={direction:'INDISPONIBLE'},higherFrameError='';
     if(m15Result.status==='fulfilled'){try{m15=timeframeBias(m15Result.value);}catch(e){higherFrameError='M15 : '+e.message;}}else higherFrameError='M15 : '+m15Result.reason.message;
     if(h1Result.status==='fulfilled'){try{h1=timeframeBias(h1Result.value);}catch(e){higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+e.message;}}else higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+h1Result.reason.message;
     const higherBull=!higherFrameError&&m15.direction==='HAUSSIÈRE'&&h1.direction==='HAUSSIÈRE';
     const higherBear=!higherFrameError&&m15.direction==='BAISSIÈRE'&&h1.direction==='BAISSIÈRE';
-    const derivResult=await Promise.allSettled([fetchDerivComparison(symbol,pair,b)]);const derivCheck=derivResult[0].status==='fulfilled'?derivResult[0].value:null;const derivCheckError=derivResult[0].status==='rejected'?derivResult[0].reason.message:'';const x=calc(b),i=b.length-1,last=b[i],signal=trendPullbackSignal(b,m15Result.status==='fulfilled'?m15Result.value:[],h1Result.status==='fulfilled'?h1Result.value:[]);
+    const derivCheck=derivResult.status==='fulfilled'?derivResult.value:null;const derivCheckError=derivResult.status==='rejected'?derivResult.reason.message:'';const x=calc(b),i=b.length-1,last=b[i],signal=trendPullbackSignal(b,m15Result.status==='fulfilled'?m15Result.value:[],h1Result.status==='fulfilled'?h1Result.value:[]);
     const s=signal.direction==='HAUSSIÈRE'?1:signal.direction==='BAISSIÈRE'?-1:0;
     const labels=signal.direction?['TREND PULLBACK · repli EMA20 puis reprise · RSI/MACD confirmés · modèle '+signal.modelBars+' bougies · une seule bougie suivante']:[];
     const rules={},quality=null,conflict=false;
@@ -238,7 +242,7 @@ async function analyze(manual=false){
   if(errors.length===total)throw Error('Aucune paire Forex n’a pu être analysée.');
   $('status').textContent='Scan terminé : '+valid.length+'/'+total+' paires Forex analysées, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');
  }catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}
- finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;currentScanProgress={done:completedPairs,total};if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}updateScanCountdown();}
+ finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;currentScanProgress={done:completedPairs,total};if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else if(autoRefreshPending){autoRefreshPending=false;setTimeout(()=>analyze(),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}updateScanCountdown();}
 }
 
 const DETECTOR_CANDLE_MS=5*60*1000;
