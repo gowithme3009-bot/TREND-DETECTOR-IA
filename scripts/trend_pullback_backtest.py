@@ -132,36 +132,22 @@ def candle_pattern(bars, direction):
     return sizes[2] > 0 and sizes[3] < 0 and sizes[4] > 0
 
 
-def build_bias_cache(bars, seconds):
-    closes = [float(b["close"]) for b in bars]
-    return {"bars": bars, "seconds": seconds, "pointer": -1, "closes": closes,
-            "e20": ema(closes, 20), "e50": ema(closes, 50), "rsi": rsi(closes, 14)}
-
-
-def bias_at_close(cache, cutoff):
-    bars = cache["bars"]
-    while cache["pointer"] + 1 < len(bars) and stamp(bars[cache["pointer"] + 1]) + timedelta(seconds=cache["seconds"]) <= cutoff:
-        cache["pointer"] += 1
-    i = cache["pointer"]
-    if i < 50 or not contiguous(bars[max(0, i-2):i+1], cache["seconds"]):
+def bias_at_cutoff(bars, cutoff, seconds):
+    closed = [bar for bar in bars if stamp(bar) + timedelta(seconds=seconds) <= cutoff]
+    # Le laboratoire demande 220 bougies max sur M15/H1.
+    closed = closed[-220:]
+    if len(closed) < 60 or not contiguous(closed[-3:], seconds):
         return None
-    e20, e50, rv, closes = cache["e20"], cache["e50"], cache["rsi"], cache["closes"]
-    if None in (e20[i], e50[i], rv[i]):
-        return None
-    if e20[i] > e50[i] and closes[i] > e20[i] and rv[i] >= 50:
-        return "HAUSSIÈRE"
-    if e20[i] < e50[i] and closes[i] < e20[i] and rv[i] <= 50:
-        return "BAISSIÈRE"
-    return "NEUTRE"
+    return timeframe_bias(closed)
 
 
-def signal_at(m5, i, indicators, m15_cache, h1_cache):
+def signal_at(m5, i, indicators, m15, h1):
     """Conditions identiques à trendPullbackSignal / trend_pullback_signal."""
     if i < 119:
         return None, "historique M5 insuffisant"
     cutoff = stamp(m5[i]) + timedelta(minutes=5)
-    direction15 = bias_at_close(m15_cache, cutoff)
-    direction1h = bias_at_close(h1_cache, cutoff)
+    direction15 = bias_at_cutoff(m15, cutoff, 900)
+    direction1h = bias_at_cutoff(h1, cutoff, 3600)
     if direction15 is None or direction1h is None or direction15 != direction1h or direction15 == "NEUTRE":
         return None, "contexte M15/H1 non aligné"
     direction = direction15
@@ -212,34 +198,38 @@ def signal_at(m5, i, indicators, m15_cache, h1_cache):
     }, "signal confirmé"
 
 
-def evaluate_pair(symbol, data):
-    m5, m15, h1 = (data[k] for k in ("M5", "M15", "H1"))
-    if min(len(m5), len(m15), len(h1)) < 60:
+def evaluate_pair(symbol, data, start_utc, end_utc):
+    m5_all, m15, h1 = (data[k] for k in ("M5", "M15", "H1"))
+    if min(len(m5_all), len(m15), len(h1)) < 60:
         raise ValueError("historique M5/M15/H1 insuffisant")
     records, counts = [], defaultdict(int)
-    closes = [float(b["close"]) for b in m5]
-    e20, e50, rv = ema(closes, 20), ema(closes, 50), rsi(closes, 14)
-    main, macd_signal = macd_lines(closes)
-    tr = true_ranges(m5)
-    atr_values, atr_percentiles = [None] * len(m5), [None] * len(m5)
-    for end in range(13, len(m5)):
-        value = sum(tr[end-13:end+1]) / 14
-        atr_values[end] = value
-        atr_percentiles[end] = value / closes[end] if closes[end] > 0 else None
-    indicators = (closes, e20, e50, rv, main, macd_signal, tr, atr_values, atr_percentiles)
-    m15_cache, h1_cache = build_bias_cache(m15, 900), build_bias_cache(h1, 3600)
-    for i in range(119, len(m5) - 1):
-        # Les conditions ne peuvent regarder que des bougies M5 clôturées.
-        if not contiguous(m5[max(0, i-4):i+1]):
+    for i in range(119, len(m5_all) - 1):
+        signal_time = stamp(m5_all[i])
+        if signal_time < start_utc or signal_time >= end_utc:
+            continue
+        # Reproduit les limites du scanner live : 500 bougies M5,
+        # 220 bougies M15/H1, toutes clôturées au moment du signal.
+        m5 = m5_all[max(0, i-499):i+1]
+        local_i = len(m5) - 1
+        if not contiguous(m5[max(0, local_i-4):local_i+1]):
             counts["rejected_m5_gap"] += 1
             continue
-        signal, reason = signal_at(m5, i, indicators, m15_cache, h1_cache)
+        closes = [float(b["close"]) for b in m5]
+        e20, e50, rv = ema(closes, 20), ema(closes, 50), rsi(closes, 14)
+        main, macd_signal = macd_lines(closes)
+        tr = true_ranges(m5)
+        atr_values, atr_percentiles = [None] * len(m5), [None] * len(m5)
+        for end in range(13, len(m5)):
+            value = sum(tr[end-13:end+1]) / 14
+            atr_values[end] = value
+            atr_percentiles[end] = value / closes[end] if closes[end] > 0 else None
+        indicators = (closes, e20, e50, rv, main, macd_signal, tr, atr_values, atr_percentiles)
+        signal, reason = signal_at(m5, local_i, indicators, m15, h1)
         if not signal:
             counts["no_signal:" + reason] += 1
             continue
-        # Évaluation strictement sur la bougie immédiatement suivante.
-        next_bar = m5[i + 1]
-        if (stamp(next_bar) - stamp(m5[i])).total_seconds() != 300:
+        next_bar = m5_all[i + 1]
+        if (stamp(next_bar) - stamp(m5_all[i])).total_seconds() != 300:
             counts["not_evaluable_missing_next_candle"] += 1
             continue
         o, c = float(next_bar["open"]), float(next_bar["close"])
@@ -285,9 +275,7 @@ def main():
                                  "reason": data.get("reason", "données absentes")})
             continue
         try:
-            records, diagnostics = evaluate_pair(symbol, data)
-            records = [r for r in records
-                       if start_utc <= stamp({"openTime": r["signal_open_utc"]}) < end_utc]
+            records, diagnostics = evaluate_pair(symbol, data, start_utc, end_utc)
             all_records.extend(records)
             wins = sum(r["result"] == "GAGNÉE" for r in records)
             losses = sum(r["result"] == "PERDUE" for r in records)
