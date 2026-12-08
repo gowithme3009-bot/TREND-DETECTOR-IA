@@ -12,7 +12,7 @@ body.home-page{margin:0;background:#f1f9ff;color:#102b48;font-family:Inter,syste
 .home-links a:hover{color:#42c8ff}
 .home-links .nav-cta{padding:11px 18px;border:1px solid #149ee8;border-radius:999px;color:#07528a;background:#dff3ff}
 .hero{position:relative;isolation:isolate;min-height:610px;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:24px;padding:54px 0 48px}
-.hero:before{content:"";position:absolute;z-index:-2;inset:0 -5.5%;background-image:url("https://images.unsplash.com/photo-1651340981821-b519ad14da7c?auto=format&fit=crop&fm=jpg&ixid=NHwxMjA3fDA%3D&ixlib=rb-4.1.0&q=60&w=2000");background-position:center 48%;background-size:cover;opacity:.64}
+.hero:before{content:"";position:absolute;z-index:-2;inset:0 -5.5%;background-image:url("assets/forex-market-hero.svg");background-position:center;background-size:cover;opacity:.72}
 .hero:after{content:"";position:absolute;z-index:-1;inset:0 -5.5%;background:linear-gradient(90deg,rgba(242,250,255,.97) 0%,rgba(242,250,255,.91) 36%,rgba(242,250,255,.68) 68%,rgba(242,250,255,.42) 100%),linear-gradient(0deg,#f1f9ff 0%,transparent 32%,rgba(255,255,255,.24) 100%)}
 .hero-copy{max-width:660px;padding:26px 0}
 .kicker{display:inline-flex;align-items:center;gap:9px;padding:8px 12px;border:1px solid #1d9de85c;border-radius:999px;background:#062b4caa;color:#075e9c;font-size:10px;font-weight:900;letter-spacing:1.6px}
