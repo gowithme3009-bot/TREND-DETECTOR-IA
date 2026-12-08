@@ -19,7 +19,7 @@ SYMBOLS = {
     "USDCAD": "USD/CAD",
     "NZDUSD": "NZD/USD",
 }
-API_BASE = "https://biquote.io/api/{symbol}/ohlc?interval=5m&limit=100"
+API_BASE = "https://biquote.io/api/{symbol}/ohlc?interval=5m&limit=500"
 NTFY_TOPIC = "trend-detector-eurusd-a3719549093ab95ffe114547e230a247"
 STATE_PATH = Path("data/ntfy-alert-state.json")
 MAX_CLOSED_BAR_AGE_SECONDS = 15 * 60
