@@ -78,6 +78,71 @@ jobs:
             }
             return value;
           }
+          function calculateEma(values, period) {
+            if (values.length < period) return [];
+            const output = Array(values.length).fill(null);
+            let previous = values.slice(0, period).reduce((sum, value) => sum + value, 0) / period;
+            output[period - 1] = previous;
+            const factor = 2 / (period + 1);
+            for (let i = period; i < values.length; i++) {
+              previous = values[i] * factor + previous * (1 - factor);
+              output[i] = previous;
+            }
+            return output;
+          }
+          function calculateMacd(closes) {
+            const fast = calculateEma(closes, 12);
+            const slow = calculateEma(closes, 26);
+            const main = closes.map((_, i) => fast[i] == null || slow[i] == null ? null : fast[i] - slow[i]);
+            const first = main.findIndex(value => value != null);
+            const signalInput = main.slice(first);
+            const signalValues = calculateEma(signalInput, 9);
+            const signal = Array(closes.length).fill(null);
+            signalValues.forEach((value, i) => { signal[first + i] = value; });
+            const index = closes.length - 1;
+            return { main: main[index], signal: signal[index] };
+          }
+          function latestContinuousOverlap(rows, stepSeconds = 300) {
+            let start = 0;
+            for (let i = 1; i < rows.length; i++) {
+              if (rows[i].epoch - rows[i - 1].epoch !== stepSeconds) start = i;
+            }
+            return rows.slice(start);
+          }
+          function compareAlignedCandles(aligned, code) {
+            const continuous = latestContinuousOverlap(aligned);
+            if (continuous.length < 100) {
+              throw new Error("seulement " + continuous.length + " bougies communes consécutives (100 requises)");
+            }
+            const derivCloses = continuous.map(row => Number(row.deriv.close));
+            const biquoteCloses = continuous.map(row => Number(row.biquote.close));
+            const derivRsi = calculateRsi(derivCloses);
+            const biquoteRsi = calculateRsi(biquoteCloses);
+            const derivMacd = calculateMacd(derivCloses);
+            const biquoteMacd = calculateMacd(biquoteCloses);
+            const pip = code.endsWith("JPY") ? 0.01 : 0.0001;
+            const fields = ["open", "high", "low", "close"];
+            const last = continuous[continuous.length - 1];
+            const priceDiffs = fields.map(field => ({
+              field,
+              pips: Math.abs(Number(last.deriv[field]) - Number(last.biquote[field])) / pip
+            }));
+            const meanCloseDiffPips = continuous.reduce(
+              (sum, row) => sum + Math.abs(Number(row.deriv.close) - Number(row.biquote.close)) / pip, 0
+            ) / continuous.length;
+            const maxCloseDiffPips = Math.max(...continuous.map(
+              row => Math.abs(Number(row.deriv.close) - Number(row.biquote.close)) / pip
+            ));
+            const closeStamp = new Date((last.epoch + 300) * 1000).toISOString();
+            return "COMPARAISON SUR " + continuous.length + " BOUGIES M5 CLÔTURÉES ET CONSÉCUTIVES | " +
+              "clôture commune UTC " + closeStamp +
+              " | RSI14 Deriv " + derivRsi.toFixed(2) + " / BiQuote " + biquoteRsi.toFixed(2) +
+              " / Δ " + Math.abs(derivRsi - biquoteRsi).toFixed(2) +
+              " | MACD12,26,9 ligne Deriv " + derivMacd.main.toFixed(8) + "/" + derivMacd.signal.toFixed(8) +
+              " ; BiQuote " + biquoteMacd.main.toFixed(8) + "/" + biquoteMacd.signal.toFixed(8) +
+              " | Δ clôture moyenne " + meanCloseDiffPips.toFixed(2) + " pips, max " + maxCloseDiffPips.toFixed(2) +
+              " pips | Δ dernière bougie O/H/L/C " + priceDiffs.map(item => item.field + " " + item.pips.toFixed(2)).join(" / ");
+          }
           async function historyCoverage(ws, symbol, granularity, count = 5000, end = "latest") {
             const response = await request(ws, {
               ticks_history: symbol, count, end,
@@ -154,7 +219,7 @@ jobs:
                   const age = now - closeEpoch;
                   let comparison = "RSI BiQuote/Deriv : comparaison indisponible";
                   try {
-                    const response = await fetch("https://biquote.io/api/" + code + "/ohlc?interval=5m&limit=100", { headers: { "Cache-Control": "no-cache" } });
+                    const response = await fetch("https://biquote.io/api/" + code + "/ohlc?interval=5m&limit=500", { headers: { "Cache-Control": "no-cache" } });
                     if (!response.ok) throw new Error("BiQuote HTTP " + response.status);
                     const payload = await response.json();
                     const biquote = (payload.bars || []).filter(c =>
@@ -167,14 +232,7 @@ jobs:
                       deriv: derivByTime.get(Math.floor(Date.parse(c.openTime) / 1000)),
                       biquote: c
                     })).filter(x => x.deriv);
-                    if (aligned.length <= 14) throw new Error("moins de 15 bougies communes");
-                    const derivRsi = calculateRsi(aligned.map(x => Number(x.deriv.close)));
-                    const biquoteRsi = calculateRsi(aligned.map(x => Number(x.biquote.close)));
-                    const lastAligned = aligned[aligned.length - 1];
-                    const alignedStamp = new Date((lastAligned.epoch + 300) * 1000).toISOString();
-                    comparison = "RSI14 même bougies (" + aligned.length + ") : Deriv " + derivRsi.toFixed(2) +
-                      " / BiQuote " + biquoteRsi.toFixed(2) + " / écart " + Math.abs(derivRsi - biquoteRsi).toFixed(2) +
-                      " | dernière clôture commune " + alignedStamp;
+                    comparison = compareAlignedCandles(aligned, code);
                   } catch (error) {
                     comparison = "RSI BiQuote/Deriv non comparé : " + error.message;
                   }
