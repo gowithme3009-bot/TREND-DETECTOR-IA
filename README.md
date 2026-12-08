@@ -5,45 +5,37 @@ Application pédagogique d'analyse Forex, mobile-first, sans connexion à un cou
 ## Fonctions principales
 - Surveillance automatique des sept paires Forex : EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CHF, USD/CAD et NZD/USD.
 - Calcul des indicateurs RSI(14) et MACD(12,26,9) à partir des bougies BiQuote clôturées.
-- Deux stratégies actives, avec modèles de bougies complets de quatre ou cinq bougies.
-- Confirmation M15/H1 obligatoire pour la stratégie principale ; stratégie secondaire confirmée sur M5.
+- Une stratégie active Trend Pullback, avec modèles de bougies complets de quatre ou cinq bougies.
+- Confirmation M15/H1 obligatoire ; une seule prévision pour la prochaine bougie M5.
 - Alertes ntfy via GitHub Actions et surveillance dans le navigateur lorsque le laboratoire reste ouvert.
 - Publication gratuite du laboratoire avec GitHub Pages.
 
-## Stratégies actives du laboratoire — deux stratégies uniquement
+## Stratégie active du laboratoire — Trend Pullback à une bougie
 
-Les deux stratégies sont évaluées sur des bougies M5 **clôturées**. Aucun signal ne peut être émis sur une bougie en formation.
+Le moteur actif est une seule stratégie Trend Pullback. Il ne reprend plus les anciennes règles RSI 30/70 comme déclencheurs autonomes. Les anciennes prédictions restent des données historiques et ne sont pas mélangées aux résultats du nouveau moteur.
 
-### Conditions RSI/MACD communes
-- RSI(14) (courbe bleue) et MACD principal (courbe rouge, seule ligne MACD utilisée pour cette comparaison) doivent évoluer dans le même sens : tous deux montent pour une hausse, tous deux baissent pour une baisse.
-- Les deux lignes restent presque parallèles, sans croisement.
-- Leur écart doit rester visible et ne pas se refermer.
-- Les deux modèles de bougies validés sont acceptés : modèle gauche à 4 bougies ou modèle droit à 5 bougies. Les extrémités des mèches des deux premières bougies sont presque alignées. La deuxième bougie a un corps plus grand que la première ; les bougies suivantes respectent la séquence de couleur définie. La dernière bougie clôturée termine et confirme le modèle.
+### Conditions obligatoires du signal
+- **Contexte H1 et M15 :** les deux unités doivent être disponibles, valides et dans la même direction. Si l'une manque ou si elles divergent, aucun signal n'est créé.
+- **Tendance M5 :** EMA20 au-dessus de EMA50 pour une hausse, ou EMA20 sous EMA50 pour une baisse.
+- **Repli :** le prix doit revenir près de l'EMA20 sur les bougies M5 récentes.
+- **Reprise :** la dernière bougie M5 clôturée doit reprendre l'EMA20 dans le sens de la tendance.
+- **RSI(14) :** franchissement confirmé du niveau 50 dans le sens du signal.
+- **MACD(12,26,9) :** ligne principale dans le même sens sur trois clôtures successives et du bon côté de sa ligne signal.
+- **Bougies :** le modèle approuvé gauche de 4 bougies ou droit de 5 bougies doit être complet, consécutif et entièrement clôturé.
+- **Volatilité :** les conditions extrêmes (sous le 10e ou au-dessus du 90e percentile ATR récent) sont écartées.
+- **Données :** les horodatages, OHLC, fraîcheur et continuité des dernières bougies sont contrôlés. Une donnée douteuse suspend le signal.
 
-### Stratégie 1 — principale RSI 30/70
-- **HAUSSIÈRE :** RSI(14) remonte depuis sous 30 et franchit 30 vers le haut ; RSI bleu et MACD rouge haussiers et presque parallèles ; modèle haussier de 4 ou 5 bougies clôturées.
-- **BAISSIÈRE :** RSI(14) redescend depuis au-dessus de 70 et franchit 70 vers le bas ; RSI bleu et MACD rouge baissiers et presque parallèles ; modèle baissier de 4 ou 5 bougies clôturées.
-- Le filtre de tendance M15 et H1 doit être d'accord avec le sens du signal. Si les données M15/H1 sont indisponibles, la stratégie principale est suspendue.
+### Une seule bougie M5 évaluée
+Le signal est créé après la clôture de la bougie de confirmation. La prévision porte uniquement sur la bougie M5 immédiatement suivante. À la clôture de cette bougie :
+- une prévision haussière est gagnée si la bougie suivante clôture au-dessus de son ouverture ;
+- une prévision baissière est gagnée si elle clôture au-dessous de son ouverture ;
+- une bougie doji est classée neutre ;
+- aucun résultat n'est calculé à partir des deuxième ou troisième bougies suivantes.
 
-### Stratégie 2 — secondaire RSI 30–70
-- **HAUSSIÈRE :** RSI(14) strictement entre 30 et 70, RSI bleu et MACD rouge montants et presque parallèles, modèle haussier complet.
-- **BAISSIÈRE :** RSI(14) strictement entre 30 et 70, RSI bleu et MACD rouge descendants et presque parallèles, modèle baissier complet.
-- La confirmation est M5. Une panne du filtre M15/H1 ne bloque pas cette stratégie.
-- Il n'existe pas de troisième stratégie active.
+Les prédictions en cours sont séparées des résultats terminés. Une seule prédiction Trend Pullback active par paire est autorisée ; la clé paire + bougie de confirmation + direction empêche les doublons. Le taux observé est masqué avant 30 résultats gagnés ou perdus et ne constitue jamais une probabilité de gain.
 
-### Score de qualité technique (nouveau filtre)
-
-Chaque signal candidat reçoit un score explicable sur 100 : MACD parallèle et stable (30), régularité directionnelle du RSI (20), modèle de bougies (20), contexte temporel (20) et volatilité ATR relative à son historique récent (10). Le filtre M15/H1 apporte les 20 points de contexte à la stratégie principale ; la stratégie secondaire reste M5 uniquement et évalue le contexte M5 sans exiger M15/H1. Les candidats sous 70/100 sont écartés ; un ATR situé sous le 10e ou au-dessus du 90e percentile récent bloque également le signal. Les scores 70–84 sont « acceptables » et 85–100 « élevés ». Si l'historique ATR est trop court, le score de volatilité reçoit une valeur neutre de 5/10 et ne bloque pas à lui seul. Ce score décrit la qualité des conditions observées : il n'est ni une probabilité de réussite, ni un taux de rentabilité, ni une garantie.
-
-## Modèles de bougies conservés
-- **Haussier gauche (4) :** petite rouge, verte dont le corps dépasse celui de la première, verte, verte.
-- **Haussier droit (5) :** petite rouge, verte plus grande, verte, rouge, verte.
-- **Baissier gauche (4) :** petite verte, rouge dont le corps dépasse celui de la première, rouge, rouge.
-- **Baissier droit (5) :** petite verte, rouge plus grande, rouge, verte, rouge.
-- Les mèches des deux premières bougies doivent avoir leurs extrémités correspondantes presque alignées. Aucun critère supplémentaire de taille n'est imposé aux bougies 3, 4 ou 5.
-- Le signal attend la clôture de la dernière bougie du modèle. Une séquence incomplète n'est jamais confirmée.
-
-Les anciennes règles et anciens résultats éventuellement conservés dans l'historique sont des données historiques ; ils ne constituent pas une troisième stratégie active.
+### Portée
+La stratégie est surveillée sur EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CHF, USD/CAD et NZD/USD, en M5, avec confirmations M15 et H1. Le moteur navigateur et le moniteur cloud utilisent les mêmes filtres de stratégie. Les notifications décrivent une prévision technique, pas une instruction de trading.
 
 ## Variation du marché
 
@@ -59,8 +51,8 @@ Le laboratoire web et le moniteur ntfy utilisent les chandeliers publics BiQuote
 
 Deux backtests séparés sont disponibles dans GitHub Actions : workflow **« Backtest descriptif Forex — sur demande et hebdomadaire »**. Il peut être lancé manuellement et s'exécute aussi chaque lundi. Les rapports et l'export historique sont conservés comme artefacts pendant 30 jours.
 
-- Le moteur rejoue les règles actives sur des bougies M5 clôturées, avec les filtres M15/H1 calculés uniquement à partir de bougies déjà clôturées à l'instant du signal.
-- Chaque résultat est mesuré à la clôture de la troisième bougie M5 suivant le signal, selon la même convention que l'historique du laboratoire.
+- Le rapport historique conserve les règles historiques décrites par la version rejouée ; il ne valide pas automatiquement le nouveau moteur Trend Pullback à une bougie.
+- Les anciens rapports à trois bougies restent des références historiques et ne doivent pas être comparés directement aux nouveaux résultats Trend Pullback à une bougie.
 - Le rapport sépare les paires et les stratégies, compte les résultats gagnés/perdus/neutres et mesure le mouvement directionnel brut en pips.
 - Le taux affiché est descriptif et avant spread, commission et glissement. Il ne représente ni une probabilité de gain ni une rentabilité nette.
 - Si moins de 30 signaux sont évalués, le rapport indique explicitement que l'échantillon est insuffisant pour tirer une conclusion statistique.
@@ -83,8 +75,8 @@ Aucun ordre n'est transmis à un courtier. Ne pas utiliser les statistiques pour
 ## Surveillance cloud et alertes ntfy — 7 paires Forex
 
 - Le workflow `.github/workflows/forex-ntfy-monitor.yml` contrôle les sept paires Forex M5 environ toutes les cinq minutes via GitHub Actions. Le calendrier cron peut être retardé par GitHub ; il ne garantit pas une exécution à la seconde près.
-- Le moniteur analyse uniquement les bougies clôturées, contrôle leur fraîcheur et leur continuité, et applique les deux stratégies décrites ci-dessus.
-- La stratégie principale demande aussi l'accord des tendances M15 et H1. Si ces données sont indisponibles, la stratégie principale est suspendue ; la stratégie secondaire M5 peut continuer si ses propres données sont valides.
+- Le moniteur analyse uniquement les bougies clôturées, contrôle leur fraîcheur et leur continuité, et applique le moteur Trend Pullback décrit ci-dessus.
+- Trend Pullback exige l'accord des tendances M15 et H1. Si ces données sont indisponibles ou contradictoires, aucun signal n'est émis.
 - Les notifications ntfy ne sont envoyées que pour les conditions confirmées et sont protégées contre les doublons par instrument, stratégie, sens et bougie.
 - La page web réalise aussi une surveillance dans le navigateur, mais celle-ci nécessite que la page reste ouverte. La surveillance GitHub Actions est indépendante du navigateur et du téléphone.
 - Aucun ordre n'est transmis à un courtier et aucun compte de trading n'est connecté.
@@ -107,7 +99,7 @@ GitHub Actions n'est pas un serveur temps réel : le cron de 5 minutes peut êtr
 
 ## Historique enrichi
 - Chaque signal conserve un schéma en chandeliers construit à partir des bougies OHLC M5 réellement reçues et du modèle confirmé (4 ou 5 bougies).
-- Les valeurs RSI(14) bleu et MACD principal rouge sont archivées avec le sens M15/H1/M5 et un score d'alignement multi-unités sur 100. Ce score n'est ni un score de conformité des règles ni une probabilité de gain.
-- Le résultat du signal est évalué à la clôture de la troisième bougie M5 suivant la détection. Les prédictions en cours et les résultats terminés restent séparés.
-- Le graphique de fiabilité ne mélange que les résultats des deux stratégies actives et masque le taux avant 30 cas gagnés/perdus. Les anciennes entrées restent conservées dans la liste historique, sans être mélangées aux statistiques actuelles.
+- Les valeurs RSI(14), MACD, EMA20/EMA50, contexte M15/H1 et modèle de bougies sont archivés lorsqu'ils sont disponibles. Aucun score n'est présenté comme une probabilité de gain.
+- Le résultat du signal actif est évalué à la clôture de la seule bougie M5 immédiatement suivante. Les prédictions en cours et les résultats terminés restent séparés.
+- Le graphique de fiabilité ne mélange que les résultats Trend Pullback et masque le taux avant 30 cas gagnés/perdus. Les anciennes entrées restent conservées dans la liste historique, sans être mélangées aux statistiques actuelles.
 - Les schémas sont générés à partir des OHLC archivés ; ils ne sont pas des captures d'écran du terminal MT5.
