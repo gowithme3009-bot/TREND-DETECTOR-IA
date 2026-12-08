@@ -52,6 +52,7 @@ async function analyze(manual=false){
     const {response,data}=await fetchJsonDedup(API+'/'+symbol+'/ohlc?interval=5m&limit=500',{cache:'no-store'});
     if(!response.ok)throw Error('HTTP '+response.status);
     const b=prepareClosedOHLCBars(data.bars);
+    validateRecentM5Continuity(b,5);
     if(b.length<230)throw Error('Historique insuffisant');
     const latestCloseTime=new Date(b[b.length-1].time).getTime()+300000;
     if(!Number.isFinite(latestCloseTime))throw Error('Horodatage de bougie M5 invalide');
