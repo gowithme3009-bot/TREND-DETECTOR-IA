@@ -658,6 +658,10 @@ def trend_pullback_signal(bars, higher_bull, higher_bear):
     """Signal strict Trend Pullback : tendance M15/H1, repli EMA20, reprise RSI/MACD et modèle validé."""
     if not isinstance(bars, list) or len(bars) < 120:
         return None
+    try:
+        validate_recent_m5_continuity(bars, 5)
+    except (RuntimeError, ValueError, TypeError):
+        return None
     if bool(higher_bull) == bool(higher_bear):
         return None
     direction = "HAUSSIÈRE" if higher_bull else "BAISSIÈRE"
