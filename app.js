@@ -576,8 +576,7 @@ async function monitorOnePair(label,symbol){
  persistMonitorPairs();
  evaluateDetectionHistory(label,bars,mac.main,mac.signal,r);
  return label+' OK · M5 analysé · M15 '+m15.direction+' · H1 '+h1.direction+
-  (higherFrameError?' · filtre principal suspendu ('+higherFrameError+')':' · filtre principal disponible')+
-  ' · score '+score+'/100';
+  (higherFrameError?' · filtre principal suspendu ('+higherFrameError+')':' · filtre principal disponible');
 }
 async function monitorTick(){
   if(isForexWeekend()){monitorStatus(WEEKEND_PAUSE_MESSAGE);return;}  const results=await Promise.all(Object.entries(monitorPairs).map(async ([label,symbol])=>{
