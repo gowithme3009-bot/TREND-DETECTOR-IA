@@ -161,7 +161,7 @@ function updateScanCountdown(){
  if(!nextScanAt){showState('Réparation du programmateur automatique…','--:--',0);return;}
  const remainingMs=Math.max(0,nextScanAt-Date.now()),left=Math.ceil(remainingMs/1000);
  const minutes=Math.floor(left/60),seconds=left%60;
- showState(left===0?'Prochain scan : démarrage…':'Temps avant le prochain scan',String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0'),(1-remainingMs/REFRESH_MS)*100);
+ const remainingPercent=Math.max(0,Math.min(100,Math.ceil(remainingMs/REFRESH_MS*100)));showState(left===0?'Prochain scan : démarrage…':'Temps restant · '+remainingPercent+' %',String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0'),remainingPercent);
 }
 setInterval(updateScanCountdown,1000);
 document.addEventListener('visibilitychange',()=>{
