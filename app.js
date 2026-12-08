@@ -124,7 +124,7 @@ function scheduleM5(callback,scheduledAt=nextM5CheckAt()){
  document.addEventListener('visibilitychange',onVisibility);
  return cancel;
 }
-let autoRefreshTimer=null,analysisBusy=false,manualScanQueued=false,autoRefreshEnabled=false,nextScanAt=0;
+let autoRefreshTimer=null,analysisBusy=false,manualScanQueued=false,autoRefreshEnabled=false,nextScanAt=0,currentScanProgress={done:0,total:Object.keys(pairs).length};
 function runDueAutoRefresh(){
  if(!autoRefreshEnabled||analysisBusy||!nextScanAt||Date.now()<nextScanAt||isForexWeekend())return false;
  const cancel=autoRefreshTimer;
@@ -156,7 +156,7 @@ function updateScanCountdown(){
  const showState=(message,time='--:--',percent=0)=>{el.textContent=message;if(clock)clock.textContent=time;if(fill)fill.style.width=Math.max(0,Math.min(100,percent))+'%';};
  if(isForexWeekend()){showState('Pause week-end · reprise automatique à la réouverture','PAUSE',0);return;}
  if(!navigator.onLine){showState('Connexion réseau indisponible','HORS LIGNE',0);return;}
- if(analysisBusy){showState('Analyse automatique des 7 paires en cours','SCAN',100);return;}
+ if(analysisBusy){const total=Math.max(1,currentScanProgress.total||Object.keys(pairs).length),done=Math.max(0,Math.min(total,currentScanProgress.done||0)),percent=Math.round(done/total*100);showState('Analyse automatique en cours · '+done+'/'+total+' paires · '+percent+' %',String(done).padStart(2,'0')+'/'+String(total).padStart(2,'0'),percent);return;}
  ensureAutoRefreshScheduled();
  if(!nextScanAt){showState('Réparation du programmateur automatique…','--:--',0);return;}
  const remainingMs=Math.max(0,nextScanAt-Date.now()),left=Math.ceil(remainingMs/1000);
@@ -174,6 +174,7 @@ function rsi(v,n=14){let o=Array(v.length).fill(null),g=0,l=0;if(v.length<=n)ret
 function calc(b){const c=b.map(x=>x.close),r=rsi(c),m12=ema(c,12),m26=ema(c,26),line=c.map((_,i)=>m12[i]===null||m26[i]===null?null:m12[i]-m26[i]),first=line.findIndex(x=>x!==null),sigPart=ema(line.slice(first).map(Number),9),sig=Array(c.length).fill(null);sigPart.forEach((v,j)=>sig[first+j]=v);return {r,line,sig};}
 function price(v,p){return Number(v).toFixed(p.includes('JPY')?3:5);}
 function updateScanProgress(done,total,state='Analyse automatique en cours'){
+ currentScanProgress={done:Math.max(0,Number(done)||0),total:Math.max(0,Number(total)||0)};
  const bar=$('scan-progress-bar'),label=$('scan-progress-label');if(!bar||!label)return;
  const percent=total?Math.max(0,Math.min(100,Math.round(done/total*100))):0;
  bar.value=percent;bar.setAttribute('aria-valuenow',String(percent));
@@ -185,6 +186,7 @@ async function analyze(manual=false){
  analysisBusy=true;
  let completedPairs=0;
  const total=Object.keys(pairs).length;
+ currentScanProgress={done:0,total};
  updateScanProgress(0,total);
  
  $('status').textContent='Analyse des '+total+' paires Forex M5…';
@@ -236,7 +238,7 @@ async function analyze(manual=false){
   if(errors.length===total)throw Error('Aucune paire Forex n’a pu être analysée.');
   $('status').textContent='Scan terminé : '+valid.length+'/'+total+' paires Forex analysées, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');
  }catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}
- finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}}
+ finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;currentScanProgress={done:completedPairs,total};if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}updateScanCountdown();}
 }
 
 const DETECTOR_CANDLE_MS=5*60*1000;
