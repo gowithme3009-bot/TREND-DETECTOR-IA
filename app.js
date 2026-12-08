@@ -159,7 +159,7 @@ function appendHistorySchematic(row,item){
   const label=document.createElementNS(svg.namespaceURI,'text');label.setAttribute('x',x+12);label.setAttribute('y','127');label.setAttribute('text-anchor','middle');label.setAttribute('class','history-candle-label');label.textContent=String(j+1);svg.append(label);
  });
  wrap.append(svg);
- const score=document.createElement('p');score.className='history-score';score.textContent='Qualité technique : '+(Number.isFinite(snap.quality?.score)?snap.quality.score+'/100':'non calculable')+' · alignement multi-unités : '+(Number.isFinite(snap.score)?snap.score+'/100':'non calculable')+' · aucun score n’est une probabilité de gain.';wrap.append(score);
+ const score=document.createElement('p');score.className='history-score';score.textContent='Contexte confirmé · H1 '+(snap.timeframes?.H1||'—')+' · M15 '+(snap.timeframes?.M15||'—')+' · Modèle '+(snap.bars.length)+' bougies · résultat sur la prochaine bougie M5 uniquement.';wrap.append(score);
  const values=document.createElement('p');values.className='history-indicators';values.textContent='RSI bleu (14) : '+(snap.rsi?.length?snap.rsi[snap.rsi.length-1].toFixed(2):'—')+' · MACD rouge : '+(snap.macdMain?.length?snap.macdMain[snap.macdMain.length-1].toFixed(6):'—');wrap.append(values);
  const checks=document.createElement('p');checks.className='history-checks';checks.textContent=(snap.checks||[]).map(c=>(c[1]===true?'✓ ':c[1]===false?'○ ':'— ')+c[0]+(typeof c[1]==='string'?' · '+c[1]:'')).join(' · ');wrap.append(checks);
  const result=document.createElement('p');result.className='history-five-result';result.textContent=item.status==='EN COURS'?'Résultat : en attente de la clôture de la prochaine bougie M5':item.status+' · clôture de la prochaine bougie : '+(Number.isFinite(item.finalClose)?item.finalClose:'—');wrap.append(result);
@@ -195,7 +195,7 @@ function renderPredictionHistory(){
   const pair=document.createElement('b');pair.textContent=item.pair;
   const direction=document.createElement('strong');direction.textContent=item.direction+' · '+(item.status||'EN COURS');top.append(pair,direction);appendSafetyBadge(top,item);
   const detail=document.createElement('p');detail.textContent=(item.rule||'Signal technique')+' · RSI '+(item.rsi??'—')+' · '+strategyLabel(item.strategy);
-  const levels=document.createElement('p');levels.textContent='Stratégie '+(item.strategy||'—')+' · Entrée de référence : '+(Number.isFinite(item.entry)?item.entry:'—')+' · résultat attendu à la prochaine bougie M5 uniquement';
+  const levels=document.createElement('p');levels.textContent='Clôture de confirmation : '+(Number.isFinite(item.entry)?item.entry:'—')+' · évaluation limitée à la prochaine bougie M5';
   const time=document.createElement('small');time.textContent='Détecté : '+new Date(item.time).toLocaleString('fr-FR');
   row.append(top,detail,levels,time);
   if(['principale_zone','rsi_30_70','zone_30_70'].includes(item.strategy)){const timer=document.createElement('small');timer.className='detection-timer';timer.textContent='1re bougie : aucune animation';row.append(timer);}
@@ -259,6 +259,8 @@ function evaluateDetectionHistory(pair,bars,macd,signal,rsiValues){
   // Une prédiction Trend Pullback est évaluée uniquement à la clôture de la bougie M5 suivante.
   const resultIndex=start+1;
   if(resultIndex>=bars.length){keep.push(item);continue;}
+  const signalStamp=new Date(bars[start].time).getTime(),resultStamp=new Date(bars[resultIndex].time).getTime();
+  if(!Number.isFinite(signalStamp)||resultStamp-signalStamp!==300000){keep.push(item);continue;}
   const sign=item.direction==='HAUSSIÈRE'?1:-1;
   if(legacyZone){
    if(start<1){changed=true;continue;}
