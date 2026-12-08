@@ -61,6 +61,14 @@ Deux backtests séparés sont disponibles dans GitHub Actions : workflow **« Ba
 - Le backtest Deriv exige que le signal et les trois bougies M5 d'évaluation soient consécutifs. Les séquences traversant une fermeture de marché ou une lacune sont écartées.
 - Les prix Deriv peuvent différer de BiQuote et de MT5 ; ce rapport est une vérification indépendante, pas une reproduction exacte des cours du laboratoire.
 
+## Validation indépendante du moteur Trend Pullback live
+
+Le workflow de backtest produit désormais un rapport distinct `trend-pullback-exact-report.json` à partir des bougies publiques Deriv, sans mélanger ces prix aux données BiQuote du laboratoire. Ce replay reprend les conditions du détecteur Trend Pullback live : biais M15/H1 calculé uniquement sur les bougies déjà clôturées, EMA20/EMA50 M5, repli puis reprise EMA20, franchissement RSI 50, MACD(12,26,9), modèle validé de 4 ou 5 bougies et filtre ATR 10–90.
+
+La fenêtre de comptage par défaut est du 1er novembre 2026 inclus au 9 décembre 2026 exclu (UTC), afin de couvrir novembre et le 8 décembre. Les historiques précédant novembre servent uniquement à chauffer les indicateurs et confirmer les tendances supérieures. Le résultat est évalué sur la seule bougie M5 immédiatement suivante : haussière gagnée si sa clôture dépasse son ouverture, baissière gagnée si elle clôture sous son ouverture, doji neutre. Une bougie suivante absente ou non consécutive n'est pas évaluée.
+
+Ce rapport est distinct de l'ancien essai expérimental « Trend Pullback 80 » (SL/TP et horizon multi-bougies), qui ne reproduit pas la règle live d'une seule bougie. Les résultats restent descriptifs, avant coûts, et ne démontrent pas une rentabilité. Le rapport Deriv constitue une validation indépendante des prix BiQuote, pas une reproduction exacte des cotations MT5.
+
 ## Limites
 Le tableau de bord ne transforme pas les scores techniques en probabilités. La profondeur historique publique de BiQuote limite la période disponible ; un échantillon court ne valide pas une stratégie. Les prix BiQuote peuvent différer de ceux d'un compte MT5 ou d'un autre fournisseur. Les résultats passés ne garantissent aucun résultat futur.
 
