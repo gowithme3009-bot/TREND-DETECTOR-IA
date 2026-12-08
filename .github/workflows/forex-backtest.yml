@@ -1,6 +1,12 @@
 name: Backtest descriptif Forex — sur demande et hebdomadaire
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/trend_pullback_backtest.py"
+      - "tests/test_trend_pullback_backtest.py"
+      - ".github/workflows/forex-backtest.yml"
   workflow_dispatch:
   schedule:
     - cron: "30 6 * * 1"
@@ -35,7 +41,7 @@ jobs:
       - name: Rejouer les stratégies sur l'historique Deriv indépendant
         run: python3 -m scripts.forex_backtest --source deriv --data-file deriv-history.json | tee deriv-backtest-report.json
       - name: Rejouer les règles exactes du moteur Trend Pullback live sur Deriv, une seule bougie suivante
-        run: python3 -m scripts.trend_pullback_backtest --data-file deriv-history.json --output trend-pullback-exact-report.json | tee trend-pullback-exact-summary.json
+        run: python3 -m scripts.trend_pullback_backtest --data-file deriv-history.json --start-utc 2026-11-01T00:00:00Z --end-utc 2026-12-09T00:00:00Z --output trend-pullback-exact-report.json | tee trend-pullback-exact-summary.json
       - name: Tester séparément l’ancienne recherche expérimentale Trend Pullback 80 sur Deriv
         run: python3 -m scripts.forex_trend_pullback_research --data-file deriv-history.json --output trend-pullback-research-report.json | tee trend-pullback-summary.json
       - name: Publier les rapports et les données historiques
