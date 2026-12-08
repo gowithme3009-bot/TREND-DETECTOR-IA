@@ -1,4 +1,5 @@
 name: Backtest descriptif Forex — sur demande et hebdomadaire
+# Contrôle PR : valider les tests et le replay avant toute fusion.
 
 on:
   pull_request:
