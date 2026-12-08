@@ -654,6 +654,39 @@ def active_signal_rules(conditions):
 
 
 
+def macd_lines_parallel(main, signal, direction):
+    """Exige deux lignes MACD orientées ensemble, proches du parallélisme et à écart stable."""
+    sign = 1 if direction == "HAUSSIÈRE" else -1 if direction == "BAISSIÈRE" else 0
+    if not sign or len(main) < 3 or len(signal) < 3:
+        return False
+    try:
+        macd = [float(value) for value in main[-3:]]
+        signal_line = [float(value) for value in signal[-3:]]
+    except (TypeError, ValueError):
+        return False
+    if not all(math.isfinite(value) for value in macd + signal_line):
+        return False
+    macd_slopes = [macd[1]-macd[0], macd[2]-macd[1]]
+    signal_slopes = [signal_line[1]-signal_line[0], signal_line[2]-signal_line[1]]
+    for macd_slope, signal_slope in zip(macd_slopes, signal_slopes):
+        scale = max(abs(macd_slope), abs(signal_slope))
+        if scale <= 0 or sign*macd_slope <= 0 or sign*signal_slope <= 0:
+            return False
+        if abs(macd_slope-signal_slope) > 0.35*scale:
+            return False
+    signed_gaps = [a-b for a, b in zip(macd, signal_line)]
+    gaps = [abs(gap) for gap in signed_gaps]
+    if any(gap == 0 for gap in signed_gaps) or not all(
+        (gap > 0) == (signed_gaps[0] > 0) for gap in signed_gaps
+    ):
+        return False
+    return (
+        all(gap > 1e-12 for gap in gaps)
+        and abs(gaps[2]-gaps[1]) <= 0.25*max(gaps[1], gaps[2])
+        and gaps[2] <= gaps[1]*1.25
+    )
+
+
 def trend_pullback_signal(bars, higher_bull, higher_bear):
     """Signal strict Trend Pullback : tendance M15/H1, repli EMA20, reprise RSI/MACD et modèle validé."""
     if not isinstance(bars, list) or len(bars) < 120:
@@ -727,6 +760,8 @@ def trend_pullback_signal(bars, higher_bull, higher_bear):
         macd[i] < macd[i-1] < macd[i-2] and macd[i] < macd_signal[i]
     )
     if not macd_confirm:
+        return None
+    if not macd_lines_parallel(macd, macd_signal, direction):
         return None
     if not (confirm_candle_pattern(bars[-4:], direction) or confirm_candle_pattern(bars[-5:], direction)):
         return None
