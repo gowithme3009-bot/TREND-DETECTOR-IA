@@ -265,7 +265,15 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-file", required=True)
     parser.add_argument("--output", default="trend-pullback-exact-report.json")
+    parser.add_argument("--start-utc", default="2026-11-01T00:00:00Z",
+                        help="Début inclusif de la fenêtre de comptage (UTC)")
+    parser.add_argument("--end-utc", default="2026-12-09T00:00:00Z",
+                        help="Fin exclusive de la fenêtre de comptage (UTC)")
     args = parser.parse_args()
+    start_utc = datetime.fromisoformat(args.start_utc.replace("Z", "+00:00"))
+    end_utc = datetime.fromisoformat(args.end_utc.replace("Z", "+00:00"))
+    if start_utc.tzinfo is None or end_utc.tzinfo is None or end_utc <= start_utc:
+        raise SystemExit("Fenêtre UTC invalide")
     payload = json.loads(Path(args.data_file).read_text(encoding="utf-8"))
     if payload.get("source") != "Deriv public WebSocket candles":
         raise SystemExit("Fichier Deriv non reconnu")
@@ -278,6 +286,8 @@ def main():
             continue
         try:
             records, diagnostics = evaluate_pair(symbol, data)
+            records = [r for r in records
+                       if start_utc <= stamp({"openTime": r["signal_open_utc"]}) < end_utc]
             all_records.extend(records)
             wins = sum(r["result"] == "GAGNÉE" for r in records)
             losses = sum(r["result"] == "PERDUE" for r in records)
@@ -300,6 +310,8 @@ def main():
         "strategy": "Trend Pullback M5 — règles du moteur live",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "source": payload["source"],
+        "requested_window_utc": {"start_inclusive": start_utc.isoformat(),
+                                 "end_exclusive": end_utc.isoformat()},
         "period_start_utc": min((r["signal_open_utc"] for r in all_records), default=None),
         "period_end_utc": max((r["evaluation_open_utc"] for r in all_records), default=None),
         "method": "Signal à clôture M5 après biais M15/H1 clos, EMA20/50, repli/reprise EMA20, RSI50, MACD 3 points, modèle 4/5 bougies, filtre ATR 10-90; résultat uniquement sur la bougie M5 suivante. Pas de bougie suivante continue = non évaluable.",
