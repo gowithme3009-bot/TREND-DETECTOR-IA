@@ -14,6 +14,8 @@ const monitorMatch = app.match(/const monitorPairs = (\{[\s\S]*?\n\});/);
 assert(monitorMatch, 'La liste du moniteur navigateur doit exister');
 assert.deepEqual({...vm.runInNewContext('('+monitorMatch[1]+')')}, expected);
 assert.match(app,/function trendPullbackSignal\(/,'Le nouveau moteur Trend Pullback doit être présent');
+assert.match(app,/function macdLinesParallel\(/,'Les deux lignes MACD doivent être contrôlées ensemble');
+assert.match(app,/macdLinesParallel\(mac\.main,mac\.signal,direction\)/,'Trend Pullback doit exiger le parallélisme des deux lignes MACD');
 assert.match(app,/const signal=trendPullbackSignal\(bars/,'Le moniteur navigateur doit utiliser Trend Pullback');
 assert.match(app,/trendPullbackSignal\(b,m15Result/,'Le radar de scan doit utiliser Trend Pullback');
 assert.match(app,/item\.strategy!=='trend_pullback'/,'Les anciennes prédictions en cours ne doivent pas être évaluées par le nouveau moteur');

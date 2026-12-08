@@ -3,7 +3,25 @@ from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
-from scripts.forex_alerts import SYMBOLS, active_prediction_conditions, active_signal_rules, candidate_confirmation_status, candidate_result, confirm_candle_pattern, detect_conditions, higher_timeframe_agreement, is_forex_weekend, normalized_macd_rsi_parallel, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
+from scripts.forex_alerts import SYMBOLS, active_prediction_conditions, active_signal_rules, candidate_confirmation_status, candidate_result, confirm_candle_pattern, detect_conditions, higher_timeframe_agreement, is_forex_weekend, normalized_macd_rsi_parallel, macd_lines_parallel, prepare_closed_bars, validate_latest_bar_freshness, validate_recent_m5_continuity
+
+
+
+class TestTrendPullbackMacdLinesParallel(unittest.TestCase):
+    def test_parallel_rising_macd_lines_are_accepted(self):
+        self.assertTrue(macd_lines_parallel([1.0, 1.2, 1.4], [0.5, 0.7, 0.9], "HAUSSIÈRE"))
+
+    def test_parallel_falling_macd_lines_are_accepted(self):
+        self.assertTrue(macd_lines_parallel([1.4, 1.2, 1.0], [0.9, 0.7, 0.5], "BAISSIÈRE"))
+
+    def test_crossing_macd_lines_are_rejected(self):
+        self.assertFalse(macd_lines_parallel([1.0, 1.2, 1.4], [1.1, 1.19, 1.3], "HAUSSIÈRE"))
+
+    def test_diverging_macd_lines_are_rejected(self):
+        self.assertFalse(macd_lines_parallel([1.0, 1.3, 1.8], [0.5, 0.6, 0.7], "HAUSSIÈRE"))
+
+    def test_opposite_slopes_are_rejected(self):
+        self.assertFalse(macd_lines_parallel([1.0, 1.2, 1.4], [0.5, 0.4, 0.3], "HAUSSIÈRE"))
 
 
 class TestSevenForexPairs(unittest.TestCase):

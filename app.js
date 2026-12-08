@@ -352,6 +352,18 @@ function timeframeBias(bars){
  return {direction:up?'HAUSSIÈRE':down?'BAISSIÈRE':'NEUTRE',rsi:rv[i],close:bars[i].close};
 }
 
+function macdLinesParallel(main,signal,direction){
+ const sign=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0;
+ if(!sign||!Array.isArray(main)||!Array.isArray(signal)||main.length<3||signal.length<3)return false;
+ const m=main.slice(-3).map(Number),s=signal.slice(-3).map(Number);
+ if([...m,...s].some(v=>!Number.isFinite(v)))return false;
+ const ms=[m[1]-m[0],m[2]-m[1]],ss=[s[1]-s[0],s[2]-s[1]];
+ if(!ms.every((v,i)=>sign*v>0&&sign*ss[i]>0&&Math.abs(v-ss[i])<=.35*Math.max(Math.abs(v),Math.abs(ss[i]))))return false;
+ const gaps=m.map((v,i)=>v-s[i]);
+ if(!gaps.every(g=>g!==0&&Math.sign(g)===Math.sign(gaps[0])))return false;
+ const abs=gaps.map(Math.abs);
+ return abs.every(v=>v>1e-12)&&Math.abs(abs[2]-abs[1])<=.25*Math.max(abs[1],abs[2])&&abs[2]<=abs[1]*1.25;
+}
 function trendPullbackSignal(m5,m15,h1){
  const noSignal={direction:'',reason:'AUCUN SIGNAL'};
  if(!Array.isArray(m5)||m5.length<120)return {...noSignal,reason:'Historique M5 insuffisant'};
@@ -378,6 +390,7 @@ function trendPullbackSignal(m5,m15,h1){
  if(!reclaim)return {...noSignal,reason:'Reprise après repli non confirmée'};
  if(!rsiConfirm)return {...noSignal,reason:'RSI(14) ne confirme pas le retour au-dessus/au-dessous de 50'};
  if(!macdConfirm)return {...noSignal,reason:'MACD ne confirme pas la reprise'};
+ if(!macdLinesParallel(mac.main,mac.signal,direction))return {...noSignal,reason:'Lignes MACD non parallèles ou écart instable'};
  if(!pattern)return {...noSignal,reason:'Modèle validé de 4 ou 5 bougies absent'};
  return {direction,reason:'Trend Pullback confirmé',rsi:rv[i],atr,atrPercentile:Number((percentile*100).toFixed(1)),timeframes:bias,modelBars:confirmCandlePattern(m5.slice(-4),direction)?4:5,barTime:m5[i].time,entry:m5[i].close};
 }
