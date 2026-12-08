@@ -653,6 +653,90 @@ def active_signal_rules(conditions):
     return [rule for rule in rules if conditions.get(rule[0])]
 
 
+
+def trend_pullback_signal(bars, higher_bull, higher_bear):
+    """Signal strict Trend Pullback : tendance M15/H1, repli EMA20, reprise RSI/MACD et modèle validé."""
+    if not isinstance(bars, list) or len(bars) < 120:
+        return None
+    if bool(higher_bull) == bool(higher_bear):
+        return None
+    direction = "HAUSSIÈRE" if higher_bull else "BAISSIÈRE"
+    sign = 1 if direction == "HAUSSIÈRE" else -1
+    closes = [float(bar["close"]) for bar in bars]
+    highs = [float(bar["high"]) for bar in bars]
+    lows = [float(bar["low"]) for bar in bars]
+    e20, e50, values_rsi = ema(closes, 20), ema(closes, 50), rsi(closes, 14)
+    fast, slow = ema(closes, 12), ema(closes, 26)
+    macd = [None if fast[i] is None or slow[i] is None else fast[i] - slow[i] for i in range(len(closes))]
+    valid_macd = [(i, value) for i, value in enumerate(macd) if value is not None]
+    signal_values = ema([value for _, value in valid_macd], 9)
+    macd_signal = [None] * len(macd)
+    for (index, _), value in zip(valid_macd, signal_values):
+        macd_signal[index] = value
+    i = len(bars) - 1
+    required = (e20[i], e20[i-1], e20[i-3], e50[i], values_rsi[i], values_rsi[i-1],
+                macd[i], macd[i-1], macd[i-2], macd_signal[i])
+    if any(value is None or not math.isfinite(value) for value in required):
+        return None
+    true_ranges = []
+    for index, bar in enumerate(bars):
+        high, low = highs[index], lows[index]
+        true_ranges.append(high-low if index == 0 else max(
+            high-low, abs(high-closes[index-1]), abs(low-closes[index-1])))
+    atr = sum(true_ranges[-14:]) / 14
+    if not math.isfinite(atr) or atr <= 0:
+        return None
+    atr_percentages = []
+    for end in range(13, len(true_ranges)):
+        atr_value = sum(true_ranges[end-13:end+1]) / 14
+        if closes[end] <= 0:
+            return None
+        atr_percentages.append(atr_value / closes[end])
+    sample = atr_percentages[-100:]
+    if len(sample) < 20:
+        return None
+    percentile = sum(value <= sample[-1] for value in sample) / len(sample)
+    if percentile < 0.10 or percentile > 0.90:
+        return None
+    if sign * (e20[i]-e50[i]) <= 0 or sign * (e20[i]-e20[i-3]) <= 0:
+        return None
+    pullback = any(
+        bar["low"] <= e20[i-4+j] + atr*0.25 if sign > 0
+        else bar["high"] >= e20[i-4+j] - atr*0.25
+        for j, bar in enumerate(bars[-5:-1])
+    )
+    if not pullback:
+        return None
+    reclaim = (
+        bars[i-1]["close"] <= e20[i-1] + atr*0.10 and bars[i]["close"] > e20[i]
+        if sign > 0 else
+        bars[i-1]["close"] >= e20[i-1] - atr*0.10 and bars[i]["close"] < e20[i]
+    )
+    if not reclaim:
+        return None
+    rsi_confirm = values_rsi[i-1] <= 50 < values_rsi[i] if sign > 0 else values_rsi[i-1] >= 50 > values_rsi[i]
+    if not rsi_confirm:
+        return None
+    macd_confirm = (
+        macd[i] > macd[i-1] > macd[i-2] and macd[i] > macd_signal[i]
+        if sign > 0 else
+        macd[i] < macd[i-1] < macd[i-2] and macd[i] < macd_signal[i]
+    )
+    if not macd_confirm:
+        return None
+    if not (confirm_candle_pattern(bars[-4:], direction) or confirm_candle_pattern(bars[-5:], direction)):
+        return None
+    return {
+        "direction": direction,
+        "rsi": values_rsi[i],
+        "atr": atr,
+        "atr_percentile": round(percentile*100, 1),
+        "bar_time": bars[i]["openTime"],
+        "entry": closes[i],
+        "model_bars": 4 if confirm_candle_pattern(bars[-4:], direction) else 5,
+    }
+
+
 def inspect_pair(symbol, label, state):
     data = get_json(API_BASE.format(symbol=symbol))
     if not isinstance(data, dict):
@@ -680,57 +764,32 @@ def inspect_pair(symbol, label, state):
     for (index, _), signal_value in zip(valid_macd, signal_values):
         macd_signal[index] = signal_value
 
-    conditions = detect_conditions(macd, values_rsi, macd_signal, bars)
     current_rsi = format(values_rsi[i], ".2f")
     higher_frames_agree_bull, higher_frames_agree_bear, higher_frame_error = higher_timeframe_agreement(symbol)
     if higher_frame_error:
-        print(
-            label + " : filtre M15/H1 indisponible (" + higher_frame_error
-            + ") ; stratégie principale suspendue, stratégie secondaire M5 conservée.",
-            file=sys.stderr,
-        )
-    conditions["bullish_30_70"] = conditions.get("bullish_30_70", False) and higher_frames_agree_bull
-    conditions["bearish_30_70"] = conditions.get("bearish_30_70", False) and higher_frames_agree_bear
-    conditions["extreme_bullish"] = conditions.get("extreme_bullish", False) and higher_frames_agree_bull
-    conditions["extreme_bearish"] = conditions.get("extreme_bearish", False) and higher_frames_agree_bear
-    signal_rules = active_signal_rules(conditions)
-    try:
-        m5_direction = timeframe_bias(bars)
-    except (RuntimeError, ValueError, TypeError):
-        m5_direction = "NEUTRE"
+        print(label + " : contexte M15/H1 indisponible ; aucun signal Trend Pullback ne sera créé.", file=sys.stderr)
     state.setdefault("sent_signal_keys", [])
     sent_keys = set(state["sent_signal_keys"])
-    for condition_key, direction, strategy_key, strategy_label in signal_rules:
-        if not conditions.get(condition_key):
-            continue
-        timeframe_points = 20 if strategy_key in ("rsi_30_70", "rsi_extreme") else (
-            20 if m5_direction == direction else 10 if m5_direction == "NEUTRE" else 0
-        )
-        quality = strategy_quality_score(macd, values_rsi, bars, direction, timeframe_points)
-        if not quality["accepted"]:
-            print(label + " : signal écarté, score qualité " + str(quality["score"]) + "/100 (<70), détails " + str(quality["breakdown"]) + ".")
-            continue
-        signal_key = "|".join((strategy_key, direction, str(bar_time)))
-        if signal_key in sent_keys:
-            continue
-        if strategy_key == "rsi_extreme":
-            confirmation = "RSI bleu et MACD rouge presque parallèles, même direction, écart stable ; accord M15/H1."
-        else:
-            pattern = "modèle gauche 4 bougies" if confirm_candle_pattern(bars[-4:], direction) else "modèle droit 5 bougies"
-            confirmation = "RSI bleu et MACD rouge presque parallèles, sans croisement ni écart qui se referme ; " + pattern
-        message = (
-            label + " — " + direction + "\\n"
-            + strategy_label + "\\n"
-            + "RSI(14) : " + current_rsi + "\\n"
-            + "Confirmation : " + confirmation + "\\n"
-            + "Qualité technique : " + str(quality["score"]) + "/100 (" + quality["level"] + ") · MACD " + str(quality["breakdown"]["macd"]) + "/30 · RSI " + str(quality["breakdown"]["rsi"]) + "/20 · bougies " + str(quality["breakdown"]["bougies"]) + "/20 · contexte " + str(quality["breakdown"]["contexte"]) + "/20 · volatilité " + str(quality["breakdown"]["volatilite"]) + "/10\\n"
-            + "Clôture M5 : " + str(bar_time) + "\\n"
-            + "Surveillance technique uniquement. Aucun ordre envoyé."
-        )
-        send_ntfy(label + " — " + direction + " — " + strategy_label, message,
-                  tags="chart_with_upwards_trend,warning" if direction == "HAUSSIÈRE" else "chart_with_downwards_trend,warning")
-        sent_keys.add(signal_key)
-        print(label + " : notification " + direction + " envoyée (" + strategy_label + ").")
+    candidate = trend_pullback_signal(bars, higher_frames_agree_bull, higher_frames_agree_bear)
+    if candidate:
+        direction = candidate["direction"]
+        signal_key = "|".join(("trend_pullback", direction, str(candidate["bar_time"])))
+        if signal_key not in sent_keys:
+            message = (
+                label + " — " + direction + "\\n"
+                + "TREND PULLBACK · tendance M15/H1 alignée · repli EMA20 puis reprise\\n"
+                + "RSI(14) : " + format(candidate["rsi"], ".2f") + " · MACD confirmé\\n"
+                + "Modèle validé : " + str(candidate["model_bars"]) + " bougies M5 clôturées\\n"
+                + "Prévision : direction de la prochaine bougie M5 uniquement\\n"
+                + "Clôture de confirmation UTC : " + str(candidate["bar_time"]) + "\\n"
+                + "Surveillance technique uniquement. Aucun ordre envoyé."
+            )
+            send_ntfy(label + " — " + direction + " — Trend Pullback", message,
+                      tags="chart_with_upwards_trend,warning" if direction == "HAUSSIÈRE" else "chart_with_downwards_trend,warning")
+            sent_keys.add(signal_key)
+            print(label + " : prédiction " + direction + " envoyée pour une seule bougie M5 suivante.")
+    else:
+        print(label + " : aucun signal Trend Pullback suffisamment confirmé.")
     state["sent_signal_keys"] = sorted(sent_keys)[-200:]
     print("Contrôle terminé : " + label + " M5, source BiQuote, bougie clôturée " + bar_time
           + " UTC, RSI(14) " + current_rsi + ".")
