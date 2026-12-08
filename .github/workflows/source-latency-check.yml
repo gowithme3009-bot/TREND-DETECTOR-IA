@@ -17,5 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
       - name: Mesurer la publication des bougies M5 sur les sept paires
         run: node scripts/source_latency_check.js
