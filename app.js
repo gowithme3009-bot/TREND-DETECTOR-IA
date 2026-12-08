@@ -147,34 +147,30 @@ function runDueAutoRefresh(){
  const cancel=autoRefreshTimer;
  autoRefreshTimer=null;nextScanAt=0;
  if(typeof cancel==='function')cancel();
- // Prépare immédiatement le cycle M5 suivant : le compteur ne reste jamais bloqué à 0 pendant l'analyse.
- ensureAutoRefreshScheduled();
  if(analysisBusy){autoRefreshPending=true;return true;}
+ autoRefreshPending=false;
  analyze();
  return true;
 }
 function ensureAutoRefreshScheduled(){
  if(!autoRefreshEnabled||isForexWeekend())return;
- // Une échéance atteinte pendant une analyse est mise en attente, sans perdre le cycle suivant.
- if(autoRefreshPending&&!analysisBusy){
+ // Une échéance arrivée pendant une analyse est lancée dès que celle-ci libère le verrou.
+ if(autoRefreshPending){
+  if(analysisBusy)return;
   autoRefreshPending=false;
-  setTimeout(()=>analyze(),0);
+  if(autoRefreshTimer!==null&&typeof autoRefreshTimer==='function')autoRefreshTimer();
+  autoRefreshTimer=null;nextScanAt=0;
+  setTimeout(()=>{if(!analysisBusy&&!isForexWeekend())analyze();else if(analysisBusy)autoRefreshPending=true;},0);
+  return;
  }
- if(autoRefreshTimer!==null&&nextScanAt===0){
-  if(typeof autoRefreshTimer==='function')autoRefreshTimer();
-  autoRefreshTimer=null;
- }
- if(nextScanAt>0&&Date.now()>=nextScanAt){
-  runDueAutoRefresh();return;
- }
+ if(nextScanAt>0&&Date.now()>=nextScanAt){runDueAutoRefresh();return;}
  if(autoRefreshTimer!==null)return;
- nextScanAt=nextM5CheckAt();
+ if(!nextScanAt)nextScanAt=nextM5CheckAt();
  const scheduledAt=nextScanAt;
  autoRefreshTimer=scheduleM5(()=>{
   autoRefreshTimer=null;nextScanAt=0;
-  // Ancre le prochain compte à rebours sur la prochaine clôture M5 avant de lancer le scan.
-  ensureAutoRefreshScheduled();
   if(analysisBusy){autoRefreshPending=true;return;}
+  autoRefreshPending=false;
   analyze();
  },scheduledAt);
 }
