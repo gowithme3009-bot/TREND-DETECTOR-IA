@@ -5,7 +5,18 @@ async function acquireHttpSlot(){if(activeHttpRequests<MAX_HTTP_CONCURRENCY){act
 function releaseHttpSlot(){if(httpWaiters.length){httpWaiters.shift()();return;}activeHttpRequests=Math.max(0,activeHttpRequests-1);}
 async function fetchWithTimeout(url,options={},timeoutMs=20000){await acquireHttpSlot();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal});}catch(error){if(controller.signal.aborted)throw new Error('Délai de réponse dépassé (20 s) · réessayez');throw error;}finally{clearTimeout(timer);releaseHttpSlot();}}
 async function fetchJsonDedup(url,options={},timeoutMs=20000){const key=(options.method||'GET')+' '+url;if(inflightJsonRequests.has(key))return inflightJsonRequests.get(key);const request=(async()=>{const response=await fetchWithTimeout(url,options,timeoutMs);const data=await response.json();return {response,data};})();inflightJsonRequests.set(key,request);try{return await request;}finally{if(inflightJsonRequests.get(key)===request)inflightJsonRequests.delete(key);}}
-function validateRecentM5Continuity(bars,count=3){if(!Array.isArray(bars)||bars.length<count)throw new Error('Historique M5 insuffisant pour contrôler la continuité');const stamps=bars.slice(-count).map(x=>new Date(x.time).getTime());if(stamps.some(x=>!Number.isFinite(x)))throw new Error('Horodatage M5 invalide');for(let i=1;i<stamps.length;i++)if(stamps[i]-stamps[i-1]!==300000)throw new Error('Bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation');return stamps;}
+function isForexWeekendSessionGap(previousStamp,currentStamp,stepMs){
+ const format=stamp=>Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(stamp)).map(part=>[part.type,part.value]));
+ const previous=format(previousStamp),current=format(currentStamp);
+ const previousMinutes=Number(previous.hour)*60+Number(previous.minute)+Number(previous.second)/60;
+ const currentMinutes=Number(current.hour)*60+Number(current.minute)+Number(current.second)/60;
+ return previous.weekday==='Fri'&&current.weekday==='Sun'&&previousMinutes+stepMs/60000<=17*60&&currentMinutes>=17*60;
+}
+function isValidMarketBarGap(previousStamp,currentStamp,stepMs){
+ const gap=currentStamp-previousStamp;
+ return gap===stepMs||(gap>stepMs&&isForexWeekendSessionGap(previousStamp,currentStamp,stepMs));
+}
+function validateRecentM5Continuity(bars,count=3){if(!Array.isArray(bars)||bars.length<count)throw new Error('Historique M5 insuffisant pour contrôler la continuité');const stamps=bars.slice(-count).map(x=>new Date(x.time).getTime());if(stamps.some(x=>!Number.isFinite(x)))throw new Error('Horodatage M5 invalide');for(let i=1;i<stamps.length;i++)if(!isValidMarketBarGap(stamps[i-1],stamps[i],300000))throw new Error('Bougies M5 manquantes ou intervalle différent de 5 minutes sur la séquence de confirmation');return stamps;}
 function parseOHLCOpenTime(value){if(typeof value!=='string'||!/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(value))return null;const stamp=Date.parse(value);return Number.isFinite(stamp)?stamp:null;}
 function isValidOHLCBar(q){if(!q||parseOHLCOpenTime(q.openTime)===null)return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
 function prepareClosedOHLCBars(raw){
@@ -403,9 +414,8 @@ async function fetchMonitorTimeframe(symbol,interval,stepMs,limit=220){
  if(bars.length<60)throw new Error(interval+' : historique insuffisant');
  const stamps=bars.slice(-3).map(x=>new Date(x.time).getTime());
  if(stamps.some(x=>!Number.isFinite(x)))throw new Error(interval+' : horodatage invalide');
- const maxGap=stepMs;
  const gaps=[stamps[1]-stamps[0],stamps[2]-stamps[1]];
- if(gaps.some(gap=>gap<stepMs||gap>maxGap||gap%stepMs!==0))throw new Error(interval+' : continuité des bougies invalide');
+ if(gaps.some((gap,index)=>!isValidMarketBarGap(stamps[index],stamps[index+1],stepMs)))throw new Error(interval+' : continuité des bougies invalide');
  const closeStamp=stamps[2]+stepMs,age=(Date.now()-closeStamp)/1000;
  if(closeStamp-Date.now()>120000||age>stepMs/1000*2.5)throw new Error(interval+' : dernière clôture trop ancienne');
  return bars;
