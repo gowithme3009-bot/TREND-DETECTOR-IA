@@ -136,7 +136,16 @@ function runDueAutoRefresh(){
 }
 function ensureAutoRefreshScheduled(){
  if(!autoRefreshEnabled||isForexWeekend())return;
- if(autoRefreshPending&&!analysisBusy){autoRefreshPending=false;analyze();return;}
+ if(autoRefreshPending){
+  if(!analysisBusy){
+   autoRefreshPending=false;
+   if(typeof autoRefreshTimer==='function')autoRefreshTimer();
+   autoRefreshTimer=null;nextScanAt=0;
+   analyze();
+  }
+  // L'échéance M5 est atteinte : aucun second minuteur pendant la fin du scan.
+  return;
+ }
  // Répare aussi un état incohérent : poignée de minuteur présente mais échéance perdue.
  if(autoRefreshTimer!==null&&nextScanAt===0){
   if(typeof autoRefreshTimer==='function')autoRefreshTimer();
@@ -160,7 +169,7 @@ function updateScanCountdown(){
  if(isForexWeekend()){showState('Pause week-end · reprise automatique à la réouverture','PAUSE',0);return;}
  if(!navigator.onLine){showState('Connexion réseau indisponible','HORS LIGNE',0);return;}
  ensureAutoRefreshScheduled();
- if(autoRefreshPending&&analysisBusy){showState('Cycle M5 en attente de la fin de l’analyse','EN ATTENTE',0);return;}
+ if(autoRefreshPending&&analysisBusy){showState('Échéance M5 atteinte · démarrage dès la fin de l’analyse','00:00',0);return;}
  if(!nextScanAt){showState('Réparation du programmateur automatique…','--:--',0);return;}
  const remainingMs=Math.max(0,nextScanAt-Date.now()),left=Math.ceil(remainingMs/1000);
  const minutes=Math.floor(left/60),seconds=left%60;
@@ -241,7 +250,7 @@ async function analyze(manual=false){
   if(errors.length===total)throw Error('Aucune paire Forex n’a pu être analysée.');
   $('status').textContent='Scan terminé : '+valid.length+'/'+total+' paires Forex analysées, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');
  }catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}
- finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;currentScanProgress={done:completedPairs,total};if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}else if(autoRefreshPending){autoRefreshPending=false;setTimeout(()=>analyze(),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}updateScanCountdown();}
+ finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;currentScanProgress={done:completedPairs,total};if(manualScanQueued){manualScanQueued=false;if(autoRefreshPending){autoRefreshPending=false;if(typeof autoRefreshTimer==='function')autoRefreshTimer();autoRefreshTimer=null;nextScanAt=0;}setTimeout(()=>analyze(true),0);}else if(autoRefreshPending){autoRefreshPending=false;if(typeof autoRefreshTimer==='function')autoRefreshTimer();autoRefreshTimer=null;nextScanAt=0;setTimeout(()=>analyze(),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}updateScanCountdown();}
 }
 
 const DETECTOR_CANDLE_MS=5*60*1000;
