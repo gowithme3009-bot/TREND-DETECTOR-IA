@@ -3,8 +3,25 @@ const pairs={'EUR/USD':'EURUSD','GBP/USD':'GBPUSD','USD/JPY':'USDJPY','AUD/USD':
 const MAX_HTTP_CONCURRENCY=5,httpWaiters=[],inflightJsonRequests=new Map();let activeHttpRequests=0;
 async function acquireHttpSlot(){if(activeHttpRequests<MAX_HTTP_CONCURRENCY){activeHttpRequests++;return;}await new Promise(resolve=>httpWaiters.push(resolve));}
 function releaseHttpSlot(){if(httpWaiters.length){httpWaiters.shift()();return;}activeHttpRequests=Math.max(0,activeHttpRequests-1);}
-async function fetchWithTimeout(url,options={},timeoutMs=20000){await acquireHttpSlot();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);try{return await fetch(url,{...options,signal:controller.signal});}catch(error){if(controller.signal.aborted)throw new Error('Délai de réponse dépassé (20 s) · réessayez');throw error;}finally{clearTimeout(timer);releaseHttpSlot();}}
-async function fetchJsonDedup(url,options={},timeoutMs=20000){const key=(options.method||'GET')+' '+url;if(inflightJsonRequests.has(key))return inflightJsonRequests.get(key);const request=(async()=>{const response=await fetchWithTimeout(url,options,timeoutMs);const data=await response.json();return {response,data};})();inflightJsonRequests.set(key,request);try{return await request;}finally{if(inflightJsonRequests.get(key)===request)inflightJsonRequests.delete(key);}}
+async function fetchJsonDedup(url,options={},timeoutMs=20000){
+ const key=(options.method||'GET')+' '+url;
+ if(inflightJsonRequests.has(key))return inflightJsonRequests.get(key);
+ const request=(async()=>{
+  await acquireHttpSlot();
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{
+   // Le délai couvre aussi la lecture du corps JSON, pas seulement l'arrivée des en-têtes.
+   const response=await fetch(url,{...options,signal:controller.signal});
+   const data=await response.json();
+   return {response,data};
+  }catch(error){
+   if(controller.signal.aborted)throw new Error('Délai de réponse dépassé ('+Math.round(timeoutMs/1000)+' s) · requête interrompue pour libérer le scan');
+   throw error;
+  }finally{clearTimeout(timer);releaseHttpSlot();}
+ })();
+ inflightJsonRequests.set(key,request);
+ try{return await request;}finally{if(inflightJsonRequests.get(key)===request)inflightJsonRequests.delete(key);}
+}
 function isForexWeekendSessionGap(previousStamp,currentStamp,stepMs){
  const format=stamp=>Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(stamp)).map(part=>[part.type,part.value]));
  const previous=format(previousStamp),current=format(currentStamp);
