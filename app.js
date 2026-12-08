@@ -109,14 +109,39 @@ function isForexWeekend(now=new Date()){
 }
 const WEEKEND_PAUSE_MESSAGE='Marché Forex fermé · laboratoire en pause jusqu’à dimanche 17 h (heure de New York). Reprise automatique à la réouverture.';
 function nextM5CheckAt(now=Date.now()){return (Math.floor(now/REFRESH_MS)+1)*REFRESH_MS+M5_CLOSE_GRACE_MS;}
-function scheduleM5(callback){const runAt=nextM5CheckAt();let timer=null,done=false;const cleanup=()=>{if(timer!==null)clearTimeout(timer);document.removeEventListener('visibilitychange',onVisibility);};const check=()=>{if(done)return;if(document.hidden){timer=setTimeout(check,1000);return;}if(Date.now()<runAt){timer=setTimeout(check,Math.max(250,runAt-Date.now()));return;}done=true;cleanup();callback();};const onVisibility=()=>{if(!document.hidden)check();};timer=setTimeout(check,Math.max(250,runAt-Date.now()));document.addEventListener('visibilitychange',onVisibility);return timer;}
+function scheduleM5(callback){
+ const runAt=nextM5CheckAt();let timer=null,done=false;
+ const cleanup=()=>{if(timer!==null)clearTimeout(timer);document.removeEventListener('visibilitychange',onVisibility);};
+ const cancel=()=>{if(done)return;done=true;cleanup();};
+ const check=()=>{
+  if(done)return;
+  if(document.hidden){timer=setTimeout(check,1000);return;}
+  if(Date.now()<runAt){timer=setTimeout(check,Math.max(250,runAt-Date.now()));return;}
+  done=true;cleanup();callback();
+ };
+ const onVisibility=()=>{if(!document.hidden)check();};
+ timer=setTimeout(check,Math.max(250,runAt-Date.now()));
+ document.addEventListener('visibilitychange',onVisibility);
+ return cancel;
+}
 let autoRefreshTimer=null,analysisBusy=false,manualScanQueued=false,autoRefreshEnabled=false,nextScanAt=0;
+function runDueAutoRefresh(){
+ if(!autoRefreshEnabled||analysisBusy||!nextScanAt||Date.now()<nextScanAt||isForexWeekend())return false;
+ const cancel=autoRefreshTimer;
+ autoRefreshTimer=null;nextScanAt=0;
+ if(typeof cancel==='function')cancel();
+ analyze();
+ return true;
+}
 function ensureAutoRefreshScheduled(){
- if(!autoRefreshEnabled||analysisBusy||autoRefreshTimer!==null||isForexWeekend())return;
+ if(!autoRefreshEnabled||analysisBusy||isForexWeekend())return;
+ if(autoRefreshTimer!==null){
+  if(runDueAutoRefresh())return;
+  return;
+ }
  nextScanAt=nextM5CheckAt();
  autoRefreshTimer=scheduleM5(()=>{
-  autoRefreshTimer=null;
-  nextScanAt=0;
+  autoRefreshTimer=null;nextScanAt=0;
   analyze();
  });
 }
@@ -124,12 +149,17 @@ setInterval(()=>{
  const el=$('scan-countdown');if(!el)return;
  if(isForexWeekend()){el.textContent='Pause week-end · reprise automatique à la réouverture';return;}
  if(!navigator.onLine){el.textContent='Connexion réseau indisponible';return;}
- // Watchdog : réarme le cycle si un événement navigateur a perdu le minuteur.
+ // Watchdog : si l'échéance est dépassée, annule le minuteur dormant et lance un seul scan.
+ if(runDueAutoRefresh()){el.textContent='Échéance atteinte · actualisation en cours…';return;}
  ensureAutoRefreshScheduled();
  if(!nextScanAt){el.textContent='Réparation du programmateur automatique…';return;}
  const left=Math.max(0,Math.ceil((nextScanAt-Date.now())/1000));
  el.textContent=left===0?'Prochain scan : démarrage…':'Prochain scan dans '+Math.floor(left/60)+' min '+String(left%60).padStart(2,'0')+' s';
-},1000);window.addEventListener('offline',()=>{const el=$('scan-countdown');if(el)el.textContent='Hors connexion · vérifiez Internet';});window.addEventListener('online',()=>{const el=$('scan-countdown');if(el)el.textContent='Connexion rétablie · prochain contrôle programmé';});
+},1000);
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&runDueAutoRefresh())return;
+ if(!document.hidden)ensureAutoRefreshScheduled();
+});window.addEventListener('offline',()=>{const el=$('scan-countdown');if(el)el.textContent='Hors connexion · vérifiez Internet';});window.addEventListener('online',()=>{const el=$('scan-countdown');if(el)el.textContent='Connexion rétablie · prochain contrôle programmé';});
 function ema(v,n){let o=Array(v.length).fill(null);if(v.length<n)return o;let p=avg(v.slice(0,n));o[n-1]=p;let k=2/(n+1);for(let i=n;i<v.length;i++){p=v[i]*k+p*(1-k);o[i]=p;}return o;}
 function rsi(v,n=14){let o=Array(v.length).fill(null),g=0,l=0;if(v.length<=n)return o;for(let i=1;i<=n;i++){let d=v[i]-v[i-1];g+=Math.max(d,0);l+=Math.max(-d,0);}g/=n;l/=n;o[n]=l===0?100:100-100/(1+g/l);for(let i=n+1;i<v.length;i++){let d=v[i]-v[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;o[i]=l===0?100:100-100/(1+g/l);}return o;}
 function calc(b){const c=b.map(x=>x.close),r=rsi(c),m12=ema(c,12),m26=ema(c,26),line=c.map((_,i)=>m12[i]===null||m26[i]===null?null:m12[i]-m26[i]),first=line.findIndex(x=>x!==null),sigPart=ema(line.slice(first).map(Number),9),sig=Array(c.length).fill(null);sigPart.forEach((v,j)=>sig[first+j]=v);return {r,line,sig};}

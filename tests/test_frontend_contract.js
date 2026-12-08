@@ -92,6 +92,9 @@ assert.match(app,/Contrôle Deriv/,'Le résultat du contrôle Deriv doit être v
 
 
 assert.match(app,/function ensureAutoRefreshScheduled\(/,'Le programmateur M5 doit disposer d’un mécanisme de réarmement');
+assert.match(app,/function runDueAutoRefresh\(/,'Le watchdog doit détecter une échéance M5 dépassée');
+assert.match(app,/return cancel;/,'Le minuteur M5 doit pouvoir être annulé proprement');
+assert.match(app,/if\(runDueAutoRefresh\(\)\)/,'Le compte à rebours doit relancer un scan arrivé à échéance');
+assert.match(app,/document\.addEventListener\('visibilitychange',[\s\S]*?runDueAutoRefresh\(\)/,'Le retour à l’écran doit rattraper un scan arrivé à échéance');
 assert.match(app,/autoRefreshTimer!==null/,'Le watchdog doit empêcher la création de minuteurs en double');
-assert.match(app,/Watchdog : réarme le cycle/,'Le compte à rebours doit réparer un minuteur perdu');
-assert.match(app,/nextScanAt=0;\s*analyze\(\);/,'Le prochain scan doit réinitialiser son échéance avant de relancer l’analyse');
+assert.match(app,/Échéance atteinte · actualisation en cours/,'Le statut doit signaler la reprise d’un scan en retard');
