@@ -69,9 +69,9 @@ async function fetchBiQuote(code, targetOpen) {
     headers: { 'cache-control': 'no-cache' },
     signal: AbortSignal.timeout(8000)
   });
-  const observedAt = Date.now();
   if (!response.ok) throw new Error('BiQuote HTTP ' + response.status);
   const payload = await response.json();
+  const observedAt = Date.now();
   const bar = (payload.bars || []).find(item =>
     item && item.isOpen === false && Date.parse(item.openTime) === targetOpen
   );
