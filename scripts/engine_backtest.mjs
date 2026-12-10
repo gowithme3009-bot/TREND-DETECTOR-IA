@@ -95,9 +95,9 @@ function runPair(pair, raw) {
     if (m15Age < 0 || m15Age > M15_MS + 120000) continue;
     synchronizedCandidates++;
     if (!normalizedParallel(macdValues.slice(0, i + 1),
-                            rsiValues.slice(0, i + 1), direction) ||
+                            rsiValues.slice(0, i + 1), direction, 1 / pipSize) ||
         !normalizedParallel(m15MacdValues.slice(0, latestM15Index + 1),
-                            m15RsiValues.slice(0, latestM15Index + 1), direction)) {
+                            m15RsiValues.slice(0, latestM15Index + 1), direction, 1 / pipSize)) {
       parallelRejected++;
       continue;
     }
@@ -191,12 +191,12 @@ function main() {
     strategy_source: "engine.js — fonctions réellement appelées par laboratoire.html",
     rules: {
       timeframes: ["M5 modèle trois bougies", "M15 filtre RSI/MACD"],
-      candle_pattern: "Même modèle sur M5 et M15 : trois bougies clôturées, corps uniquement; bougie 1 opposée et plus petite, bougie 2 dans le sens du signal et plus grande que la 1, bougie 3 confirme",
+      candle_pattern: "M5 uniquement : trois bougies clôturées, corps uniquement; bougie 1 opposée et de petit corps, bougie 2 dans le sens du signal et plus grande que la 1, bougie 3 confirme",
       candle_body_ratio: "corps 2 strictement supérieur au corps 1",
       body_alignment_tolerance: "15 % du plus petit corps; mèches ignorées",
       m15_filter: "Pas de modèle de bougies obligatoire; RSI bleu et MACD rouge doivent présenter des pentes fortes, parallèles et concordantes sur les 20 dernières valeurs clôturées",
       synchronization: "Filtre M15 basé sur la dernière bougie clôturée disponible à l’instant de confirmation M5; donnée M15 refusée si périmée",
-      parallelism: "RSI bleu/MACD rouge sur M5 ET M15, 20 valeurs valides, pente normalisée minimale 0,05 dans le sens du signal et tolérance relative 35 %; aucun test de croisement ni d'écart vertical",
+      parallelism: "RSI bleu/MACD rouge sur M5 ET M15, 20 valeurs valides; force minimale 0,05 point RSI/barre et 0,05 pip MACD/barre, même sens; formes normalisées à 35 % de tolérance; aucun test de croisement ni d'écart vertical",
       evaluation: "entrée à l’ouverture réelle de la bougie M5 suivante, sortie à sa clôture",
       assumed_transaction_cost: COST_PIPS + " pip fixe par signal; hypothèse de calcul, pas un spread historique observé"
     },
