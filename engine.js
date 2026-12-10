@@ -172,7 +172,7 @@ export function analyzePair(m5Bars, m15Bars, now = Date.now()) {
   const r = rsi(closes), m = macd(closes);
   const alignedM = m.slice(-20), alignedR = r.slice(-20);
   if (!normalizedParallel(alignedM, alignedR, direction)) {
-    return none("Parallélisme RSI bleu / MACD rouge non confirmé", { targetCloseMs: target });
+    return none("Parallélisme RSI bleu / MACD rouge non confirmé", { targetCloseMs: target, confirmationCloseMs: m5[2].closeMs });
   }
   return {
     direction, reason: "M5 et M15 confirmés · synchronisation exacte · parallélisme RSI/MACD confirmé",
