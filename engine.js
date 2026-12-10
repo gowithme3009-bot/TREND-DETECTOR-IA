@@ -30,7 +30,10 @@ export function normalizeClosedBars(raw, intervalMs, now = Date.now()) {
   const bars = [];
   for (const item of raw) {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("Bougie invalide");
-    if (item.isOpen !== false) continue;
+    // BiQuote renvoie des bougies brutes avec epoch (secondes) et sans isOpen.
+    // Une bougie n'est retenue que si le fournisseur ne la marque pas ouverte
+    // et si sa période complète est terminée selon l'horloge UTC.
+    if (item.isOpen === true) continue;
     const openMs = timestampMs(item.openTime ?? item.time ?? item.epoch);
     const open = Number(item.open), high = Number(item.high), low = Number(item.low), close = Number(item.close);
     if (openMs === null || ![open, high, low, close].every(Number.isFinite) ||
