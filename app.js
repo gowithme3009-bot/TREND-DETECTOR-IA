@@ -185,13 +185,17 @@ function updateScanCountdown(){
  const showState=(message,time='--:--',percent=0)=>{el.textContent=message;if(clock)clock.textContent=time;if(fill)fill.style.width=Math.max(0,Math.min(100,percent))+'%';};
  if(isForexWeekend()){showState('Pause week-end · reprise automatique à la réouverture','PAUSE',0);return;}
  if(!navigator.onLine){showState('Connexion réseau indisponible','HORS LIGNE',0);return;}
+ // Watchdog : le compteur ne dépend pas uniquement du déclenchement d'un setTimeout.
+ // Si le navigateur Android retarde un timer, chaque rafraîchissement vérifie l'échéance absolue.
+ if(autoRefreshEnabled&&nextScanAt>0&&Date.now()>=nextScanAt)runDueAutoRefresh();
  ensureAutoRefreshScheduled();
  if(autoRefreshPending&&analysisBusy){showState('Scan M5 en cours · prochain cycle en attente de fin d’analyse','ANALYSE',0);return;}
  if(!nextScanAt&&analysisBusy){showState('Scan M5 en cours · '+currentScanProgress.done+'/'+currentScanProgress.total+' paires','ANALYSE',0);return;}
  if(!nextScanAt){showState('Réarmement du programmateur automatique…','--:--',0);return;}
  const remainingMs=Math.max(0,nextScanAt-Date.now()),left=Math.ceil(remainingMs/1000);
  const minutes=Math.floor(left/60),seconds=left%60;
- const remainingPercent=Math.max(0,Math.min(100,Math.ceil(remainingMs/REFRESH_MS*100)));showState(left===0?'Prochain scan : démarrage…':'Temps restant · '+remainingPercent+' %',String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0'),remainingPercent);
+ const remainingPercent=Math.max(0,Math.min(100,Math.ceil(remainingMs/REFRESH_MS*100)));
+ showState(left===0?'Démarrage du scan M5…':'Temps restant · '+remainingPercent+' %',String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0'),remainingPercent);
 }
 setInterval(updateScanCountdown,1000);
 document.addEventListener('visibilitychange',()=>{
