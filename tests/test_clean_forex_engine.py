@@ -39,11 +39,11 @@ class CleanForexEngineTests(unittest.TestCase):
     def test_exact_boundary_is_mandatory(self):
         m5_start = self.base + 2 * M15_SECONDS * 1000
         m5 = self.bullish(m5_start, M5_SECONDS * 1000)
-        m15 = self.bullish(m5_start - 35 * 60 * 1000, M15_SECONDS * 1000)
+        m15 = self.bullish(m5_start - 35 * 60 * 1000, M15_SECONDS)
         result, reason = analyze_pair(m5, m15, m5[-1]["openTime"] and int(datetime.fromisoformat(m5[-1]["openTime"].replace("Z","+00:00")).timestamp()*1000)+300000)
         self.assertIsNone(result)
         self.assertEqual(reason, "Parallélisme RSI bleu / MACD rouge non confirmé")
-        shifted = self.bullish(m5_start - 35 * 60 * 1000 + 1, M15_SECONDS * 1000)
+        shifted = self.bullish(m5_start - 35 * 60 * 1000 + 1, M15_SECONDS)
         result, reason = analyze_pair(m5, shifted, self.base + 24 * 60 * 60 * 1000)
         self.assertIsNone(result)
         self.assertIn("Aucune clôture M15 exactement", reason)
