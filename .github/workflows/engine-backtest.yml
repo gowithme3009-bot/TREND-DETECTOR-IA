@@ -2,6 +2,12 @@ name: Backtest du moteur actif M5-M15
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "engine.js"
+      - "scripts/engine_backtest.mjs"
+      - "tests/test_engine_rebuild.js"
+      - ".github/workflows/engine-backtest.yml"
   push:
     branches: [main]
     paths:
