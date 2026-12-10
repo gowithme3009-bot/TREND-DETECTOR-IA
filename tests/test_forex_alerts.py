@@ -108,7 +108,7 @@ class TestRecentM5Continuity(unittest.TestCase):
         ]
         self.assertEqual(len(validate_recent_m5_continuity(bars)), 3)
 
-    def test_rejects_gap_inside_five_candle_pattern_even_if_last_three_are_contiguous(self):
+    def test_rejects_gap_in_requested_five_bar_history(self):
         bars = [
             {"openTime": "2026-12-03T11:30:00Z"},
             {"openTime": "2026-12-03T11:40:00Z"},
