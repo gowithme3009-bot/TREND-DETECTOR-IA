@@ -382,31 +382,31 @@ class TestForexAlertConditions(unittest.TestCase):
     def test_zone_bullish_requires_red_then_larger_green_then_green(self):
         main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
         bars = [
-            {"open": 1.20, "close": 1.10},
-            {"open": 1.10, "close": 1.25},
-            {"open": 1.25, "close": 1.30},
+            {"open": 1.20, "high": 1.25, "low": 1.00, "close": 1.10},
+            {"open": 1.10, "high": 1.30, "low": 1.00, "close": 1.25},
+            {"open": 1.25, "high": 1.32, "low": 1.18, "close": 1.20},
         ]
         result = detect_conditions(main, [42, 45, 48], signal, bars)
-        self.assertFalse(result["zone_bullish"], "Trois bougies ne suffisent pas pour un modèle validé")
+        self.assertTrue(result["bullish_pattern"], "La troisième bougie libre clôture le modèle")
         self.assertFalse(result["zone_bearish"])
 
     def test_zone_bearish_requires_green_then_larger_red_then_red(self):
         main, signal = self._series([0.4, 0.2, 0.0], [0.6, 0.4, 0.2])
         bars = [
-            {"open": 1.10, "close": 1.20},
-            {"open": 1.20, "close": 1.05},
-            {"open": 1.05, "close": 1.00},
+            {"open": 1.10, "high": 1.30, "low": 1.05, "close": 1.20},
+            {"open": 1.20, "high": 1.30, "low": 1.00, "close": 1.05},
+            {"open": 1.05, "high": 1.12, "low": 0.98, "close": 1.10},
         ]
         result = detect_conditions(main, [58, 55, 52], signal, bars)
-        self.assertFalse(result["zone_bearish"], "Trois bougies ne suffisent pas pour un modèle validé")
+        self.assertTrue(result["bearish_pattern"], "La troisième bougie libre clôture le modèle")
         self.assertFalse(result["zone_bullish"])
 
     def test_zone_pattern_rejects_rsi_outside_30_70(self):
         main, signal = self._series([-0.4, -0.2, 0.0], [-0.6, -0.4, -0.2])
         bars = [
-            {"open": 1.20, "close": 1.10},
-            {"open": 1.10, "close": 1.25},
-            {"open": 1.25, "close": 1.30},
+            {"open": 1.20, "high": 1.25, "low": 1.00, "close": 1.10},
+            {"open": 1.10, "high": 1.30, "low": 1.00, "close": 1.25},
+            {"open": 1.25, "high": 1.32, "low": 1.18, "close": 1.20},
         ]
         self.assertFalse(detect_conditions(main, [72, 73, 74], signal, bars)["zone_bullish"])
 
