@@ -11,8 +11,7 @@ def bars(n=240, step=300, base=1.1):
     out=[]
     for i in range(n):
         p=base+i*0.00001
-        out.append({"openTime":f"2026-01-01T00:{(i*5)%60:02d}:00Z" if step==300 else
-                    __import__("datetime").datetime.fromtimestamp(1767225600+i*step,__import__("datetime").timezone.utc).isoformat().replace("+00:00","Z"),
+        out.append({"openTime":__import__("datetime").datetime.fromtimestamp(1767225600+i*step,__import__("datetime").timezone.utc).isoformat().replace("+00:00","Z"),
                     "open":p,"high":p+0.0002,"low":p-0.0002,"close":p+0.00005})
     return out
 
