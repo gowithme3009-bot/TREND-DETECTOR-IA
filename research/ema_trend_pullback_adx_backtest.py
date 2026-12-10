@@ -51,3 +51,11 @@ def signal_with_adx(m5,h1,m15,i):
 engine.signal_at=signal_with_adx
 if __name__=="__main__":
     engine.main()
+    output=Path("ema-trend-pullback-report.json")
+    if "--output" in sys.argv:
+        output=Path(sys.argv[sys.argv.index("--output")+1])
+    report=json.loads(output.read_text(encoding="utf-8"))
+    report["strategy"]="TREND PULLBACK EMA v1 + ADX14 >= 22 — EXPÉRIMENTAL"
+    report["rules"]["M15"] += "; ADX14 >= 22 (filtre de force de tendance)"
+    report["adx_filter"]={"timeframe":"M15","period":14,"minimum":22.0,"calculation":"Wilder","directional_use":"ADX force only; direction remains EMA20/EMA50 + RSI"}
+    output.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
