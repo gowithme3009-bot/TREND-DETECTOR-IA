@@ -1,4 +1,4 @@
-// Moteur TREND-DETECTOR-IA — modèle de trois bougies synchronisé M5/M15.
+// Moteur TREND-DETECTOR-IA — confirmation M5 + filtre de tendance M15.
 export const PAIRS=Object.freeze([
  {label:"EUR/USD",symbol:"EURUSD"},{label:"GBP/USD",symbol:"GBPUSD"},{label:"USD/JPY",symbol:"USDJPY"},
  {label:"AUD/USD",symbol:"AUDUSD"},{label:"USD/CHF",symbol:"USDCHF"},{label:"USD/CAD",symbol:"USDCAD"},{label:"NZD/USD",symbol:"NZDUSD"}
@@ -6,6 +6,7 @@ export const PAIRS=Object.freeze([
 export const M5_MS=300000;
 export const M15_MS=900000;
 const WINDOW=20;
+const MIN_NORMALIZED_SLOPE=0.05;
 
 export function timestampMs(value){
  if(typeof value==="number"&&Number.isFinite(value)){
@@ -56,19 +57,11 @@ export function candlePattern(bars,direction,intervalMs){
  const size1=Math.abs(one.close-one.open),size2=Math.abs(two.close-two.open);
  if(d1!==-sign||d2!==sign||d3!==sign||size1<=0||size2<=size1)
   return {ok:false,reason:"Séquence ou taille des corps non confirmée"};
- // Bases haussières / sommets baissiers des corps uniquement; les mèches sont ignorées.
  const edgeOne=sign===1?Math.min(one.open,one.close):Math.max(one.open,one.close);
  const edgeTwo=sign===1?Math.min(two.open,two.close):Math.max(two.open,two.close);
  if(Math.abs(edgeOne-edgeTwo)>Math.min(size1,size2)*0.15)
   return {ok:false,reason:"Bases/sommets des corps trop éloignés"};
  return {ok:true,direction,bodySizes:[size1,size2,Math.abs(three.close-three.open)]};
-}
-export function findM15Pattern(m15Bars,targetCloseMs){
- const index=m15Bars.findIndex(bar=>bar.closeMs===targetCloseMs);
- if(index<2)return null;
- const pattern=m15Bars.slice(index-2,index+1);
- try{validateLastConsecutive(pattern,M15_MS,3);}catch{return null;}
- return pattern;
 }
 export function ema(values,period){
  const out=Array(values.length).fill(null);
@@ -102,7 +95,7 @@ function slope(series){
  for(let i=0;i<n;i++){num+=(i-mx)*(series[i]-my);den+=(i-mx)**2;}
  return den?num/den:0;
 }
-export function normalizedParallel(macdValues,rsiValues,direction){
+export function normalizedParallel(macdValues,rsiValues,direction,minSlope=MIN_NORMALIZED_SLOPE){
  const values=macdValues.map((m,i)=>({m:Number(m),r:Number(rsiValues[i])}))
   .filter(p=>Number.isFinite(p.m)&&Number.isFinite(p.r)).slice(-WINDOW);
  if(values.length!==WINDOW)return false;
@@ -114,37 +107,34 @@ export function normalizedParallel(macdValues,rsiValues,direction){
  const m=normalize("m"),r=normalize("r");
  if(!m||!r)return false;
  const ms=slope(m),rs=slope(r),sign=direction==="HAUSSIÈRE"?1:direction==="BAISSIÈRE"?-1:0;
- if(!sign||sign*ms<=0||sign*rs<=0)return false;
+ if(!sign||sign*ms<minSlope||sign*rs<minSlope)return false;
  return Math.abs(ms-rs)<=0.35*Math.max(Math.abs(ms),Math.abs(rs));
 }
 export function analyzePair(m5Bars,m15Bars,now=Date.now()){
  const none=(reason,extra={})=>({direction:null,reason,...extra});
  let m5;
  try{m5=validateLastConsecutive(m5Bars,M5_MS,3);}catch(error){return none(error.message);}
- if(!Array.isArray(m15Bars)||m15Bars.length<3)return none("Historique M15 insuffisant");
+ if(!Array.isArray(m15Bars)||m15Bars.length<60)return none("Historique M15 insuffisant pour calculer RSI/MACD");
  const confirmationCloseMs=m5[2].closeMs;
  if(confirmationCloseMs>now)return none("La troisième bougie M5 n'est pas clôturée");
- const targetCloseMs=m5[1].closeMs;
- if(m5[2].openMs!==targetCloseMs)return none("La troisième bougie M5 ne suit pas la deuxième");
- const m15Pattern=findM15Pattern(m15Bars,targetCloseMs);
- if(!m15Pattern){
-  const closes=m15Bars.map(bar=>bar.closeMs).filter(Number.isFinite);
-  const nearest=closes.length?closes.reduce((best,t)=>Math.abs(t-targetCloseMs)<Math.abs(best-targetCloseMs)?t:best,closes[0]):null;
-  const delta=nearest===null?"indisponible":((nearest-targetCloseMs)/1000).toFixed(3)+" s";
-  return none("Synchronisation refusée · clôture M5 bougie 2 et clôture M15 bougie 3 non identiques · écart "+delta,{targetCloseMs,confirmationCloseMs});
- }
- const bull5=candlePattern(m5,"HAUSSIÈRE",M5_MS).ok,bear5=candlePattern(m5,"BAISSIÈRE",M5_MS).ok;
- const bull15=candlePattern(m15Pattern,"HAUSSIÈRE",M15_MS).ok,bear15=candlePattern(m15Pattern,"BAISSIÈRE",M15_MS).ok;
- const bullish=bull5&&bull15,bearish=bear5&&bear15;
- if(bullish===bearish)return none("Modèle trois bougies non confirmé dans le même sens · M5 hausse="+bull5+" baisse="+bear5+" · M15 hausse="+bull15+" baisse="+bear15,{targetCloseMs,confirmationCloseMs});
- const direction=bullish?"HAUSSIÈRE":"BAISSIÈRE";
- const closes=m5Bars.map(bar=>bar.close);
- if(!normalizedParallel(macd(closes),rsi(closes),direction))
-  return none("Parallélisme RSI bleu / MACD rouge non confirmé sur M5",{targetCloseMs,confirmationCloseMs});
+ const bull5=candlePattern(m5,"HAUSSIÈRE",M5_MS).ok;
+ const bear5=candlePattern(m5,"BAISSIÈRE",M5_MS).ok;
+ if(bull5===bear5)return none("Modèle trois bougies M5 non confirmé",{confirmationCloseMs});
+ const direction=bull5?"HAUSSIÈRE":"BAISSIÈRE";
+ const freshM15=m15Bars.filter(bar=>Number.isFinite(bar.closeMs)&&bar.closeMs<=confirmationCloseMs);
+ if(freshM15.length<60)return none("Historique M15 clôturé insuffisant",{confirmationCloseMs});
+ const latestM15=freshM15.at(-1);
+ const m15Age=confirmationCloseMs-latestM15.closeMs;
+ if(m15Age<0||m15Age>M15_MS+120000)return none("Filtre M15 périmé ou désynchronisé",{confirmationCloseMs,m15CloseMs:latestM15.closeMs});
+ const m5Closes=m5Bars.filter(bar=>bar.closeMs<=confirmationCloseMs).map(bar=>bar.close);
+ const m15Closes=freshM15.map(bar=>bar.close);
+ if(!normalizedParallel(macd(m5Closes),rsi(m5Closes),direction))
+  return none("Pente/parallélisme RSI bleu et MACD rouge insuffisant sur M5",{confirmationCloseMs,m15CloseMs:latestM15.closeMs});
+ if(!normalizedParallel(macd(m15Closes),rsi(m15Closes),direction))
+  return none("Pente/parallélisme RSI bleu et MACD rouge insuffisant sur M15",{confirmationCloseMs,m15CloseMs:latestM15.closeMs});
  return {
-  direction,reason:"Modèle trois bougies confirmé en M5 et M15 · synchronisation exacte · parallélisme RSI/MACD M5 confirmé",
-  targetCloseMs,confirmationCloseMs,
-  m5:m5.map(bar=>({time:bar.time,open:bar.open,close:bar.close})),
-  m15:m15Pattern.map(bar=>({time:bar.time,open:bar.open,close:bar.close}))
+  direction,reason:"Trois bougies M5 confirmées · tendance RSI/MACD forte et parallèle sur M5 et M15 · données clôturées",
+  targetCloseMs:m5[1].closeMs,confirmationCloseMs,m15CloseMs:latestM15.closeMs,
+  m5:m5.map(bar=>({time:bar.time,open:bar.open,close:bar.close}))
  };
 }
