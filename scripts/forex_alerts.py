@@ -10,6 +10,11 @@ import unicodedata
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+try:
+    from .clean_forex_engine import analyze_pair as analyze_clean_pair
+except ImportError:
+    from clean_forex_engine import analyze_pair as analyze_clean_pair
+
 SYMBOLS = {
     "EURUSD": "EUR/USD",
     "AUDUSD": "AUD/USD",
@@ -739,85 +744,51 @@ def trend_pullback_signal(bars, higher_bull, higher_bear):
 
 
 def inspect_pair(symbol, label, state):
+    """Moniteur ntfy aligné sur le moteur navigateur M5/M15 reconstruit."""
     data = get_json(API_BASE.format(symbol=symbol))
     if not isinstance(data, dict):
-        raise RuntimeError("réponse OHLC invalide (objet attendu)")
-    bars = prepare_closed_bars(data.get("bars"))
-    if len(bars) < 40:
-        raise RuntimeError("historique M5 insuffisant : " + str(len(bars)) + " bougies clôturées")
-    validate_latest_bar_freshness(bars)
-    # La continuité du modèle est vérifiée sur les trois dernières bougies M5 clôturées.
-    # Un trou plus ancien dans les données ne doit pas faire échouer tout le scan de la paire.
-
-    closes = [bar["close"] for bar in bars]
-    fast, slow = ema(closes, 12), ema(closes, 26)
-    macd = [None if fast[i] is None or slow[i] is None else fast[i] - slow[i] for i in range(len(closes))]
-    values_rsi = rsi(closes, 14)
-    i = len(bars) - 1
-    if any(value is None for value in (macd[i], macd[i - 1], values_rsi[i], values_rsi[i - 1], macd[i - 2], values_rsi[i - 2])):
-        raise RuntimeError("indicateurs indisponibles sur les dernières bougies")
-
-    bar_time = bars[i]["openTime"]
-    # Ligne signal MACD = EMA9 du MACD principal, comme le réglage MT5 (12,26,9).
-    valid_macd = [(index, value) for index, value in enumerate(macd) if value is not None]
-    signal_values = ema([value for _, value in valid_macd], 9)
-    macd_signal = [None] * len(macd)
-    for (index, _), signal_value in zip(valid_macd, signal_values):
-        macd_signal[index] = signal_value
-
-    current_rsi = format(values_rsi[i], ".2f")
-    higher_frames_agree_bull, higher_frames_agree_bear, higher_frame_error = higher_timeframe_agreement(symbol)
-    if higher_frame_error:
-        print(label + " : contexte M15/H1 indisponible ; aucun signal Trend Pullback ne sera créé.", file=sys.stderr)
+        raise RuntimeError("réponse OHLC M5 invalide (objet attendu)")
+    m5_bars = prepare_closed_bars(data.get("bars"))
+    if len(m5_bars) < 60:
+        raise RuntimeError("historique M5 insuffisant : " + str(len(m5_bars)) + " bougies clôturées")
+    validate_latest_bar_freshness(m5_bars)
+    # Le M15 est chargé séparément ; aucune fusion des deux flux ni arrondi temporel.
+    m15_bars = fetch_timeframe_bars(symbol, "15m", 900)
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    candidate, reason = analyze_clean_pair(m5_bars, m15_bars, now_ms)
     state.setdefault("sent_signal_keys", [])
     sent_keys = set(state["sent_signal_keys"])
+    latest = m5_bars[-1]
+    bar_time = latest["openTime"]
+    closes = [float(bar["close"]) for bar in m5_bars]
+    current_rsi_values = rsi(closes, 14)
+    current_rsi = "—" if current_rsi_values[-1] is None else format(current_rsi_values[-1], ".2f")
 
-    # Les règles RSI/MACD secondaires doivent être exécutées par le moniteur,
-    # pas seulement calculées par detect_conditions() pour les tests.
-    conditions = detect_conditions(macd, values_rsi, macd_signal, bars)
-    for rule_key, rule_direction, _strategy_key, rule_label in active_signal_rules(conditions):
-        rule_signal_key = "|".join(("rsi_macd", rule_key, rule_direction, str(bar_time)))
-        if rule_signal_key in sent_keys:
-            continue
-        rule_message = (
-            label + " — " + rule_direction + "\\n"
-            + rule_label + "\\n"
-            + "RSI(14) : " + current_rsi + " · MACD parallèle confirmé\\n"
-            + "Modèle de bougies validé sur bougies M5 clôturées\\n"
-            + "Prévision : direction de la prochaine bougie M5 uniquement\\n"
-            + "Clôture de confirmation UTC : " + str(bar_time) + "\\n"
-            + "Surveillance technique uniquement. Aucun ordre envoyé."
-        )
-        send_ntfy(
-            label + " — " + rule_direction + " — " + rule_label,
-            rule_message,
-            tags="chart_with_upwards_trend,warning" if rule_direction == "HAUSSIÈRE" else "chart_with_downwards_trend,warning",
-        )
-        sent_keys.add(rule_signal_key)
-        print(label + " : signal RSI/MACD " + rule_key + " " + rule_direction + " envoyé.")
-
-    candidate = trend_pullback_signal(bars, higher_frames_agree_bull, higher_frames_agree_bear)
     if candidate:
         direction = candidate["direction"]
-        signal_key = "|".join(("trend_pullback", direction, str(candidate["bar_time"])))
+        signal_key = "|".join(("m5_m15_clean", direction, str(candidate["confirmation_close_ms"])))
         if signal_key not in sent_keys:
             message = (
                 label + " — " + direction + "\\n"
-                + "TREND PULLBACK · tendance M15/H1 alignée · repli EMA20 puis reprise\\n"
-                + "RSI(14) : " + format(candidate["rsi"], ".2f") + " · MACD confirmé\\n"
-                + "Modèle validé : " + str(candidate["model_bars"]) + " bougies M5 clôturées\\n"
-                + "Prévision : direction de la prochaine bougie M5 uniquement\\n"
-                + "Clôture de confirmation UTC : " + str(candidate["bar_time"]) + "\\n"
+                + "Modèle identique de trois bougies confirmé en M5 et M15\\n"
+                + "Clôture M5 bougie 2 = clôture M15 bougie 3, à la milliseconde près\\n"
+                + "RSI(14) : " + current_rsi + " · parallélisme RSI bleu / MACD rouge confirmé\\n"
+                + "Prévision limitée à la prochaine bougie M5 uniquement\\n"
+                + "Confirmation UTC : " + str(candidate["bar_time"]) + "\\n"
                 + "Surveillance technique uniquement. Aucun ordre envoyé."
             )
-            send_ntfy(label + " — " + direction + " — Trend Pullback", message,
-                      tags="chart_with_upwards_trend,warning" if direction == "HAUSSIÈRE" else "chart_with_downwards_trend,warning")
+            send_ntfy(
+                label + " — " + direction + " — M5/M15 synchronisés",
+                message,
+                tags="chart_with_upwards_trend,warning" if direction == "HAUSSIÈRE" else "chart_with_downwards_trend,warning",
+            )
             sent_keys.add(signal_key)
-            print(label + " : prédiction " + direction + " envoyée pour une seule bougie M5 suivante.")
+            print(label + " : signal M5/M15 " + direction + " envoyé.")
     else:
-        print(label + " : aucun signal Trend Pullback suffisamment confirmé.")
+        print(label + " : aucun signal ; " + (reason or "conditions non réunies") + ".")
+
     state["sent_signal_keys"] = sorted(sent_keys)[-200:]
-    print("Contrôle terminé : " + label + " M5, source BiQuote, bougie clôturée " + bar_time
+    print("Contrôle terminé : " + label + " M5/M15, BiQuote, dernière clôture " + bar_time
           + " UTC, RSI(14) " + current_rsi + ".")
 
 
