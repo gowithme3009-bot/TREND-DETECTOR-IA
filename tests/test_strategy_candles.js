@@ -54,6 +54,7 @@ const syncHelpers=vm.runInNewContext(
  {parseOHLCOpenTime,Math,Number,Array,Date}
 );
 const findM15PatternEndingAt=syncHelpers.findM15PatternEndingAt;
+const history=(n,step,start)=>Array.from({length:n},(_,i)=>({open:1.1,close:1.1001,time:new Date(start+i*step).toISOString()}));
 const targetClose=Date.UTC(2026,0,1,0,30);
 const alignedM15=history(3,900000,targetClose-3*900000);
 assert.equal(findM15PatternEndingAt(alignedM15,targetClose).length,3,'La clôture M15 doit correspondre à la cible M5 exacte');
@@ -67,7 +68,6 @@ const rsiMacdStrategySignal=vm.runInNewContext(
   monitorMacdSignal:closes=>({main:closes.map((_,i)=>i+1),signal:[]}),
   normalizedMacdRsiParallel:()=>true,confirmCandlePattern,findM15PatternEndingAt,describeM15SyncFailure:syncHelpers.describeM15SyncFailure,parseOHLCOpenTime,Date,Math,Number,Array}
 );
-const history=(n,step,start)=>Array.from({length:n},(_,i)=>({open:1.1,close:1.1001,time:new Date(start+i*step).toISOString()}));
 const m5=history(27,300000,Date.UTC(2026,0,1,19,45)).concat(timed);
 const m15Timed=bullish.map((x,i)=>({...x,time:new Date(Date.UTC(2025,11,31,23,25+i*15)).toISOString()}));
 const m15History=history(57,900000,Date.UTC(2025,11,31,7,0)).concat(m15Timed);
