@@ -555,22 +555,35 @@ function confirmCandlePattern(bars,direction,stepMs=300000){
  const tolerance=Math.max(Math.min(Math.abs(first),Math.abs(second))*0.15,priceScale*1e-8);
  return Math.abs(firstBodyEdge-secondBodyEdge)<=tolerance;
 }
+function findM15PatternEndingAt(m15,targetClose){
+ if(!Array.isArray(m15)||!Number.isFinite(targetClose))return null;
+ const index=m15.findIndex(bar=>parseOHLCOpenTime(bar.time)!==null&&parseOHLCOpenTime(bar.time)+900000===targetClose);
+ if(index<2)return null;
+ return m15.slice(index-2,index+1);
+}
 function rsiMacdStrategySignal(m5,m15){
  const none={direction:'',strategy:'m5_m15_synchronise',reason:'Aucune configuration M5/M15 synchronisée'};
  if(!Array.isArray(m5)||m5.length<30||!Array.isArray(m15)||m15.length<60)return {...none,reason:'Historique M5 ou M15 insuffisant'};
- const m5Pattern=m5.slice(-3),m15Pattern=m15.slice(-3);
+ const m5Pattern=m5.slice(-3);
  const closes=m5.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=m5.length-1;
  if(!Number.isFinite(r[i])||mac.main.slice(-20).some(v=>!Number.isFinite(v)))return {...none,reason:'Indicateurs M5 incomplets'};
- const bullish=confirmCandlePattern(m5Pattern,'HAUSSIÈRE',300000)&&confirmCandlePattern(m15Pattern,'HAUSSIÈRE',900000);
- const bearish=confirmCandlePattern(m5Pattern,'BAISSIÈRE',300000)&&confirmCandlePattern(m15Pattern,'BAISSIÈRE',900000);
- if(bullish===bearish)return {...none,reason:'Modèle de trois bougies non confirmé simultanément sur M5 et M15'};
- const direction=bullish?'HAUSSIÈRE':'BAISSIÈRE';
  const m5Candle2Close=parseOHLCOpenTime(m5Pattern[1].time)+300000;
+ if(!Number.isFinite(m5Candle2Close))return {...none,reason:'Horodatage M5 invalide · synchronisation refusée'};
+ // La bougie 3 M15 doit clôturer à la clôture de la bougie 2 M5.
+ // Le modèle M15 est donc recherché à cette échéance, pas dans les trois dernières bougies M15 par défaut.
+ const m15Pattern=findM15PatternEndingAt(m15,m5Candle2Close);
+ if(!m15Pattern)return {...none,reason:'Aucune bougie 3 M15 clôturée à la clôture de la bougie 2 M5'};
+ const bullishM5=confirmCandlePattern(m5Pattern,'HAUSSIÈRE',300000);
+ const bearishM5=confirmCandlePattern(m5Pattern,'BAISSIÈRE',300000);
+ const bullishM15=confirmCandlePattern(m15Pattern,'HAUSSIÈRE',900000);
+ const bearishM15=confirmCandlePattern(m15Pattern,'BAISSIÈRE',900000);
+ const bullish=bullishM5&&bullishM15,bearish=bearishM5&&bearishM15;
+ if(bullish===bearish)return {...none,reason:'Modèle de trois bougies non confirmé dans le même sens sur M5 et M15'};
+ const direction=bullish?'HAUSSIÈRE':'BAISSIÈRE';
  const m15Candle3Close=parseOHLCOpenTime(m15Pattern[2].time)+900000;
- if(!Number.isFinite(m5Candle2Close)||!Number.isFinite(m15Candle3Close)||Math.floor(m5Candle2Close/1000)!==Math.floor(m15Candle3Close/1000))
-  return {...none,reason:'Synchronisation refusée · clôture M5 bougie 2 et M15 bougie 3 différentes'};
+ if(m5Candle2Close!==m15Candle3Close)return {...none,reason:'Synchronisation refusée · les clôtures M5 bougie 2 et M15 bougie 3 diffèrent'};
  if(!normalizedMacdRsiParallel(mac.main,r,direction))return {...none,reason:'Parallélisme RSI/MACD non confirmé'};
- return {direction,strategy:'m5_m15_synchronise',label:'MODÈLE UNIQUE · M5 + M15 synchronisés · RSI/MACD parallèles',reason:'Trois bougies confirmées sur M5 et M15 · clôtures synchronisées à la seconde · parallélisme RSI/MACD confirmé',rsi:r[i],barTime:m5Pattern[2].time,entry:m5Pattern[2].close,modelBars:3,m15BarTime:m15Pattern[2].time,synchronizedClose:new Date(m5Candle2Close).toISOString(),macdMain:mac.main.slice(-20)};
+ return {direction,strategy:'m5_m15_synchronise',label:'MODÈLE UNIQUE · M5 + M15 synchronisés · RSI/MACD parallèles',reason:'Trois bougies confirmées sur M5 et M15 · clôture M5 bougie 2 = clôture M15 bougie 3 · parallélisme RSI/MACD confirmé',rsi:r[i],barTime:m5Pattern[2].time,entry:m5Pattern[2].close,modelBars:3,m15BarTime:m15Pattern[2].time,synchronizedClose:new Date(m5Candle2Close).toISOString(),macdMain:mac.main.slice(-20)};
 }
 async function monitorOnePair(label,symbol){
  const bars=await fetchMonitorTimeframe(symbol,'5m',300000,500);
