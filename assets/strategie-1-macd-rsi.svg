@@ -1,16 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
-<title id="title">Stratégie 1 — RSI bleu et MACD rouge parallèles</title><desc id="desc">Deux modèles haussiers et deux modèles baissiers, confirmés par les indicateurs RSI et MACD.</desc>
-<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#101d35"/><stop offset="1" stop-color="#07101f"/></linearGradient><linearGradient id="head"><stop stop-color="#0636c5"/><stop offset="1" stop-color="#0878ee"/></linearGradient></defs>
-<style>.t{font:700 28px system-ui,sans-serif;fill:#f5f8ff}.s{font:600 19px system-ui,sans-serif;fill:#dce8fa}.sm{font:600 15px system-ui,sans-serif;fill:#dce8fa}.blue{fill:none;stroke:#1479ff;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}.redline{fill:none;stroke:#ff354d;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}.dash{stroke:#9db2cd;stroke-width:2;stroke-dasharray:9 8}.divider{stroke:#344967;stroke-width:2}</style>
-<rect width="1200" height="760" rx="22" fill="url(#bg)"/><rect x="8" y="8" width="1184" height="72" rx="18" fill="url(#head)" stroke="#25d5ff" stroke-width="3"/>
-<text x="600" y="54" text-anchor="middle" class="t">STRATÉGIE 1 · RSI 30/70 + MACD PARALLÈLES</text><text x="600" y="112" text-anchor="middle" class="s">Confirmation après clôture de la dernière bougie</text>
-<rect x="20" y="135" width="565" height="52" rx="13" fill="#087a43" stroke="#21ef83" stroke-width="2"/><text x="302" y="170" text-anchor="middle" class="t">SIGNAL HAUSSIER ↗</text>
-<rect x="615" y="135" width="565" height="52" rx="13" fill="#a4142a" stroke="#ff5365" stroke-width="2"/><text x="897" y="170" text-anchor="middle" class="t">SIGNAL BAISSIER ↘</text>
-<text x="145" y="225" text-anchor="middle" class="s">GAUCHE · 4 BOUGIES</text><text x="435" y="225" text-anchor="middle" class="s">DROITE · 5 BOUGIES</text>
-<text x="745" y="225" text-anchor="middle" class="s">GAUCHE · 4 BOUGIES</text><text x="1035" y="225" text-anchor="middle" class="s">DROITE · 5 BOUGIES</text>
-<path d="M20 430H1180 M20 580H1180" class="divider"/><line x1="58" y1="286" x2="58" y2="376" stroke="#ff354d" stroke-width="5" stroke-linecap="round"/><rect x="42" y="310" width="32" height="42" rx="2" fill="#ff354d"/><line x1="114" y1="264" x2="114" y2="376" stroke="#19df75" stroke-width="5" stroke-linecap="round"/><rect x="98" y="288" width="32" height="64" rx="2" fill="#19df75"/><line x1="170" y1="254" x2="170" y2="359" stroke="#19df75" stroke-width="5" stroke-linecap="round"/><rect x="154" y="278" width="32" height="57" rx="2" fill="#19df75"/><line x1="226" y1="236" x2="226" y2="346" stroke="#19df75" stroke-width="5" stroke-linecap="round"/><rect x="210" y="260" width="32" height="62" rx="2" fill="#19df75"/><line x1="326" y1="286" x2="326" y2="376" stroke="#ff354d" stroke-width="5" stroke-linecap="round"/><rect x="310" y="310" width="32" height="42" rx="2" fill="#ff354d"/><line x1="376" y1="264" x2="376" y2="374" stroke="#19df75" stroke-width="5" stroke-linecap="round"/><rect x="360" y="288" width="32" height="62" rx="2" fill="#19df75"/><line x1="426" y1="252" x2="426" y2="356" stroke="#19df75" stroke-width="5" stroke-linecap="round"/><rect x="410" y="276" width="32" height="56" rx="2" fill="#19df75"/><line x1="476" y1="276" x2="476" y2="374" stroke="#ff354d" stroke-width="5" stroke-linecap="round"/><rect x="460" y="300" width="32" height="50" rx="2" fill="#ff354d"/><line x1="526" y1="226" x2="526" y2="344" stroke="#19df75" stroke-width="5" stroke-linecap="round"/><rect x="510" y="250" width="32" height="70" rx="2" fill="#19df75"/><line x1="658" y1="264" x2="658" y2="374" stroke="#19df75" stroke-width="5" stroke-linecap="round"/><rect x="642" y="288" width="32" height="62" rx="2" fill="#19df75"/><line x1="714" y1="286" x2="714" y2="396" stroke="#ff354d" stroke-width="5" stroke-linecap="round"/><rect x="698" y="310" width="32" height="62" rx="2" fill="#ff354d"/><line x1="770" y1="304" x2="770" y2="414" stroke="#ff354d" stroke-width="5" stroke-linecap="round"/><rect x="754" y="328" width="32" height="62" rx="2" fill="#ff354d"/><line x1="826" y1="321" x2="826" y2="434" stroke="#ff354d" stroke-width="5" stroke-linecap="round"/><rect x="810" y="345" width="32" height="65" rx="2" fill="#ff354d"/><line x1="916" y1="264" x2="916" y2="374" stroke="#19df75" stroke-width="5" stroke-linecap="round"/><rect x="900" y="288" width="32" height="62" rx="2" fill="#19df75"/><line x1="966" y1="286" x2="966" y2="396" stroke="#ff354d" stroke-width="5" stroke-linecap="round"/><rect x="950" y="310" width="32" height="62" rx="2" fill="#ff354d"/><line x1="1016" y1="304" x2="1016" y2="414" stroke="#ff354d" stroke-width="5" stroke-linecap="round"/><rect x="1000" y="328" width="32" height="62" rx="2" fill="#ff354d"/><line x1="1066" y1="276" x2="1066" y2="374" stroke="#19df75" stroke-width="5" stroke-linecap="round"/><rect x="1050" y="300" width="32" height="50" rx="2" fill="#19df75"/><line x1="1116" y1="321" x2="1116" y2="434" stroke="#ff354d" stroke-width="5" stroke-linecap="round"/><rect x="1100" y="345" width="32" height="65" rx="2" fill="#ff354d"/>
-<text x="38" y="466" class="sm">RSI BLEU + MACD ROUGE · PARALLÈLES</text><path d="M45 550 C130 535 205 510 280 490 S430 460 550 440" class="blue"/><path d="M45 560 C130 545 205 520 280 500 S430 470 550 450" class="redline"/>
-<path d="M650 440 C745 455 820 480 900 505 S1050 540 1150 550" class="blue"/><path d="M650 450 C745 465 820 490 900 515 S1050 550 1150 560" class="redline"/>
-<text x="38" y="615" class="sm">RSI · sous 30 puis remonte</text><path d="M45 710 L105 700 L165 680 L225 686 L285 660 L345 670 L390 645" class="blue"/><path d="M25 680H575" class="dash"/><text x="30" y="674" class="sm">30</text>
-<text x="650" y="615" class="sm">RSI · au-dessus de 70 puis baisse</text><path d="M650 620 L710 630 L770 625 L830 650 L890 670 L950 685 L1010 690 L1070 705 L1150 715" class="blue"/><path d="M625 650H1175" class="dash"/><text x="630" y="644" class="sm">70</text>
-<rect x="20" y="725" width="1160" height="28" rx="9" fill="#082d65" stroke="#27c9ff" stroke-width="2"/><text x="600" y="745" text-anchor="middle" class="sm">RSI bleu et MACD rouge parallèles · attendre la clôture finale · aucun ordre envoyé</text></svg>
+<title id="title">Stratégies RSI et MACD — confirmation sur trois bougies M5</title>
+<desc id="desc">RSI bleu et MACD rouge évoluent dans le même sens avec des pentes normalisées presque parallèles. Le modèle est confirmé à la clôture de la troisième bougie M5.</desc>
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#101d35"/><stop offset="1" stop-color="#07101f"/></linearGradient></defs>
+<style>.t{font:700 30px system-ui,sans-serif;fill:#f5f8ff}.s{font:600 20px system-ui,sans-serif;fill:#dce8fa}.sm{font:600 16px system-ui,sans-serif;fill:#dce8fa}.blue{fill:none;stroke:#1479ff;stroke-width:7;stroke-linecap:round}.red{fill:none;stroke:#ff354d;stroke-width:7;stroke-linecap:round}.up{fill:#19df75}.down{fill:#ff5365}</style>
+<rect width="1200" height="760" rx="24" fill="url(#bg)"/>
+<rect x="12" y="12" width="1176" height="74" rx="18" fill="#0752b8" stroke="#25d5ff" stroke-width="3"/>
+<text x="600" y="58" text-anchor="middle" class="t">RSI BLEU + MACD ROUGE · RÈGLE COMMUNE</text>
+<text x="600" y="124" text-anchor="middle" class="s">Pentes normalisées dans le même sens · tolérance 35 % · fenêtre de 20 valeurs</text>
+<g transform="translate(38 160)">
+ <rect width="548" height="440" rx="20" fill="#0c2038" stroke="#1e9c66" stroke-width="2"/>
+ <text x="274" y="48" text-anchor="middle" class="t">HAUSSIÈRE ↗</text>
+ <path d="M55 155 C145 142 225 120 310 95 S455 60 500 48" class="blue"/>
+ <path d="M55 178 C145 165 225 143 310 118 S455 83 500 71" class="red"/>
+ <text x="55" y="215" class="sm" fill="#1479ff">RSI bleu ↗</text><text x="260" y="215" class="sm" fill="#ff5365">MACD rouge ↗</text>
+ <g transform="translate(145 260)">
+  <path d="M20 0V120M145 0V120M270 0V120" stroke="#dce8fa" stroke-width="4" stroke-linecap="round"/>
+  <rect x="0" y="45" width="40" height="55" rx="4" class="down"/>
+  <rect x="125" y="20" width="40" height="80" rx="4" class="up"/>
+  <rect x="250" y="35" width="40" height="65" rx="4" class="up"/>
+  <text x="20" y="150" text-anchor="middle" class="sm">1</text><text x="145" y="150" text-anchor="middle" class="sm">2</text><text x="270" y="150" text-anchor="middle" class="sm">3</text>
+ </g>
+ <text x="274" y="430" text-anchor="middle" class="s">Rouge petite · verte plus grande · 3e libre</text>
+</g>
+<g transform="translate(614 160)">
+ <rect width="548" height="440" rx="20" fill="#0c2038" stroke="#c83e55" stroke-width="2"/>
+ <text x="274" y="48" text-anchor="middle" class="t">BAISSIÈRE ↘</text>
+ <path d="M55 48 C145 60 225 82 310 107 S455 142 500 155" class="blue"/>
+ <path d="M55 71 C145 83 225 105 310 130 S455 165 500 178" class="red"/>
+ <text x="55" y="215" class="sm" fill="#1479ff">RSI bleu ↘</text><text x="260" y="215" class="sm" fill="#ff5365">MACD rouge ↘</text>
+ <g transform="translate(145 260)">
+  <path d="M20 0V120M145 0V120M270 0V120" stroke="#dce8fa" stroke-width="4" stroke-linecap="round"/>
+  <rect x="0" y="45" width="40" height="55" rx="4" class="up"/>
+  <rect x="125" y="20" width="40" height="80" rx="4" class="down"/>
+  <rect x="250" y="35" width="40" height="65" rx="4" class="down"/>
+  <text x="20" y="150" text-anchor="middle" class="sm">1</text><text x="145" y="150" text-anchor="middle" class="sm">2</text><text x="270" y="150" text-anchor="middle" class="sm">3</text>
+ </g>
+ <text x="274" y="430" text-anchor="middle" class="s">Verte petite · rouge plus grande · 3e libre</text>
+</g>
+<rect x="38" y="630" width="1124" height="86" rx="16" fill="#082d65" stroke="#27c9ff" stroke-width="2"/>
+<text x="600" y="666" text-anchor="middle" class="s">Confirmation uniquement à la clôture de la 3e bougie M5</text>
+<text x="600" y="696" text-anchor="middle" class="sm">La prévision porte sur la bougie M5 immédiatement suivante · aucun ordre envoyé</text>
+</svg>
