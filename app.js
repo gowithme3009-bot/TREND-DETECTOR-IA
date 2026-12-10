@@ -740,7 +740,7 @@ async function monitorOnePair(label,symbol){
  if([mac.main[i],mac.main[i-1],mac.main[i-2],mac.signal[i],mac.signal[i-1],mac.signal[i-2],r[i],r[i-1],r[i-2]].some(v=>v===null||!Number.isFinite(v)))throw new Error('indicateurs M5 indisponibles');
  const signal=trendPullbackSignal(bars,m15Result.status==='fulfilled'?m15Result.value:[],h1Result.status==='fulfilled'?h1Result.value:[]);const strategySignal=rsiMacdStrategySignal(bars,m15,h1,higherFrameError),activeSignal=strategySignal.direction?strategySignal:signal;
  const state=monitorState.pairs[label]||(monitorState.pairs[label]={});state.lastSignalBar=state.lastSignalBar||'';
- const alreadyActive=detectionHistory.some(item=>item.pair===label&&item.strategy===activeSignal.strategy&&item.status==='EN COURS');
+ const alreadyActive=detectionHistory.some(item=>item.pair===label&&item.status==='EN COURS');
  if(activeSignal.direction&&!alreadyActive&&state.lastSignalBar!==activeSignal.barTime){
   const modelBars=activeSignal.modelBars===4?bars.slice(-4):bars.slice(-5),strategy=activeSignal.strategy||'trend_pullback';
   const snapshot={strategy,timeframes:activeSignal.timeframes,bars:modelBars.map(x=>({open:x.open,high:x.high,low:x.low,close:x.close,time:x.time})),rsi:[activeSignal.rsi],macdMain:mac.main.slice(-3),checks:[[activeSignal.label||'Signal RSI/MACD confirmé',true],['Modèle complet de 4 ou 5 bougies',true],['Une seule bougie M5 suivante',true]]};
