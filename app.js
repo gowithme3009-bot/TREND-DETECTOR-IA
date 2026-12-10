@@ -234,8 +234,8 @@ async function analyze(manual=false){
     if(Date.now()-latestCloseTime>900000)throw Error('Données M5 trop anciennes · dernier cours clôturé indisponible');
     const [m15Result,h1Result]=await Promise.allSettled([fetchMonitorTimeframe(symbol,'15m',900000),fetchMonitorTimeframe(symbol,'1h',3600000)]);
     let m15={direction:'INDISPONIBLE'},h1={direction:'INDISPONIBLE'},higherFrameError='';
-    if(m15Result.status==='fulfilled'){try{m15=timeframeBias(m15Result.value);}catch(e){higherFrameError='M15 : '+e.message;}}else higherFrameError='M15 : '+m15Result.reason.message;
-    if(h1Result.status==='fulfilled'){try{h1=timeframeBias(h1Result.value);}catch(e){higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+e.message;}}else higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+h1Result.reason.message;
+    if(m15Result.status==='fulfilled'){try{m15=timeframeBias(m15Result.value,900000,true);}catch(e){higherFrameError='M15 : '+e.message;}}else higherFrameError='M15 : '+m15Result.reason.message;
+    if(h1Result.status==='fulfilled'){try{h1=timeframeBias(h1Result.value,3600000,false);}catch(e){higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+e.message;}}else higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+h1Result.reason.message;
     const higherBull=!higherFrameError&&m15.direction==='HAUSSIÈRE'&&h1.direction==='HAUSSIÈRE';
     const higherBear=!higherFrameError&&m15.direction==='BAISSIÈRE'&&h1.direction==='BAISSIÈRE';
     const derivCheck=null,derivCheckError='';const x=calc(b),i=b.length-1,last=b[i],signal=trendPullbackSignal(b,m15Result.status==='fulfilled'?m15Result.value:[],h1Result.status==='fulfilled'?h1Result.value:[]);const strategySignal=rsiMacdStrategySignal(b,m15,h1,higherFrameError),activeSignal=strategySignal.direction?strategySignal:signal;
@@ -506,12 +506,12 @@ function monitorMacdSignal(closes){
   valid.forEach((x,j)=>signal[x.i]=sigValues[j]);
   return {main,signal};
 }
-function timeframeBias(bars){
+function timeframeBias(bars,stepMs=900000,requireCandlePattern=true){
  const closes=bars.map(x=>x.close),e20=ema(closes,20),e50=ema(closes,50),rv=rsi(closes,14),i=bars.length-1;
  if(i<50||e20[i]===null||e50[i]===null||rv[i]===null)throw new Error('indicateurs multi-unités insuffisants');
- const up=e20[i]>e50[i]&&bars[i].close>e20[i]&&rv[i]>=50;
- const down=e20[i]<e50[i]&&bars[i].close<e20[i]&&rv[i]<=50;
- return {direction:up?'HAUSSIÈRE':down?'BAISSIÈRE':'NEUTRE',rsi:rv[i],close:bars[i].close};
+ const up=e20[i]>e50[i]&&bars[i].close>e20[i]&&rv[i]>=50&&(!requireCandlePattern||confirmCandlePattern(bars.slice(-3),'HAUSSIÈRE',stepMs));
+ const down=e20[i]<e50[i]&&bars[i].close<e20[i]&&rv[i]<=50&&(!requireCandlePattern||confirmCandlePattern(bars.slice(-3),'BAISSIÈRE',stepMs));
+ return {direction:up?'HAUSSIÈRE':down?'BAISSIÈRE':'NEUTRE',rsi:rv[i],close:bars[i].close,candlePattern:!requireCandlePattern||up||down};
 }
 
 function macdLinesParallel(main,signal,direction){
@@ -530,7 +530,7 @@ function trendPullbackSignal(m5,m15,h1){
  const noSignal={direction:'',reason:'AUCUN SIGNAL'};
  if(!Array.isArray(m5)||m5.length<120)return {...noSignal,reason:'Historique M5 insuffisant'};
  let bias;
- try{bias={m15:timeframeBias(m15).direction,h1:timeframeBias(h1).direction};}catch(e){return {...noSignal,reason:'Contexte M15/H1 indisponible'};}
+ try{bias={m15:timeframeBias(m15,900000,true).direction,h1:timeframeBias(h1,3600000,false).direction};}catch(e){return {...noSignal,reason:'Contexte M15/H1 indisponible'};}
  if(bias.m15!==bias.h1||!['HAUSSIÈRE','BAISSIÈRE'].includes(bias.h1))return {...noSignal,reason:'Tendances M15 et H1 non alignées'};
  const closes=m5.map(x=>x.close),highs=m5.map(x=>x.high),lows=m5.map(x=>x.low);
  const e20=ema(closes,20),e50=ema(closes,50),rv=rsi(closes,14),mac=monitorMacdSignal(closes),i=m5.length-1;
@@ -594,7 +594,7 @@ function normalizedMacdRsiParallel(macdValues,rsiValues,direction){
  // Aucun contrôle de croisement ou d'écart vertical n'est requis.
  return ms.every((v,i)=>sign*v>0&&sign*rs[i]>0&&Math.abs(v-rs[i])<=.35*Math.max(Math.abs(v),Math.abs(rs[i])));
 }
-function confirmCandlePattern(bars,direction){
+function confirmCandlePattern(bars,direction,stepMs=300000){
  if(!Array.isArray(bars)||bars.length<3)return false;
  const sign=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0;
  if(!sign)return false;
@@ -606,13 +606,13 @@ function confirmCandlePattern(bars,direction){
   if(present.every(value=>!value))return true;
   if(!present.every(Boolean))return false;
   const stamps=candidate.map(x=>/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(x.time)?new Date(x.time).getTime():NaN);
-  return stamps.every(Number.isFinite)&&stamps.slice(1).every((stamp,i)=>stamp-stamps[i]===300000);
+  return stamps.every(Number.isFinite)&&stamps.slice(1).every((stamp,i)=>stamp-stamps[i]===stepMs);
  };
  if(![a,b,c].every(valid)||!contiguous([a,b,c]))return false;
  // Validation à la clôture de la 3e bougie : 1re opposée et petite,
  // 2e dans le sens du signal et plus grande ; 3e libre.
- const first=body(a),second=body(b);
- if(!(first<0&&second>0&&Math.abs(first)<=Math.abs(second)*0.5))return false;
+ const first=body(a),second=body(b),third=body(c);
+ if(!(first<0&&second>0&&third>0&&Math.abs(first)<=Math.abs(second)*0.5))return false;
  // Les mèches des deux premières bougies doivent presque toucher la même ligne.
  const rangeA=Number(a.high)-Number(a.low),rangeB=Number(b.high)-Number(b.low);
  const priceScale=Math.max(Math.abs(Number(a.close)),Math.abs(Number(b.close)),1);
