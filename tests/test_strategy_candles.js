@@ -7,6 +7,11 @@ const parseStart=app.indexOf('function parseOHLCOpenTime(');
 const parseEnd=app.indexOf('\nfunction isValidOHLCBar(',parseStart);
 assert(parseStart>=0&&parseEnd>parseStart,'Le parseur des horodatages OHLC doit exister');
 const parseOHLCOpenTime=vm.runInNewContext(app.slice(parseStart,parseEnd)+'\nparseOHLCOpenTime',{Date});
+assert.equal(parseOHLCOpenTime(1767225600),Date.UTC(2026,0,1,0,0),'Un timestamp numérique en secondes doit être normalisé en millisecondes UTC');
+assert.equal(parseOHLCOpenTime(1767225600000),Date.UTC(2026,0,1,0,0),'Un timestamp numérique en millisecondes doit rester exact');
+assert.equal(parseOHLCOpenTime('2026-01-01T00:00:00+00:00'),Date.UTC(2026,0,1,0,0),'Un horodatage ISO avec fuseau explicite doit être interprété en UTC');
+assert.equal(parseOHLCOpenTime('2026-01-01T00:00:00'),null,'Une date ISO sans fuseau doit être rejetée comme ambiguë');
+
 const start=app.indexOf('function confirmCandlePattern(');
 const end=app.indexOf('\nfunction rsiMacdStrategySignal(',start);
 assert(start>=0&&end>start,'Le détecteur de bougies doit exister');
@@ -44,10 +49,18 @@ assert(signalStart>=0&&signalEnd>signalStart,'Le moteur unique M5/M15 doit exist
 const helperStart=app.indexOf('function findM15PatternEndingAt(');
 const helperEnd=app.indexOf('\nfunction rsiMacdStrategySignal(',helperStart);
 assert(helperStart>=0&&helperEnd>helperStart,'Le sélecteur de séquence M15 synchronisée doit exister');
-const findM15PatternEndingAt=vm.runInNewContext(
- app.slice(helperStart,helperEnd)+'\nfindM15PatternEndingAt',
- {parseOHLCOpenTime,Math,Number,Array}
+const syncHelpers=vm.runInNewContext(
+ app.slice(helperStart,helperEnd)+'\n({findM15PatternEndingAt,describeM15SyncFailure})',
+ {parseOHLCOpenTime,Math,Number,Array,Date}
 );
+const findM15PatternEndingAt=syncHelpers.findM15PatternEndingAt;
+const targetClose=Date.UTC(2026,0,1,0,30);
+const alignedM15=history(3,900000,targetClose-3*900000);
+assert.equal(findM15PatternEndingAt(alignedM15,targetClose).length,3,'La clôture M15 doit correspondre à la cible M5 exacte');
+const shiftedM15=history(3,900000,targetClose-3*900000+1000);
+assert.equal(findM15PatternEndingAt(shiftedM15,targetClose),null,'Un décalage d’une seconde doit être refusé');
+assert.match(syncHelpers.describeM15SyncFailure(shiftedM15,targetClose),/écart \+1\.000 s/,'Le diagnostic doit afficher le décalage temporel exact');
+
 const rsiMacdStrategySignal=vm.runInNewContext(
  app.slice(signalStart,signalEnd)+'\nrsiMacdStrategySignal',
  {rsi:closes=>closes.map((_,i)=>40+i*.1),
