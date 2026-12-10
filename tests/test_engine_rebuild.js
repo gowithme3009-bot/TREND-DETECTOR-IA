@@ -44,7 +44,7 @@ test("RSI and MACD require 20 valid points, same direction, parallel and strong 
 });
 test("M15 must be fresh and cannot use a future candle",()=>{
   const m5=bullish(base+2*M15_MS,M5_MS);
-  const oldM15=Array.from({length:50},(_,i)=>bar(base+i*M15_MS,M15_MS,1.1+i*0.00001,1.10001+i*0.00001));
+  const oldM15=Array.from({length:50},(_,i)=>bar(m5[2].closeMs-65*M15_MS+i*M15_MS,M15_MS,1.1+i*0.00001,1.10001+i*0.00001));
   const stale=analyzePair(m5,oldM15,m5[2].closeMs);
   assert.match(stale.reason,/périmée/);
   const future=oldM15.map(item=>({...item}));
