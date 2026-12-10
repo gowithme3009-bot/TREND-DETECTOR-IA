@@ -22,7 +22,9 @@ assert.match(app,/function confirmCandlePattern\(bars,direction,stepMs=300000\)/
 assert.match(app,/function rsiMacdStrategySignal\(m5,m15\)/,'Le moteur unique M5/M15 doit exister');
 assert.match(app,/confirmCandlePattern\(m5Pattern,'HAUSSIÈRE',300000\).*confirmCandlePattern\(m15Pattern,'HAUSSIÈRE',900000\)/s,'Le modèle haussier doit être confirmé sur M5 et M15');
 assert.match(app,/confirmCandlePattern\(m5Pattern,'BAISSIÈRE',300000\).*confirmCandlePattern\(m15Pattern,'BAISSIÈRE',900000\)/s,'Le modèle baissier doit être confirmé sur M5 et M15');
-assert.match(app,/m5Candle2Close=parseOHLCOpenTime\(m5Pattern\[1\]\.time\)\+300000/,'La clôture de M5 bougie 2 doit être calculée');
+assert.match(app,/m5Candle2Open=parseOHLCOpenTime\(m5Pattern\[1\]\.time\)/,'L’ouverture de M5 bougie 2 doit être lue depuis son horodatage');
+assert.match(app,/m5Candle2Close=m5Candle2Open\+300000/,'La clôture de M5 bougie 2 doit être calculée à partir de son ouverture');
+assert.match(app,/findM15PatternEndingAt\(m15,m5Candle2Close\)/,'Le modèle M15 doit être recherché à la clôture exacte de M5 bougie 2');
 assert.match(app,/m15Candle3Close=parseOHLCOpenTime\(m15Pattern\[2\]\.time\)\+900000/,'La clôture de M15 bougie 3 doit être calculée');
 assert.match(app,/Math\.floor\(m5Candle2Close\/1000\)!==Math\.floor\(m15Candle3Close\/1000\)/,'Les deux clôtures doivent être identiques à la seconde');
 assert.match(app,/fetchMonitorTimeframe\(symbol,'15m',900000\)/,'Le scan principal doit récupérer M15');
