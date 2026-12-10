@@ -61,40 +61,43 @@ function runPair(pair, raw) {
     throw new Error("Historique clôturé insuffisant (M5=" + m5.length + ", M15=" + m15.length + ")");
   }
 
-  const m15ByClose = new Map(m15.map((bar, index) => [bar.closeMs, index]));
   const closes = m5.map(bar => bar.close);
   const rsiValues = rsi(closes);
   const macdValues = macd(closes);
+  const m15Closes = m15.map(bar => bar.close);
+  const m15RsiValues = rsi(m15Closes);
+  const m15MacdValues = macd(m15Closes);
   const pipSize = pair.symbol.endsWith("JPY") ? 0.01 : 0.0001;
   const trades = [];
-  let syncCandidates = 0, candleCandidates = 0, parallelRejected = 0, gapsSkipped = 0;
+  let freshM15Candidates = 0, candleCandidates = 0, parallelRejected = 0, m15Rejected = 0, gapsSkipped = 0;
 
   for (let i = START_WARMUP; i < m5.length - 1; i++) {
     const threeM5 = m5.slice(i - 2, i + 1);
     if (threeM5[1].openMs !== threeM5[0].closeMs ||
         threeM5[2].openMs !== threeM5[1].closeMs) continue;
 
-    const targetM15Close = m5[i - 1].closeMs;
-    const m15Index = m15ByClose.get(targetM15Close);
-    if (m15Index === undefined || m15Index < 2) continue;
-    const threeM15 = m15.slice(m15Index - 2, m15Index + 1);
-    if (threeM15[1].openMs !== threeM15[0].closeMs ||
-        threeM15[2].openMs !== threeM15[1].closeMs) continue;
-    syncCandidates++;
+    const confirmationCloseMs = m5[i].closeMs;
+    let m15Index = -1;
+    for (let j = m15.length - 1; j >= 0; j--) {
+      if (m15[j].closeMs <= confirmationCloseMs) { m15Index = j; break; }
+    }
+    if (m15Index < 0 || confirmationCloseMs - m15[m15Index].closeMs >= M15_MS) continue;
+    freshM15Candidates++;
 
     const bullish5 = candlePattern(threeM5, "HAUSSIÈRE", M5_MS).ok;
     const bearish5 = candlePattern(threeM5, "BAISSIÈRE", M5_MS).ok;
-    const bullish15 = candlePattern(threeM15, "HAUSSIÈRE", M15_MS).ok;
-    const bearish15 = candlePattern(threeM15, "BAISSIÈRE", M15_MS).ok;
-    const bullish = bullish5 && bullish15;
-    const bearish = bearish5 && bearish15;
-    if (bullish === bearish) continue;
+    if (bullish5 === bearish5) continue;
     candleCandidates++;
 
-    const direction = bullish ? "HAUSSIÈRE" : "BAISSIÈRE";
+    const direction = bullish5 ? "HAUSSIÈRE" : "BAISSIÈRE";
     if (!normalizedParallel(macdValues.slice(0, i + 1).slice(-20),
                             rsiValues.slice(0, i + 1).slice(-20), direction)) {
       parallelRejected++;
+      continue;
+    }
+    if (!normalizedParallel(m15MacdValues.slice(0, m15Index + 1).slice(-20),
+                            m15RsiValues.slice(0, m15Index + 1).slice(-20), direction)) {
+      m15Rejected++;
       continue;
     }
 
@@ -130,9 +133,10 @@ function runPair(pair, raw) {
     m15_closed_bars: m15.length,
     period_start_utc: m5[0].time,
     period_end_utc: m5.at(-1).time,
-    synchronized_m5_candidates: syncCandidates,
-    candle_pattern_confirmations: candleCandidates,
-    rejected_by_parallelism: parallelRejected,
+    fresh_m15_filter_candidates: freshM15Candidates,
+    m5_candle_pattern_confirmations: candleCandidates,
+    rejected_by_m5_parallelism: parallelRejected,
+    rejected_by_m15_trend_filter: m15Rejected,
     skipped_due_to_missing_next_candle: gapsSkipped,
     summary: summarize(trades),
     by_direction: groupTrades(trades, t => t.direction),
@@ -187,11 +191,11 @@ function main() {
     strategy_source: "engine.js — fonctions réellement appelées par laboratoire.html",
     rules: {
       timeframes: ["M5", "M15"],
-      candle_pattern: "3 bougies clôturées, corps uniquement, sans mèches",
-      candle_body_ratio: "corps 2 au moins 2 fois le corps 1",
-      body_alignment_tolerance: "15 % du plus petit corps",
-      synchronization: "clôture de la bougie M5 n°2 exactement alignée sur clôture de la bougie M15 n°3",
-      parallelism: "RSI/MACD normalisés, 20 dernières valeurs, tolérance 35 %, pente dans le sens du signal",
+      candle_pattern: "M5 uniquement : trois bougies clôturées, corps uniquement; bougie 1 opposée et plus petite, bougie 2 dans le sens du signal et plus grande que la 1, bougie 3 confirme",
+      candle_body_ratio: "corps 2 strictement supérieur au corps 1",
+      body_alignment_tolerance: "15 % du plus petit corps; mèches ignorées",
+      m15_filter: "RSI/MACD calculés sur les clôtures M15; dernière clôture M15 disponible au plus tard à la confirmation M5 et âgée de moins de 15 minutes",
+      parallelism: "RSI/MACD normalisés sur 20 valeurs, pentes individuelles minimales de 0,05 écart-type par barre, tolérance relative 35 %, même direction sur M5 et M15",
       evaluation: "entrée à l’ouverture réelle de la bougie M5 suivante, sortie à sa clôture",
       assumed_transaction_cost: COST_PIPS + " pip fixe par signal; hypothèse de calcul, pas un spread historique observé"
     },
