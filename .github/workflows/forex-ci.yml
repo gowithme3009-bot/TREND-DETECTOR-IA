@@ -29,3 +29,5 @@ jobs:
           node --check app.js
           node --check engine.js
           node --test tests/test_engine_rebuild.js
+          python3 -m py_compile scripts/clean_forex_engine.py scripts/forex_alerts.py
+          python3 -m unittest tests.test_clean_forex_engine -v
