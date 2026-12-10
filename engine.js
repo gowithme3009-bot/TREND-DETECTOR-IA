@@ -95,10 +95,10 @@ function slope(series){
  for(let i=0;i<n;i++){num+=(i-mx)*(series[i]-my);den+=(i-mx)**2;}
  return den?num/den:0;
 }
-export function normalizedParallel(macdValues,rsiValues,direction,minSlope=MIN_NORMALIZED_SLOPE){
+export function normalizedParallel(macdValues,rsiValues,direction,macdPipFactor=1,minSlope=MIN_NORMALIZED_SLOPE){
  const values=macdValues.map((m,i)=>({m:Number(m),r:Number(rsiValues[i])}))
   .filter(p=>Number.isFinite(p.m)&&Number.isFinite(p.r)).slice(-WINDOW);
- if(values.length!==WINDOW)return false;
+ if(values.length!==WINDOW||!Number.isFinite(macdPipFactor)||macdPipFactor<=0)return false;
  const normalize=key=>{
   const a=values.map(p=>p[key]),mean=a.reduce((x,y)=>x+y,0)/a.length;
   const sd=Math.sqrt(a.reduce((x,y)=>x+(y-mean)**2,0)/a.length);
@@ -106,9 +106,15 @@ export function normalizedParallel(macdValues,rsiValues,direction,minSlope=MIN_N
  };
  const m=normalize("m"),r=normalize("r");
  if(!m||!r)return false;
- const ms=slope(m),rs=slope(r),sign=direction==="HAUSSIÈRE"?1:direction==="BAISSIÈRE"?-1:0;
- if(!sign||sign*ms<minSlope||sign*rs<minSlope)return false;
- return Math.abs(ms-rs)<=0.35*Math.max(Math.abs(ms),Math.abs(rs));
+ const normalizedMacdSlope=slope(m),normalizedRsiSlope=slope(r);
+ const rawMacdSlope=slope(values.map(p=>p.m))*macdPipFactor;
+ const rawRsiSlope=slope(values.map(p=>p.r));
+ const sign=direction==="HAUSSIÈRE"?1:direction==="BAISSIÈRE"?-1:0;
+ // Le z-score sert uniquement à comparer les formes; il ne mesure pas la force.
+ // La force est vérifiée séparément en pips/barre pour MACD et points RSI/barre.
+ if(!sign||sign*rawMacdSlope<minSlope||sign*rawRsiSlope<minSlope)return false;
+ return Math.abs(normalizedMacdSlope-normalizedRsiSlope)<=
+  0.35*Math.max(Math.abs(normalizedMacdSlope),Math.abs(normalizedRsiSlope));
 }
 export function analyzePair(m5Bars,m15Bars,now=Date.now()){
  const none=(reason,extra={})=>({direction:null,reason,...extra});
@@ -128,13 +134,14 @@ export function analyzePair(m5Bars,m15Bars,now=Date.now()){
  if(m15Age<0||m15Age>M15_MS+120000)return none("Filtre M15 périmé ou désynchronisé",{confirmationCloseMs,m15CloseMs:latestM15.closeMs});
  const m5Closes=m5Bars.filter(bar=>bar.closeMs<=confirmationCloseMs).map(bar=>bar.close);
  const m15Closes=freshM15.map(bar=>bar.close);
- if(!normalizedParallel(macd(m5Closes),rsi(m5Closes),direction))
+ const macdPipFactor=m5[2].close>=20?100:10000;
+ if(!normalizedParallel(macd(m5Closes),rsi(m5Closes),direction,macdPipFactor))
   return none("Pente/parallélisme RSI bleu et MACD rouge insuffisant sur M5",{confirmationCloseMs,m15CloseMs:latestM15.closeMs});
- if(!normalizedParallel(macd(m15Closes),rsi(m15Closes),direction))
+ if(!normalizedParallel(macd(m15Closes),rsi(m15Closes),direction,macdPipFactor))
   return none("Pente/parallélisme RSI bleu et MACD rouge insuffisant sur M15",{confirmationCloseMs,m15CloseMs:latestM15.closeMs});
  return {
   direction,reason:"Trois bougies M5 confirmées · tendance RSI/MACD forte et parallèle sur M5 et M15 · données clôturées",
-  targetCloseMs:m5[1].closeMs,confirmationCloseMs,m15CloseMs:latestM15.closeMs,
+  targetCloseMs:m5[2].closeMs+M5_MS,confirmationCloseMs,m15CloseMs:latestM15.closeMs,
   m5:m5.map(bar=>({time:bar.time,open:bar.open,close:bar.close}))
  };
 }
