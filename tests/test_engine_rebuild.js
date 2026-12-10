@@ -13,6 +13,16 @@ test("closed candles: ignores open candle and rejects malformed closed candle",(
  assert.equal(normalizeClosedBars(raw,M5_MS,base+4*M5_MS).length,3);
  assert.throws(()=>normalizeClosedBars([{...bar(base,M5_MS,1.1,1.2),high:1.0}],M5_MS,base+M5_MS),/invalide/);
 });
+test("raw BiQuote epoch candles without isOpen are retained only after full close",()=>{
+ const raw=[
+  {epoch:Math.floor(base/1000),open:1.1,high:1.2,low:1.0,close:1.15},
+  {epoch:Math.floor((base+M5_MS)/1000),open:1.15,high:1.2,low:1.1,close:1.16}
+ ];
+ const bars=normalizeClosedBars(raw,M5_MS,base+2*M5_MS);
+ assert.equal(bars.length,2);
+ assert.equal(bars[0].openMs,base);
+ assert.equal(bars[1].closeMs,base+2*M5_MS);
+});
 test("bullish and bearish patterns use bodies only; wicks do not affect direction",()=>{
  assert.equal(candlePattern(bullish(base,M5_MS),"HAUSSIÈRE",M5_MS).ok,true);
  const bear=[bar(base,M5_MS,1.1050,1.1052,0.04),bar(base+M5_MS,M5_MS,1.1052,1.1046,0.04),bar(base+2*M5_MS,M5_MS,1.1046,1.1045,0.09)];
