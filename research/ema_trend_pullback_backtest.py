@@ -66,6 +66,13 @@ def indicators(bars):
             "ema20":ema(20), "ema50":ema(50), "ema200":ema(200),
             "rsi14":rsi(), "atr14":atr}
 
+def contiguous(ind, start, end, seconds):
+    """Require every adjacent candle in a signal window to be consecutive."""
+    if start < 0 or end >= len(ind["times"]) or end < start:
+        return False
+    return all(ind["times"][k] - ind["times"][k-1] == seconds
+               for k in range(start + 1, end + 1))
+
 def latest_closed(ind, signal_close, tf_seconds):
     # A candle is usable only when its full interval has ended by signal_close.
     lo, hi = 0, len(ind["times"])
@@ -97,11 +104,15 @@ def signal_at(m5, h1, m15, i):
     hb=higher_bias(h1,hi,"H1")
     mb=higher_bias(m15,mi,"M15")
     if hb not in ("LONG","SHORT") or hb != mb: return None
+    # Do not calculate slope or confirmation across weekend/data gaps.
+    if hi < 3 or not contiguous(h1, hi-3, hi, SECONDS["H1"]): return None
+    if mi < 1 or not contiguous(m15, mi-1, mi, SECONDS["M15"]): return None
     direction=hb
     if i < 205 or m5["ema20"][i] is None or m5["atr14"][i] is None: return None
     atr=m5["atr14"][i]
     # Pullback must have occurred before the trigger candle, in the preceding 5 closed bars.
     start=max(0,i-5)
+    if i-start < 5 or not contiguous(m5, start, i, SECONDS["M5"]): return None
     if direction=="LONG":
         touched=any(m5["low"][k] <= m5["ema20"][k]+0.25*m5["atr14"][k] and m5["high"][k] >= m5["ema20"][k]-0.25*m5["atr14"][k]
                     for k in range(start,i) if m5["ema20"][k] is not None and m5["atr14"][k] is not None)
@@ -162,12 +173,14 @@ def run_pair(symbol, data, rr, horizon):
 def metrics(trades, cost_pips):
     if not trades: return {"trades":0,"win_rate_pct":None,"net_expectancy_R":None,"net_total_R":0,"profit_factor":None,"max_drawdown_R":0}
     eq=peak=dd=0.0; gross_win=gross_loss=0.0; wins=0; net=[]
-    for t in trades:
+    # Portfolio drawdown must follow exit chronology, not pair-by-pair grouping.
+    ordered=sorted(trades, key=lambda t: t.get("exit_time", t.get("entry_time", "")))
+    for t in ordered:
         cost=cost_pips*PIP[t["pair"]]/t["risk"]
         value=t["r"]-cost
         net.append(value); eq+=value; peak=max(peak,eq); dd=max(dd,peak-eq)
-        if t["result"]=="WIN": wins+=1
-        if value>0: gross_win+=value
+        # Count a win only when the trade is profitable after the selected cost.
+        if value>0: wins+=1; gross_win+=value
         elif value<0: gross_loss+=abs(value)
     return {"trades":len(trades),"wins":wins,"win_rate_pct":round(100*wins/len(trades),2),
             "net_expectancy_R":round(sum(net)/len(net),4),"net_total_R":round(sum(net),3),
