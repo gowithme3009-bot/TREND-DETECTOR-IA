@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/ema-trend-pullback-research.yml'
       - 'research/ema_trend_pullback_backtest.py'
+      - 'research/ema_trend_pullback_adx_backtest.py'
       - 'tests/test_ema_trend_pullback.py'
       - 'scripts/deriv_history_export.mjs'
 
@@ -43,12 +44,15 @@ jobs:
           PY
       - name: Backtest indépendant 0,7R / 1R / 1,2R
         run: python3 research/ema_trend_pullback_backtest.py --data-file deriv-history-ema-pullback.json --output ema-trend-pullback-report.json --split 0.70 --horizon 12 --cost-pips 0,1.2,2.0
+      - name: Comparer la variante avec filtre ADX 14 >= 22
+        run: python3 research/ema_trend_pullback_adx_backtest.py --data-file deriv-history-ema-pullback.json --output ema-trend-pullback-adx-report.json --split 0.70 --horizon 12 --cost-pips 0,1.2,2.0
       - name: Publier le rapport de recherche
         uses: actions/upload-artifact@v4
         with:
           name: trend-pullback-ema-research
           path: |
             ema-trend-pullback-report.json
+            ema-trend-pullback-adx-report.json
             deriv-history-ema-pullback.json
           if-no-files-found: error
           retention-days: 30
