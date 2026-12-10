@@ -27,7 +27,7 @@ test("M5/M15 synchronization is exact and prediction waits for M5 candle 3 close
 });
 test("a one-millisecond timestamp mismatch is rejected",()=>{
  const m5Start=base+2*M15_MS,m5=bullish(m5Start,M5_MS),m15=bullish(m5Start-35*60*1000+1,M15_MS);
- assert.match(analyzePair(m5,m15,m5[2].closeMs).reason,/Aucune clôture M15/);
+ assert.match(analyzePair(m5,m15,m5[2].closeMs).reason,/Synchronisation refusée/);
 });
 test("missing candles are rejected; RSI/MACD parallelism needs 20 valid values",()=>{
  const broken=bullish(base,M5_MS);broken[2].openMs+=1000;
