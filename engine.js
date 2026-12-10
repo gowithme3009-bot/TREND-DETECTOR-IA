@@ -160,13 +160,23 @@ export function analyzePair(m5Bars, m15Bars, now = Date.now()) {
   const target = m5[1].closeMs;
   if (m5[2].openMs !== target) return none("La troisième bougie M5 ne suit pas la deuxième");
   const m15Pattern = findM15Pattern(m15, target);
-  if (!m15Pattern) return none("Aucune clôture M15 exactement égale à la clôture de M5 bougie 2", { targetCloseMs: target });
+  if (!m15Pattern) {
+    const closes = m15.map(bar => bar.closeMs).filter(Number.isFinite);
+    const nearest = closes.length ? closes.reduce((best, stamp) => Math.abs(stamp - target) < Math.abs(best - target) ? stamp : best, closes[0]) : null;
+    const delta = nearest === null ? "indisponible" : ((nearest - target) / 1000).toFixed(3) + " s";
+    const detail = nearest === null ? "aucune clôture M15 exploitable" : "clôture M15 la plus proche " + new Date(nearest).toISOString() + " · écart " + delta;
+    return none("Synchronisation refusée · cible M5 bougie 2 " + new Date(target).toISOString() + " · " + detail, { targetCloseMs: target });
+  }
   const bullish5 = candlePattern(m5, "HAUSSIÈRE", M5_MS).ok;
   const bearish5 = candlePattern(m5, "BAISSIÈRE", M5_MS).ok;
   const bullish15 = candlePattern(m15Pattern, "HAUSSIÈRE", M15_MS).ok;
   const bearish15 = candlePattern(m15Pattern, "BAISSIÈRE", M15_MS).ok;
   const bullish = bullish5 && bullish15, bearish = bearish5 && bearish15;
-  if (bullish === bearish) return none("Modèle trois bougies M5/M15 non confirmé dans le même sens", { targetCloseMs: target });
+  if (bullish === bearish) return none(
+    "Modèle non confirmé · M5 haussier=" + bullish5 + " baissier=" + bearish5
+    + " · M15 haussier=" + bullish15 + " baissier=" + bearish15,
+    { targetCloseMs: target, confirmationCloseMs: m5[2].closeMs }
+  );
   const direction = bullish ? "HAUSSIÈRE" : "BAISSIÈRE";
   const closes = m5Bars.map(bar => bar.close);
   const r = rsi(closes), m = macd(closes);
