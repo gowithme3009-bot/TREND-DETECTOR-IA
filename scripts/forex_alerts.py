@@ -161,7 +161,7 @@ def rsi(values, period=14):
     return out
 
 
-def normalized_macd_rsi_parallel(macd_values, rsi_values, direction, require_visible_gap=None):
+def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
     """Compare les deux courbes normalisées sur 20 valeurs, sans contrainte d'écart vertical."""
     pairs = []
     for macd_value, rsi_value in zip(macd_values, rsi_values):
