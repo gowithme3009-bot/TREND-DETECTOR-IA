@@ -10,6 +10,8 @@ on:
       - "laboratoire.html"
       - "laboratoire-clean.css"
       - "tests/test_engine_rebuild.js"
+      - "tests/test_clean_forex_engine.py"
+      - "scripts/**"
       - ".github/workflows/forex-ci.yml"
 permissions:
   contents: read
