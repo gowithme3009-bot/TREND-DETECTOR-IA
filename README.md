@@ -5,7 +5,7 @@ Application pédagogique d'analyse Forex, mobile-first, sans connexion à un cou
 ## Fonctions principales
 - Surveillance automatique des sept paires Forex : EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CHF, USD/CAD et NZD/USD.
 - Calcul des indicateurs RSI(14) et MACD(12,26,9) à partir des bougies BiQuote clôturées.
-- Une stratégie active Trend Pullback, avec modèles de bougies complets de quatre ou cinq bougies.
+- Stratégies RSI/MACD et Trend Pullback : confirmation sur les trois premières bougies M5 clôturées.
 - Confirmation M15/H1 obligatoire ; une seule prévision pour la prochaine bougie M5.
 - Alertes ntfy via GitHub Actions et surveillance dans le navigateur lorsque le laboratoire reste ouvert.
 - Publication gratuite du laboratoire avec GitHub Pages.
@@ -21,7 +21,7 @@ Le moteur actif est une seule stratégie Trend Pullback. Il ne reprend plus les 
 - **Reprise :** la dernière bougie M5 clôturée doit reprendre l'EMA20 dans le sens de la tendance.
 - **RSI(14) :** franchissement confirmé du niveau 50 dans le sens du signal.
 - **MACD(12,26,9) :** ligne principale dans le même sens sur trois clôtures successives et du bon côté de sa ligne signal.
-- **Bougies :** le modèle approuvé gauche de 4 bougies ou droit de 5 bougies doit être complet, consécutif et entièrement clôturé.
+- **Bougies :** le modèle de trois bougies doit être complet, consécutif et entièrement clôturé : première bougie opposée et petite, deuxième dans le sens du signal et plus grande, troisième libre.
 - **Volatilité :** les conditions extrêmes (sous le 10e ou au-dessus du 90e percentile ATR récent) sont écartées.
 - **Données :** les horodatages, OHLC, fraîcheur et continuité des dernières bougies sont contrôlés. Une donnée douteuse suspend le signal.
 
