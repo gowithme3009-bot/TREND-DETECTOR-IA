@@ -98,7 +98,7 @@ GitHub Actions n'est pas un serveur temps réel : le cron de 5 minutes peut êtr
 
 
 ## Historique enrichi
-- Chaque signal conserve un schéma en chandeliers construit à partir des bougies OHLC M5 réellement reçues et du modèle confirmé (4 ou 5 bougies).
+- Chaque signal conserve un schéma en chandeliers construit à partir des bougies OHLC M5 réellement reçues et du modèle confirmé (trois bougies).
 - Les valeurs RSI(14), MACD, EMA20/EMA50, contexte M15/H1 et modèle de bougies sont archivés lorsqu'ils sont disponibles. Aucun score n'est présenté comme une probabilité de gain.
 - Le résultat du signal actif est évalué à la clôture de la seule bougie M5 immédiatement suivante. Les prédictions en cours et les résultats terminés restent séparés.
 - Le graphique de fiabilité ne mélange que les résultats Trend Pullback et masque le taux avant 30 cas gagnés/perdus. Les anciennes entrées restent conservées dans la liste historique, sans être mélangées aux statistiques actuelles.
