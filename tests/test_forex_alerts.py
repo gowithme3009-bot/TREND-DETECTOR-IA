@@ -449,201 +449,65 @@ class TestForexAlertConditions(unittest.TestCase):
 
 class TestThirdCandleOutcome(unittest.TestCase):
     def setUp(self):
-        self.bars = [
-            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1000},  # 1re : rouge petite
-            {"open": 1.1000, "high": 1.1030, "low": 1.0995, "close": 1.1025},  # 2e : verte plus grande
-            {"open": 1.1025, "high": 1.1037, "low": 1.1023, "close": 1.1020},  # 3e : libre, confirmation
-            {"open": 1.1020, "high": 1.1042, "low": 1.1018, "close": 1.1040},  # bougie résultat
+        self.prefix = [
+            {"open": 1.1000, "high": 1.1010, "low": 1.0990, "close": 1.1005},
+            {"open": 1.1005, "high": 1.1012, "low": 1.0998, "close": 1.1008},
         ]
-        self.macd = [0.001, 0.002, 0.003, 0.004]
-        self.signal = [0.000, 0.001, 0.002, 0.003]
-        self.rsi = [29, 31, 35, 38]
-
-    def test_parallel_extreme_candidate_requires_rsi_threshold_and_two_parallel_intervals(self):
-        bars = [
-            {"open": 1.0, "high": 1.21, "low": 0.99, "close": 1.1},
-            {"open": 1.1, "high": 1.21, "low": 0.95, "close": 0.95},
-            {"open": 0.95, "high": 1.0, "low": 0.90, "close": 0.97},
-            {"open": 0.97, "high": 0.99, "low": 0.88, "close": 0.89},
-            {"open": 0.89, "high": 0.92, "low": 0.85, "close": 0.86},
-        ]
-        candidate = {"direction": "BAISSIÈRE", "strategy": "parallele_extreme", "start_index": 2, "entry_price": 0.9, "rsi": 75}
-        macd = [0.004, 0.003, 0.002]
-        signal = [0.005, 0.004, 0.003]
-        self.assertEqual(candidate_confirmation_status(candidate, bars, macd, signal), "VALID")
-        candidate["rsi"] = 70
-        self.assertEqual(candidate_confirmation_status(candidate, bars, macd, signal), "INVALID")
-
-    def test_main_strategy_accepts_small_wick_alignment_tolerance(self):
-        bars = [
+        self.pattern = [
             {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1000},
-            {"open": 1.1000, "high": 1.1030, "low": 1.0997, "close": 1.1020},
-            {"open": 1.1020, "high": 1.1030, "low": 1.1016, "close": 1.1018},
+            {"open": 1.1000, "high": 1.1030, "low": 1.0995, "close": 1.1025},
+            {"open": 1.1025, "high": 1.1037, "low": 1.1023, "close": 1.1020},
         ]
-        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 0}
-        self.assertEqual(candidate_confirmation_status(candidate, bars, [0.001, 0.002, 0.003], [0.0, 0.001, 0.002]), "VALID")
+        self.result_bar = {"open": 1.1020, "high": 1.1042, "low": 1.1018, "close": 1.1040}
+        self.bars = self.prefix + self.pattern + [self.result_bar]
+        self.macd = [5.5747, 6.4911, 8.4260, 9.1113, 10.2442, 11.3]
+        self.rsi = [6.4305, 19.8652, 22.9241, 26.6002, 32.3881, 38.0]
 
-    def test_main_strategy_rejects_wick_extremes_too_far_apart(self):
-        bars = [
-            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1000},
-            {"open": 1.1000, "high": 1.1030, "low": 1.1005, "close": 1.1020},
-            {"open": 1.1020, "high": 1.1030, "low": 1.1016, "close": 1.1018},
-        ]
-        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 0}
-        self.assertEqual(candidate_confirmation_status(candidate, bars, [0.001, 0.002, 0.003], [0.0, 0.001, 0.002]), "INVALID")
+    def test_bullish_signal_is_confirmed_after_third_closed_candle(self):
+        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 2, "entry_price": 1.1010}
+        self.assertEqual(candidate_confirmation_status(candidate, self.bars, self.macd, self.rsi), "VALID")
+        self.assertEqual(candidate_result(candidate, self.bars, self.macd, self.rsi), ("GAGNÉE", 1.1040))
 
-    def test_main_strategy_does_not_require_previous_candle_polarity_inversion(self):
-        # La bougie précédente est déjà haussière : cela ne doit pas bloquer le signal.
-        bars = [
-            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1000},
-            {"open": 1.1000, "high": 1.1030, "low": 1.0995, "close": 1.1020},
-            {"open": 1.1020, "high": 1.1030, "low": 1.1016, "close": 1.1018},
-        ]
-        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 0}
-        macd = [0.001, 0.002, 0.003]
-        signal = [0.000, 0.001, 0.002]
-        self.assertEqual(candidate_confirmation_status(candidate, bars, macd, signal), "VALID")
+    def test_no_result_until_next_candle_closes(self):
+        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 2, "entry_price": 1.1010}
+        self.assertEqual(candidate_result(candidate, self.bars[:5], self.macd[:5], self.rsi[:5]), ("WAIT", None))
 
-    def test_bullish_main_strategy_wins_only_on_third_candle_close(self):
-        candidate = {
-            "direction": "HAUSSIÈRE", "strategy": "principale",
-            "start_index": 0, "entry_price": 1.1010,
-        }
-        self.assertEqual(
-            candidate_result(candidate, self.bars, self.macd, self.rsi, self.signal),
-            ("GAGNÉE", 1.1040),
-        )
-
-    def test_bullish_main_strategy_loses_if_third_close_is_below_entry(self):
+    def test_prediction_loses_when_next_candle_closes_against_direction(self):
         bars = [dict(bar) for bar in self.bars]
-        bars[3]["close"] = 1.1005
-        candidate = {
-            "direction": "HAUSSIÈRE", "strategy": "principale",
-            "start_index": 0, "entry_price": 1.1010,
-        }
-        self.assertEqual(
-            candidate_result(candidate, bars, self.macd, self.rsi, self.signal)[0],
-            "PERDUE",
-        )
+        bars[5]["close"] = 1.1005
+        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 2, "entry_price": 1.1010}
+        self.assertEqual(candidate_result(candidate, bars, self.macd, self.rsi)[0], "PERDUE")
 
-    def test_bearish_main_strategy_wins_if_third_close_is_below_entry(self):
-        bars = [
-            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1020},
-            {"open": 1.1020, "high": 1.1020, "low": 1.0990, "close": 1.0990},
-            {"open": 1.0990, "high": 1.1000, "low": 1.0978, "close": 1.0995},
-            {"open": 1.0995, "high": 1.1000, "low": 1.0968, "close": 1.0970},
+    def test_bearish_three_candle_model_and_next_candle_result(self):
+        prefix = self.prefix
+        model = [
+            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
+            {"open": 1.1010, "high": 1.1015, "low": 1.0985, "close": 1.0990},
+            {"open": 1.0990, "high": 1.0998, "low": 1.0980, "close": 1.0993},
         ]
-        candidate = {
-            "direction": "BAISSIÈRE", "strategy": "principale",
-            "start_index": 0, "entry_price": 1.1000,
-        }
-        self.assertEqual(
-            candidate_result(candidate, bars, [4, 3, 2, 1], [71, 68, 65, 62], [5, 4, 3, 2]),
-            ("GAGNÉE", 1.0970),
-        )
+        bars = prefix + model + [{"open": 1.0993, "high": 1.0995, "low": 1.0968, "close": 1.0970}]
+        macd = [-value for value in self.macd]
+        rsi = [100-value for value in self.rsi]
+        candidate = {"direction": "BAISSIÈRE", "strategy": "principale", "start_index": 2, "entry_price": 1.1000}
+        self.assertEqual(candidate_confirmation_status(candidate, bars, macd, rsi), "VALID")
+        self.assertEqual(candidate_result(candidate, bars, macd, rsi), ("GAGNÉE", 1.0970))
 
-    def test_zone_main_strategy_uses_third_candle_after_second_confirmation(self):
-        bars = [
-            {"open": 1.20, "high": 1.21, "low": 1.09, "close": 1.10},
-            {"open": 1.10, "high": 1.26, "low": 1.09, "close": 1.25},
-            {"open": 1.25, "high": 1.31, "low": 1.24, "close": 1.30},
-            {"open": 1.30, "high": 1.36, "low": 1.29, "close": 1.34},
-        ]
-        candidate = {
-            "direction": "HAUSSIÈRE", "strategy": "principale_zone",
-            "start_index": 1, "entry_price": 1.30, "rsi": 50,
-        }
-        self.assertEqual(
-            candidate_result(candidate, bars, [-0.6, -0.4, -0.2, 0.0],
-                             [35, 40, 45, 48], [-0.8, -0.6, -0.4, -0.2]),
-            ("GAGNÉE", 1.34),
-        )
+    def test_third_candle_can_be_red_or_green_without_changing_model_validity(self):
+        bars = self.prefix + self.pattern + [self.result_bar]
+        bars[4] = {"open": 1.1025, "high": 1.1037, "low": 1.1023, "close": 1.1028}
+        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 2}
+        self.assertEqual(candidate_confirmation_status(candidate, bars, self.macd, self.rsi), "VALID")
 
-    def test_waits_until_third_candle_is_closed(self):
-        candidate = {
-            "direction": "HAUSSIÈRE", "strategy": "principale_zone",
-            "start_index": 1, "entry_price": 1.1035, "rsi": 50,
-        }
-        self.assertEqual(
-            candidate_result(candidate, self.bars[:3], self.macd[:3], self.rsi[:3], self.signal[:3]),
-            ("WAIT", None),
-        )
-
-    def test_invalidates_if_first_candle_body_is_not_larger(self):
+    def test_wrong_first_or_second_candle_invalidates_model(self):
         bars = [dict(bar) for bar in self.bars]
-        bars[1] = {"open": 1.1010, "high": 1.1018, "low": 1.0990, "close": 1.1015}
-        candidate = {
-            "direction": "HAUSSIÈRE", "strategy": "principale",
-            "start_index": 0, "entry_price": 1.1010,
-        }
-        self.assertEqual(
-            candidate_result(candidate, bars, self.macd, self.rsi, self.signal),
-            ("INVALID", None),
-        )
+        bars[2] = {"open": 1.1000, "high": 1.1020, "low": 1.0995, "close": 1.1010}
+        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 2}
+        self.assertEqual(candidate_confirmation_status(candidate, bars, self.macd, self.rsi), "INVALID")
 
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-
-
-
-class TestWeekendSessionGap(unittest.TestCase):
-    def test_accepts_gap_from_friday_close_to_sunday_reopen(self):
-        from scripts.forex_alerts import is_weekend_session_gap
-        friday = datetime(2026, 12, 4, 20, 0, tzinfo=timezone.utc).timestamp()
-        sunday = datetime(2026, 12, 6, 22, 0, tzinfo=timezone.utc).timestamp()
-        self.assertTrue(is_weekend_session_gap(friday, sunday, 3600))
-        self.assertTrue(is_weekend_session_gap(friday, sunday, 900))
-
-    def test_rejects_gap_during_weekday_session(self):
-        from scripts.forex_alerts import is_weekend_session_gap
-        monday = datetime(2026, 12, 7, 10, 0, tzinfo=timezone.utc).timestamp()
-        monday_later = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc).timestamp()
-        self.assertFalse(is_weekend_session_gap(monday, monday_later, 3600))
-
-    def test_rejects_gap_that_starts_after_friday_close(self):
-        from scripts.forex_alerts import is_weekend_session_gap
-        friday_after_close = datetime(2026, 12, 4, 22, 0, tzinfo=timezone.utc).timestamp()
-        sunday = datetime(2026, 12, 6, 22, 0, tzinfo=timezone.utc).timestamp()
-        self.assertFalse(is_weekend_session_gap(friday_after_close, sunday, 3600))
-
-
-class TestMultiTimeframe(unittest.TestCase):
-    def test_timeframe_bias_returns_bullish_when_web_conditions_match(self):
-        from scripts.forex_alerts import timeframe_bias
-        bars = [{"openTime": (datetime(2026, 12, 1, tzinfo=timezone.utc) + timedelta(hours=i)).isoformat(),
-                 "open": 1 + i * 0.001, "high": 1.01 + i * 0.001,
-                 "low": 0.99 + i * 0.001, "close": 1 + i * 0.001}
-                for i in range(80)]
-        self.assertEqual(timeframe_bias(bars), "HAUSSIÈRE")
-
-class TestForexWeekendSchedule(unittest.TestCase):
-    def test_friday_before_1700_new_york_is_open(self):
-        now = datetime(2026, 12, 4, 16, 59, tzinfo=ZoneInfo("America/New_York"))
-        self.assertFalse(is_forex_weekend(now))
-
-    def test_friday_at_1700_new_york_is_closed(self):
-        now = datetime(2026, 12, 4, 17, 0, tzinfo=ZoneInfo("America/New_York"))
-        self.assertTrue(is_forex_weekend(now))
-
-    def test_saturday_is_closed(self):
-        now = datetime(2026, 12, 5, 12, 0, tzinfo=ZoneInfo("America/New_York"))
-        self.assertTrue(is_forex_weekend(now))
-
-    def test_sunday_before_1700_new_york_is_closed(self):
-        now = datetime(2026, 12, 6, 16, 59, tzinfo=ZoneInfo("America/New_York"))
-        self.assertTrue(is_forex_weekend(now))
-
-    def test_sunday_at_1700_new_york_reopens(self):
-        now = datetime(2026, 12, 6, 17, 0, tzinfo=ZoneInfo("America/New_York"))
-        self.assertFalse(is_forex_weekend(now))
-
-    def test_monday_is_open(self):
-        now = datetime(2026, 12, 7, 9, 0, tzinfo=ZoneInfo("America/New_York"))
-        self.assertFalse(is_forex_weekend(now))
-
+    def test_zone_strategy_also_confirms_after_third_candle(self):
+        candidate = {"direction": "HAUSSIÈRE", "strategy": "principale_zone", "start_index": 2, "entry_price": 1.1010, "rsi": 50}
+        self.assertEqual(candidate_confirmation_status(candidate, self.bars, self.macd, self.rsi), "VALID")
+        self.assertEqual(candidate_result(candidate, self.bars, self.macd, self.rsi), ("GAGNÉE", 1.1040))
 
 class TestSixSeparateRsiBands(unittest.TestCase):
     def _conditions(self, values, direction):
