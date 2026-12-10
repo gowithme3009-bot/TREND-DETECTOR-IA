@@ -73,6 +73,13 @@ function runPair(pair, raw) {
 
   for (let i = START_WARMUP; i < m5.length - 1; i++) {
     const threeM5 = m5.slice(i - 2, i + 1);
+    try { 
+      const recentM5 = m5.slice(0, i + 1);
+      if (recentM5.length < 20) continue;
+      for (let k = recentM5.length - 19; k < recentM5.length; k++) {
+        if (recentM5[k].openMs !== recentM5[k - 1].closeMs) throw new Error("M5 discontinu");
+      }
+    } catch { continue; }
     if (threeM5[1].openMs !== threeM5[0].closeMs ||
         threeM5[2].openMs !== threeM5[1].closeMs) continue;
 
@@ -95,7 +102,12 @@ function runPair(pair, raw) {
       parallelRejected++;
       continue;
     }
-    if (!normalizedParallel(m15MacdValues.slice(0, m15Index + 1).slice(-20),
+    let m15Continuous = true;
+    if (m15Index < 19) m15Continuous = false;
+    else for (let k = m15Index - 18; k <= m15Index; k++) {
+      if (m15[k].openMs !== m15[k - 1].closeMs) { m15Continuous = false; break; }
+    }
+    if (!m15Continuous || !normalizedParallel(m15MacdValues.slice(0, m15Index + 1).slice(-20),
                             m15RsiValues.slice(0, m15Index + 1).slice(-20), direction)) {
       m15Rejected++;
       continue;
