@@ -412,16 +412,16 @@ def candidate_confirmation_status(candidate, bars, macd, rsi_values):
     model = bars[start:start + 3]
     if not confirm_candle_pattern(model, direction):
         return "INVALID"
-    try:
-        signal_rsi = float(candidate.get("rsi"))
-    except (TypeError, ValueError):
-        return "INVALID"
-    if strategy == "parallele_extreme":
-        if not ((direction == "BAISSIÈRE" and signal_rsi > 70) or
-                (direction == "HAUSSIÈRE" and signal_rsi < 30)):
+    if strategy in ("parallele_extreme", "principale_zone"):
+        try:
+            signal_rsi = float(candidate.get("rsi"))
+        except (TypeError, ValueError):
             return "INVALID"
-    elif strategy == "principale_zone":
-        if not 30 <= signal_rsi <= 70:
+        if strategy == "parallele_extreme":
+            if not ((direction == "BAISSIÈRE" and signal_rsi > 70) or
+                    (direction == "HAUSSIÈRE" and signal_rsi < 30)):
+                return "INVALID"
+        elif not 30 <= signal_rsi <= 70:
             return "INVALID"
     return "VALID" if normalized_macd_rsi_parallel(
         macd[:start + 3], rsi_values[:start + 3], direction
