@@ -104,7 +104,7 @@ function runPair(pair, raw) {
       continue;
     }
     const sign = direction === "HAUSSIÈRE" ? 1 : -1;
-    const gross = sign * (next.close - m5[i].close) / pipSize;
+    const gross = sign * (next.close - next.open) / pipSize;
     const net = gross - COST_PIPS;
     trades.push({
       pair: pair.label,
@@ -112,7 +112,8 @@ function runPair(pair, raw) {
       direction,
       signal_time_utc: new Date(m5[i].closeMs).toISOString(),
       evaluation_time_utc: new Date(next.closeMs).toISOString(),
-      entry_reference: m5[i].close,
+      entry_reference: next.open,
+      next_candle_open: next.open,
       next_candle_close: next.close,
       gross_pips: Number(gross.toFixed(2)),
       assumed_cost_pips: COST_PIPS,
@@ -191,7 +192,7 @@ function main() {
       body_alignment_tolerance: "15 % du plus petit corps",
       synchronization: "clôture de la bougie M5 n°2 exactement alignée sur clôture de la bougie M15 n°3",
       parallelism: "RSI/MACD normalisés, 20 dernières valeurs, tolérance 35 %, pente dans le sens du signal",
-      evaluation: "une seule bougie M5 suivante",
+      evaluation: "entrée à l’ouverture réelle de la bougie M5 suivante, sortie à sa clôture",
       assumed_transaction_cost: COST_PIPS + " pip fixe par signal; hypothèse de calcul, pas un spread historique observé"
     },
     overall: summarize(allTrades),
