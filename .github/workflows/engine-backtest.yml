@@ -1,0 +1,40 @@
+name: Backtest du moteur actif M5-M15
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "engine.js"
+      - "scripts/engine_backtest.mjs"
+      - ".github/workflows/engine-backtest.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vérifier les règles du moteur actif
+        run: npm run test:engine
+      - name: Exporter l'historique réel Deriv sur plusieurs mois
+        run: node scripts/deriv_history_export.mjs --output deriv-history.json
+      - name: Rejouer exactement le moteur M5-M15 sur les données historiques
+        run: node scripts/engine_backtest.mjs deriv-history.json engine-backtest-report.json
+      - name: Publier le rapport du backtest
+        uses: actions/upload-artifact@v4
+        with:
+          name: backtest-moteur-actif-m5-m15
+          path: |
+            engine-backtest-report.json
+            deriv-history.json
+          if-no-files-found: error
+          retention-days: 30
