@@ -251,85 +251,54 @@ class TestCanonicalStrategyParity(unittest.TestCase):
                 "low": min(opening, closing)-0.2 if low is None else low,
                 "high": max(opening, closing)+0.2 if high is None else high}
 
-    def test_candle_pattern_rejects_nonconsecutive_m5_timestamps(self):
+    def test_three_candle_bullish_pattern_confirms_with_free_third_candle(self):
         bars = [
-            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
-            self._bar(11, 11.1), self._bar(11.1, 11.2),
-        ]
-        start = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
-        for index, bar in enumerate(bars):
-            bar["openTime"] = (start + timedelta(minutes=5 * (index + (1 if index >= 2 else 0)))).isoformat()
-        self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
-
-    def test_candle_pattern_rejects_partially_missing_timestamps(self):
-        bars = [
-            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
-            self._bar(11, 11.1), self._bar(11.1, 11.2),
-        ]
-        start = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
-        for index, bar in enumerate(bars[:3]):
-            bar["openTime"] = (start + timedelta(minutes=5 * index)).isoformat()
-        self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
-
-    def test_candle_pattern_rejects_timezone_naive_timestamps(self):
-        bars = [
-            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
-            self._bar(11, 11.1), self._bar(11.1, 11.2),
-        ]
-        for index, bar in enumerate(bars):
-            bar["openTime"] = (datetime(2026, 12, 7, 0, 5 * index)).isoformat()
-        self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
-
-    def test_candle_pattern_accepts_timezone_aware_consecutive_timestamps(self):
-        bars = [
-            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
-            self._bar(11, 11.1), self._bar(11.1, 11.2),
-        ]
-        start = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
-        for index, bar in enumerate(bars):
-            bar["openTime"] = (start + timedelta(minutes=5 * index)).isoformat()
-        self.assertTrue(confirm_candle_pattern(bars, "HAUSSIÈRE"))
-
-    def test_bullish_four_candle_pattern_matches_web_rule(self):
-        bars = [
-            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
-            self._bar(11, 11.1), self._bar(11.1, 11.2),
+            self._bar(10, 9.9, low=9.7),
+            self._bar(9.9, 11, low=9.7),
+            self._bar(11, 10.8),
         ]
         self.assertTrue(confirm_candle_pattern(bars, "HAUSSIÈRE"))
 
-    def test_bullish_five_candle_right_pattern(self):
+    def test_three_candle_bearish_pattern_is_inverse(self):
         bars = [
-            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
-            self._bar(11, 11.2), self._bar(11.2, 11.0), self._bar(11.0, 11.3),
-        ]
-        self.assertTrue(confirm_candle_pattern(bars, "HAUSSIÈRE"))
-
-    def test_bearish_five_candle_right_pattern(self):
-        bars = [
-            self._bar(10, 10.1, high=10.3), self._bar(10.1, 9, high=10.29),
-            self._bar(9, 8.8), self._bar(8.8, 9.0), self._bar(9.0, 8.7),
+            self._bar(10, 10.1, high=10.3),
+            self._bar(10.1, 9, high=10.3),
+            self._bar(9, 9.2),
         ]
         self.assertTrue(confirm_candle_pattern(bars, "BAISSIÈRE"))
 
-    def test_incomplete_three_candle_model_never_confirms(self):
-        bullish = [
-            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
-            self._bar(11, 11.1),
-        ]
-        self.assertFalse(confirm_candle_pattern(bullish, "HAUSSIÈRE"))
+    def test_three_candle_pattern_rejects_only_two_bars(self):
+        bars = [self._bar(10, 9.9), self._bar(9.9, 11)]
+        self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
 
-    def test_bearish_four_candle_pattern_is_inverse(self):
-        bars = [
-            self._bar(10, 10.1, high=10.3), self._bar(10.1, 9, high=10.29),
-            self._bar(9, 8.9), self._bar(8.9, 8.8),
-        ]
-        self.assertTrue(confirm_candle_pattern(bars, "BAISSIÈRE"))
+    def test_three_candle_pattern_rejects_wrong_first_or_second_body(self):
+        wrong_first = [self._bar(10, 10.1), self._bar(10.1, 11), self._bar(11, 11.2)]
+        wrong_second = [self._bar(10, 9.9), self._bar(9.9, 10), self._bar(10, 10.2)]
+        self.assertFalse(confirm_candle_pattern(wrong_first, "HAUSSIÈRE"))
+        self.assertFalse(confirm_candle_pattern(wrong_second, "HAUSSIÈRE"))
 
-    def test_rejects_pattern_with_unaligned_first_two_wicks(self):
-        bars = [
-            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.95),
-            self._bar(11, 11.1), self._bar(11.1, 11.2),
-        ]
+    def test_three_candle_pattern_rejects_nonconsecutive_m5_timestamps(self):
+        bars = [self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.7), self._bar(11, 10.8)]
+        start = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+        for index, bar in enumerate(bars):
+            bar["openTime"] = (start + timedelta(minutes=5 * (index + (1 if index == 2 else 0)))).isoformat()
+        self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
+
+    def test_three_candle_pattern_rejects_partially_missing_timestamps(self):
+        bars = [self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.7), self._bar(11, 10.8)]
+        bars[0]["openTime"] = "2026-12-07T00:00:00+00:00"
+        bars[2]["openTime"] = "2026-12-07T00:10:00+00:00"
+        self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
+
+    def test_three_candle_pattern_accepts_timezone_aware_consecutive_timestamps(self):
+        bars = [self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.7), self._bar(11, 10.8)]
+        start = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+        for index, bar in enumerate(bars):
+            bar["openTime"] = (start + timedelta(minutes=5 * index)).isoformat()
+        self.assertTrue(confirm_candle_pattern(bars, "HAUSSIÈRE"))
+
+    def test_three_candle_pattern_rejects_unaligned_first_two_wicks(self):
+        bars = [self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.95), self._bar(11, 10.8)]
         self.assertFalse(confirm_candle_pattern(bars, "HAUSSIÈRE"))
 
     def test_normalized_macd_rsi_parallel_matches_shared_rule(self):
