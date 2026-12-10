@@ -728,7 +728,7 @@ async function monitorOnePair(label,symbol){
  let m15={direction:'NEUTRE'},h1={direction:'NEUTRE'},higherFrameError='';
  if(m15Result.status==='fulfilled'){try{m15=timeframeBias(m15Result.value);}catch(e){higherFrameError='M15 : '+e.message;}}
  else higherFrameError='M15 : '+m15Result.reason.message;
- if(h1Result.status==='fulfilled'){try{h1=timeframeBias(h1Result.value);}catch(e){higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+e.message;}}
+ if(h1Result.status==='fulfilled'){try{h1=timeframeBias(h1Result.value,3600000,false);}catch(e){higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+e.message;}}
  else higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+h1Result.reason.message;
  if(bars.length<40)throw new Error('historique M5 insuffisant');
  validateRecentM5Continuity(bars,5);
