@@ -112,3 +112,4 @@ assert.match(app,/String\(item\.strategy\|\|''\)\.trim\(\)/,'L’identité histo
 assert.match(app,/const active=activeAll\.sort/,'Toutes les prédictions actives indépendantes doivent rester visibles');
 
 assert.match(app,/Scan M5 en cours · prochain cycle en attente de fin d’analyse/,'Le compte à rebours ne doit plus rester bloqué visuellement à 00:00 pendant un scan en cours');
+assert.match(app,/autoRefreshPending=false;\s*if\(manualScanQueued\).*?ensureAutoRefreshScheduled\(\)/s,'Une échéance atteinte pendant un scan ne doit pas déclencher un deuxième scan immédiat en boucle');
