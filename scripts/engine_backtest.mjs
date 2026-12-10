@@ -194,7 +194,7 @@ function main() {
     strategy_source: "engine.js — fonctions réellement appelées par laboratoire.html",
     rules: {
       timeframes: ["M5", "M15"],
-      candle_pattern: "M5 uniquement : trois bougies clôturées, corps uniquement; bougie 1 opposée et plus petite, bougie 2 dans le sens du signal et plus grande que la 1, bougie 3 confirme",
+      candle_pattern: "Même modèle sur M5 et M15 : trois bougies clôturées, corps uniquement; bougie 1 opposée et plus petite, bougie 2 dans le sens du signal et plus grande que la 1, bougie 3 confirme",
       candle_body_ratio: "corps 2 strictement supérieur au corps 1",
       body_alignment_tolerance: "15 % du plus petit corps; mèches ignorées",
       m15_pattern: "Le même modèle de trois bougies clôturées que M5, dans le même sens",
