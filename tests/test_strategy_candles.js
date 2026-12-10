@@ -41,11 +41,18 @@ assert.equal(confirmCandlePattern(partial,'HAUSSIÈRE',300000),false,'Une séque
 const signalStart=app.indexOf('function rsiMacdStrategySignal(');
 const signalEnd=app.indexOf('\nasync function monitorOnePair(',signalStart);
 assert(signalStart>=0&&signalEnd>signalStart,'Le moteur unique M5/M15 doit exister');
+const helperStart=app.indexOf('function findM15PatternEndingAt(');
+const helperEnd=app.indexOf('\\nfunction rsiMacdStrategySignal(',helperStart);
+assert(helperStart>=0&&helperEnd>helperStart,'Le sélecteur de séquence M15 synchronisée doit exister');
+const findM15PatternEndingAt=vm.runInNewContext(
+ app.slice(helperStart,helperEnd)+'\\nfindM15PatternEndingAt',
+ {parseOHLCOpenTime,Math,Number,Array}
+);
 const rsiMacdStrategySignal=vm.runInNewContext(
- app.slice(signalStart,signalEnd)+'\nrsiMacdStrategySignal',
+ app.slice(signalStart,signalEnd)+'\\nrsiMacdStrategySignal',
  {rsi:closes=>closes.map((_,i)=>40+i*.1),
   monitorMacdSignal:closes=>({main:closes.map((_,i)=>i+1),signal:[]}),
-  normalizedMacdRsiParallel:()=>true,confirmCandlePattern,parseOHLCOpenTime,Date,Math,Number,Array}
+  normalizedMacdRsiParallel:()=>true,confirmCandlePattern,findM15PatternEndingAt,parseOHLCOpenTime,Date,Math,Number,Array}
 );
 const history=(n,step,start)=>Array.from({length:n},(_,i)=>({open:1.1,close:1.1001,time:new Date(start+i*step).toISOString()}));
 const m5=history(27,300000,Date.UTC(2026,0,1,19,45)).concat(timed);
