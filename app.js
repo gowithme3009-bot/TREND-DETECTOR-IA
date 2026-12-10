@@ -258,7 +258,7 @@ async function analyze(manual=false){
   }).join('');
   renderDetectorTimers();$('bars').textContent=valid.length+'/'+total;$('updated').textContent='Scan UTC : '+new Date().toISOString().slice(11,19);
   $('source').textContent='Source d’analyse : BiQuote · M5 UTC | Contrôle indépendant : Deriv public';$('pair-label').textContent=signals.length+' paire(s) avec condition détectée(s)';
-  $('signal-note').textContent=signals.length?signals.length+' signal(aux) technique(s) détecté(s)':'Aucun Trend Pullback confirmé';
+  $('signal-note').textContent=signals.length?signals.length+' signal(aux) technique(s) détecté(s)':'Aucun signal confirmé · stratégies RSI/MACD et Trend Pullback contrôlées';
   $('direction').textContent=signals.length?(signals.length===1?(signals[0].s===1?'HAUSSIÈRE':signals[0].s===-1?'BAISSIÈRE':'MIXTE'):'VOIR LES RÉSULTATS'):'NEUTRE';
   $('direction').style.color=signals.some(x=>x.s===1)?'var(--green)':signals.some(x=>x.s===-1)?'var(--red)':'var(--amber)';
   const chosen=signals[0]||valid[0];
