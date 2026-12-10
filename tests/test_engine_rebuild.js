@@ -45,11 +45,15 @@ test("missing candles are rejected; RSI/MACD parallelism needs 20 valid values",
  assert.equal(normalizedParallel(Array(19).fill(1),Array(19).fill(1),"HAUSSIÈRE"),false);
 });
 
-test("parallelism accepts matching normalized RSI/MACD slopes and rejects divergence",()=>{
+test("parallelism compares regression slopes across all 20 normalized values",()=>{
  const rising=Array.from({length:20},(_,i)=>i);
+ const risingClose=Array.from({length:20},(_,i)=>i*1.1);
  const falling=Array.from({length:20},(_,i)=>20-i);
  const diverging=Array.from({length:20},(_,i)=>20-i);
+ const sameTailDifferentWindow=Array.from({length:20},(_,i)=>i<18?100-i*8:100-i*8+((i-17)*8));
  assert.equal(normalizedParallel(rising,rising,"HAUSSIÈRE"),true);
+ assert.equal(normalizedParallel(rising,risingClose,"HAUSSIÈRE"),true);
  assert.equal(normalizedParallel(falling,falling,"BAISSIÈRE"),true);
  assert.equal(normalizedParallel(rising,diverging,"HAUSSIÈRE"),false);
+ assert.equal(normalizedParallel(rising,sameTailDifferentWindow,"HAUSSIÈRE"),false);
 });
