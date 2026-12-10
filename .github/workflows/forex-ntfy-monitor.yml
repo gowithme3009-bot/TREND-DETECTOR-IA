@@ -48,8 +48,8 @@ jobs:
           stamp = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
           send_ntfy(
               "TEST — Trend Detector IA",
-              "Notification de test ntfy reçue avec succès.\\nHeure : " + stamp
-              + "\\nSurveillance technique uniquement. Aucun ordre envoyé.",
+              "Notification de test ntfy reçue avec succès.\nHeure : " + stamp
+              + "\nSurveillance technique uniquement. Aucun ordre envoyé.",
               "white_check_mark,warning",
           )
           print("Notification de test acceptée par ntfy.")
@@ -66,8 +66,8 @@ jobs:
           stamp = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
           send_ntfy(
               "ALERTE — Surveillance Forex en échec",
-              "Le contrôle M5/M15 des sept paires a rencontré une erreur.\\n"
-              + "Consulte les journaux GitHub Actions.\\nHeure : " + stamp,
+              "Le contrôle M5/M15 des sept paires a rencontré une erreur.\n"
+              + "Consulte les journaux GitHub Actions.\nHeure : " + stamp,
               "warning,rotating_light",
           )
           PY
