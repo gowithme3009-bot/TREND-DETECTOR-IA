@@ -72,7 +72,7 @@ class TrendPullbackSingleCandleTests(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result["direction"], "HAUSSIÈRE")
         self.assertEqual(result["bar_time"], bars[-1]["openTime"])
-        self.assertIn(result["model_bars"], (4, 5))
+        self.assertEqual(result["model_bars"], 3)
 
 
 if __name__ == "__main__":
