@@ -104,7 +104,8 @@ assert.match(app,/setInterval\(updateScanCountdown,1000\)/,'Le compte à rebours
 assert.match(app,/document\.addEventListener\('visibilitychange',[\s\S]*?runDueAutoRefresh\(\)/,'Le retour à l’écran doit rattraper un scan arrivé à échéance');
 
 assert.match(app,/Math\.abs\(first\)<=Math\.abs\(second\)\*0\.5/,'La première bougie opposée doit être réellement petite : au plus la moitié du corps de la deuxième');
-assert.match(app,/last>30&&last<70/,'La stratégie secondaire doit rester strictement dans la zone RSI 30–70');
+assert.match(app,/last>30&&last<=50/,'La borne basse de la zone secondaire doit exclure RSI 30');
+assert.match(app,/last>50&&last<70/,'La borne haute de la zone secondaire doit exclure RSI 70');
 assert.match(app,/const strategySignals=\[strategySignal,signal\]/,'Le moniteur doit enregistrer séparément les signaux RSI/MACD et Trend Pullback');
 assert.match(app,/item\.strategy===strategy&&item\.status==='EN COURS'/,'Une prédiction active ne doit bloquer que sa propre stratégie sur la paire');
 assert.match(app,/String\(item\.strategy\|\|''\)\.trim\(\)/,'L’identité historique doit distinguer les stratégies sur la même paire et la même bougie');
