@@ -38,7 +38,7 @@ class CleanForexEngineTests(unittest.TestCase):
 
     def test_exact_boundary_is_mandatory(self):
         m5_start = self.base + 2 * M15_SECONDS * 1000
-        m5 = self.bullish(m5_start, M5_SECONDS * 1000)
+        m5 = self.bullish(m5_start, M5_SECONDS)
         m15 = self.bullish(m5_start - 35 * 60 * 1000, M15_SECONDS)
         result, reason = analyze_pair(m5, m15, m5[-1]["openTime"] and int(datetime.fromisoformat(m5[-1]["openTime"].replace("Z","+00:00")).timestamp()*1000)+300000)
         self.assertIsNone(result)
@@ -49,7 +49,7 @@ class CleanForexEngineTests(unittest.TestCase):
         self.assertIn("Aucune clôture M15 exactement", reason)
 
     def test_open_or_missing_m5_sequence_is_rejected(self):
-        m5 = self.bullish(self.base, M5_SECONDS * 1000)
+        m5 = self.bullish(self.base, M5_SECONDS)
         m5[2]["openTime"] = iso(self.base + 2 * M5_SECONDS * 1000 + 1000)
         result, reason = analyze_pair(m5, [], self.base + 3600000)
         self.assertIsNone(result)
