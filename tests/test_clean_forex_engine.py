@@ -46,7 +46,7 @@ class CleanForexEngineTests(unittest.TestCase):
         shifted = self.bullish(m5_start - 35 * 60 * 1000 + 1, M15_SECONDS)
         result, reason = analyze_pair(m5, shifted, self.base + 24 * 60 * 60 * 1000)
         self.assertIsNone(result)
-        self.assertIn("Aucune clôture M15 exactement", reason)
+        self.assertIn("Synchronisation refusée", reason)
 
     def test_open_or_missing_m5_sequence_is_rejected(self):
         m5 = self.bullish(self.base, M5_SECONDS)
