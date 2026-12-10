@@ -576,14 +576,11 @@ function normalizedMacdRsiParallel(macdValues,rsiValues,direction){
  const sign=direction==='HAUSSIÈRE'?1:direction==='BAISSIÈRE'?-1:0;
  if(!sign||mStd<=1e-12||rStd<=1e-12)return false;
  const mn=m.map(v=>(v-mMean)/mStd),rn=r.map(v=>(v-rMean)/rStd);
- const gaps=mn.map((v,i)=>v-rn[i]),last3=gaps.slice(-3);
- const sameSide=last3.every(g=>g!==0&&Math.sign(g)===Math.sign(last3[0]));
- const visibleGap=last3.every(g=>Math.abs(g)>=.08);
- const gapStable=last3.slice(1).every((g,i)=>Math.abs(g-last3[i])<=.08);
  const ms=[mn.at(-2)-mn.at(-3),mn.at(-1)-mn.at(-2)];
  const rs=[rn.at(-2)-rn.at(-3),rn.at(-1)-rn.at(-2)];
- const parallel=ms.every((v,i)=>sign*v>0&&sign*rs[i]>0&&Math.abs(v-rs[i])<=.35*Math.max(Math.abs(v),Math.abs(rs[i])));
- return parallel&&sameSide&&visibleGap&&gapStable;
+ // Comparaison des pentes normalisées sur une fenêtre de 20 valeurs.
+ // Aucun contrôle de croisement ou d'écart vertical n'est requis.
+ return ms.every((v,i)=>sign*v>0&&sign*rs[i]>0&&Math.abs(v-rs[i])<=.35*Math.max(Math.abs(v),Math.abs(rs[i])));
 }
 function confirmCandlePattern(bars,direction){
  if(!Array.isArray(bars))return false;
@@ -611,14 +608,14 @@ function confirmCandlePattern(bars,direction){
   const [a,b,c,d]=bars.slice(-4);
   if(contiguous([a,b,c,d])&&[a,b,c,d].every(valid)){
    const x=[a,b,c,d].map(body);
-   if(x[0]<0&&x[1]>0&&Math.abs(x[1])>Math.abs(x[0])&&alignedExtremes(a,b)&&x[2]>0&&x[3]>0)return true;
+   if(x[0]<0&&x[1]>0&&Math.abs(x[1])>Math.abs(x[0])&&alignedExtremes(a,b))return true;
   }
  }
  if(bars.length>=5){
   const [a,b,c,d,e]=bars.slice(-5);
   if(contiguous([a,b,c,d,e])&&[a,b,c,d,e].every(valid)){
    const x=[a,b,c,d,e].map(body);
-   if(x[0]<0&&x[1]>0&&Math.abs(x[1])>Math.abs(x[0])&&alignedExtremes(a,b)&&x[2]>0&&x[3]<0&&x[4]>0)return true;
+   if(x[0]<0&&x[1]>0&&Math.abs(x[1])>Math.abs(x[0])&&alignedExtremes(a,b)&&x[3]<0&&x[4]>0)return true;
   }
  }
  return false;
