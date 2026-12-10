@@ -7,6 +7,11 @@
 <link rel="stylesheet" href="laboratoire-clean.css?v=1">
 </head>
 <body>
+<script>
+try {
+  if (localStorage.getItem("tdia-theme-v1") === "light") document.body.classList.add("light");
+} catch {}
+</script>
 <div class="shell">
 <header class="top">
  <div class="brand"><div class="mark">↗</div><div><strong>TREND DETECTOR IA</strong><small>LABORATOIRE FOREX · DÉMO</small></div></div>
