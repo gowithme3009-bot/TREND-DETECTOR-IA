@@ -270,6 +270,7 @@ async function analyze(manual=false){
  }catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}
  finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;currentScanProgress={done:completedPairs,total};
  // Si l’échéance M5 survient pendant une analyse, celle-ci compte comme le cycle : ne pas lancer un second scan en boucle.
+// Le prochain cycle est toujours réarmé après libération du verrou d’analyse.
  autoRefreshPending=false;
  if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}
  else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}
