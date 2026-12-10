@@ -75,8 +75,8 @@ function runPair(pair, raw) {
     const threeM5 = m5.slice(i - 2, i + 1);
     try { 
       const recentM5 = m5.slice(0, i + 1);
-      if (recentM5.length < 20) continue;
-      for (let k = recentM5.length - 19; k < recentM5.length; k++) {
+      if (recentM5.length < 45) continue;
+      for (let k = recentM5.length - 44; k < recentM5.length; k++) {
         if (recentM5[k].openMs !== recentM5[k - 1].closeMs) throw new Error("M5 discontinu");
       }
     } catch { continue; }
@@ -91,6 +91,11 @@ function runPair(pair, raw) {
     const direction = bullish5 ? "HAUSSIÈRE" : "BAISSIÈRE";
     const latestM15Index = m15.findLastIndex(bar => bar.closeMs <= m5[i].closeMs);
     if (latestM15Index < 59) continue;
+    let m15Continuous = true;
+    for (let k = latestM15Index - 44; k <= latestM15Index; k++) {
+      if (m15[k].openMs !== m15[k - 1].closeMs) { m15Continuous = false; break; }
+    }
+    if (!m15Continuous) continue;
     const m15Age = m5[i].closeMs - m15[latestM15Index].closeMs;
     if (m15Age < 0 || m15Age > M15_MS + 120000) continue;
     synchronizedCandidates++;
@@ -174,6 +179,11 @@ function main() {
   if (successful.length !== PAIRS.length) {
     throw new Error("Backtest incomplet : " + successful.length + "/7 paires analysées.");
   }
+
+  // Les métriques globales et le drawdown doivent suivre l'ordre chronologique,
+  // pas l'ordre alphabétique des paires traitées.
+  allTrades.sort((a, b) => Date.parse(a.signal_time_utc) - Date.parse(b.signal_time_utc)
+    || a.symbol.localeCompare(b.symbol));
 
   const first = Math.min(...successful.map(p => Date.parse(p.period_start_utc)));
   const last = Math.max(...successful.map(p => Date.parse(p.period_end_utc)));
