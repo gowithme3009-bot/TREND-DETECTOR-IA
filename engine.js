@@ -144,12 +144,22 @@ export function normalizedParallel(macdValues, rsiValues, direction) {
   };
   const m = normalize("m"), r = normalize("r");
   if (!m || !r) return false;
-  for (let i = 18; i < 20; i++) {
-    const ms = m[i] - m[i - 1], rs = r[i] - r[i - 1];
-    if (sign * ms <= 0 || sign * rs <= 0 ||
-        Math.abs(ms - rs) > 0.35 * Math.max(Math.abs(ms), Math.abs(rs))) return false;
-  }
-  return true;
+  // Compare les pentes de régression sur les 20 points normalisés,
+  // et non seulement les deux dernières variations.
+  const regressionSlope = series => {
+    const n = series.length;
+    const meanX = (n - 1) / 2;
+    const meanY = series.reduce((sum, value) => sum + value, 0) / n;
+    let numerator = 0, denominator = 0;
+    for (let i = 0; i < n; i++) {
+      numerator += (i - meanX) * (series[i] - meanY);
+      denominator += (i - meanX) ** 2;
+    }
+    return denominator > 0 ? numerator / denominator : 0;
+  };
+  const ms = regressionSlope(m), rs = regressionSlope(r);
+  if (sign * ms <= 0 || sign * rs <= 0) return false;
+  return Math.abs(ms - rs) <= 0.35 * Math.max(Math.abs(ms), Math.abs(rs));
 }
 export function analyzePair(m5Bars, m15Bars, now = Date.now()) {
   const none = (reason, extra = {}) => ({ direction: null, reason, ...extra });
