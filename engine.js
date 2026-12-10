@@ -119,7 +119,10 @@ export function normalizedParallel(macdValues,rsiValues,direction,macdPipFactor=
 export function analyzePair(m5Bars,m15Bars,now=Date.now()){
  const none=(reason,extra={})=>({direction:null,reason,...extra});
  let m5;
- try{m5=validateLastConsecutive(m5Bars,M5_MS,3);}catch(error){return none(error.message);}
+ try{
+  m5=validateLastConsecutive(m5Bars,M5_MS,3);
+  validateLastConsecutive(m5Bars,M5_MS,45);
+ }catch(error){return none("Historique M5 insuffisant ou discontinu pour RSI/MACD : "+error.message);}
  if(!Array.isArray(m15Bars)||m15Bars.length<60)return none("Historique M15 insuffisant pour calculer RSI/MACD");
  const confirmationCloseMs=m5[2].closeMs;
  if(confirmationCloseMs>now)return none("La troisième bougie M5 n'est pas clôturée");
@@ -129,6 +132,8 @@ export function analyzePair(m5Bars,m15Bars,now=Date.now()){
  const direction=bull5?"HAUSSIÈRE":"BAISSIÈRE";
  const freshM15=m15Bars.filter(bar=>Number.isFinite(bar.closeMs)&&bar.closeMs<=confirmationCloseMs);
  if(freshM15.length<60)return none("Historique M15 clôturé insuffisant",{confirmationCloseMs});
+ try{validateLastConsecutive(freshM15,M15_MS,45);}
+ catch(error){return none("Historique M15 insuffisant ou discontinu pour RSI/MACD : "+error.message,{confirmationCloseMs});}
  const latestM15=freshM15.at(-1);
  const m15Age=confirmationCloseMs-latestM15.closeMs;
  if(m15Age<0||m15Age>M15_MS+120000)return none("Filtre M15 périmé ou désynchronisé",{confirmationCloseMs,m15CloseMs:latestM15.closeMs});
