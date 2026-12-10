@@ -428,7 +428,7 @@ class TestForexAlertConditions(unittest.TestCase):
         bars_up = [
             {"open": 1.20, "high": 1.21, "low": 1.00, "close": 1.10},
             {"open": 1.10, "high": 1.26, "low": 1.00, "close": 1.25},
-            {"open": 1.25, "high": 1.31, "low": 1.24, "close": 1.20},
+            {"open": 1.25, "high": 1.31, "low": 1.19, "close": 1.20},
         ]
         bullish = detect_conditions(main_up, [10, 18, 22, 26, 29], signal_up, bars_up)
         self.assertTrue(bullish["parallel_bullish"])
@@ -454,7 +454,7 @@ class TestThirdCandleOutcome(unittest.TestCase):
         self.pattern = [
             {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1000},
             {"open": 1.1000, "high": 1.1030, "low": 1.0995, "close": 1.1025},
-            {"open": 1.1025, "high": 1.1037, "low": 1.1023, "close": 1.1020},
+            {"open": 1.1025, "high": 1.1037, "low": 1.1018, "close": 1.1020},
         ]
         self.result_bar = {"open": 1.1020, "high": 1.1042, "low": 1.1018, "close": 1.1040}
         self.bars = self.prefix + self.pattern + [self.result_bar]
@@ -522,7 +522,7 @@ class TestSixSeparateRsiBands(unittest.TestCase):
             bars = [
                 {"open": 1.10, "high": 1.11, "low": 1.09, "close": 1.095},
                 {"open": 1.095, "high": 1.105, "low": 1.09, "close": 1.102},
-                {"open": 1.102, "high": 1.115, "low": 1.101, "close": 1.100},
+                {"open": 1.102, "high": 1.115, "low": 1.099, "close": 1.100},
             ]
         else:
             bars = [
