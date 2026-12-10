@@ -3,9 +3,12 @@ name: Recherche Trend Pullback EMA — expérimental
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, research/ema-trend-pullback-v1]
     paths:
       - '.github/workflows/ema-trend-pullback-research.yml'
+      - 'research/ema_trend_pullback_backtest.py'
+      - 'tests/test_ema_trend_pullback.py'
+      - 'scripts/deriv_history_export.mjs'
 
 permissions:
   contents: read
