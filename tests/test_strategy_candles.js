@@ -42,14 +42,14 @@ const signalStart=app.indexOf('function rsiMacdStrategySignal(');
 const signalEnd=app.indexOf('\nasync function monitorOnePair(',signalStart);
 assert(signalStart>=0&&signalEnd>signalStart,'Le moteur unique M5/M15 doit exister');
 const helperStart=app.indexOf('function findM15PatternEndingAt(');
-const helperEnd=app.indexOf('\\nfunction rsiMacdStrategySignal(',helperStart);
+const helperEnd=app.indexOf('\nfunction rsiMacdStrategySignal(',helperStart);
 assert(helperStart>=0&&helperEnd>helperStart,'Le sélecteur de séquence M15 synchronisée doit exister');
 const findM15PatternEndingAt=vm.runInNewContext(
- app.slice(helperStart,helperEnd)+'\\nfindM15PatternEndingAt',
+ app.slice(helperStart,helperEnd)+'\nfindM15PatternEndingAt',
  {parseOHLCOpenTime,Math,Number,Array}
 );
 const rsiMacdStrategySignal=vm.runInNewContext(
- app.slice(signalStart,signalEnd)+'\\nrsiMacdStrategySignal',
+ app.slice(signalStart,signalEnd)+'\nrsiMacdStrategySignal',
  {rsi:closes=>closes.map((_,i)=>40+i*.1),
   monitorMacdSignal:closes=>({main:closes.map((_,i)=>i+1),signal:[]}),
   normalizedMacdRsiParallel:()=>true,confirmCandlePattern,findM15PatternEndingAt,parseOHLCOpenTime,Date,Math,Number,Array}
