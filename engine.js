@@ -142,6 +142,7 @@ export function normalizedParallel(macdValues,rsiValues,direction) {
 
 function indicatorTrend(bars,direction) {
   if(!Array.isArray(bars)||bars.length<50) return false;
+  try { validateLastConsecutive(bars,M15_MS,PARALLEL_WINDOW); } catch { return false; }
   const closes=bars.map(bar=>bar.close);
   return normalizedParallel(macd(closes),rsi(closes),direction);
 }
@@ -163,6 +164,8 @@ export function analyzePair(m5Bars,m15Bars,now=Date.now()) {
   const bearish5=candlePattern(m5,"BAISSIÈRE",M5_MS).ok;
   if(bullish5===bearish5) return none("Modèle de trois bougies M5 non confirmé",{confirmationCloseMs});
   const direction=bullish5?"HAUSSIÈRE":"BAISSIÈRE";
+  try { validateLastConsecutive(m5Bars,M5_MS,PARALLEL_WINDOW); }
+  catch { return none("Historique M5 discontinu pour calculer les indicateurs"); }
   const closes5=m5Bars.map(bar=>bar.close);
   if(!normalizedParallel(macd(closes5),rsi(closes5),direction))
     return none("Parallélisme ou force de pente RSI/MACD M5 insuffisant",{confirmationCloseMs});
