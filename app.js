@@ -427,7 +427,12 @@ function evaluateDetectionHistory(pair,bars,macd,signal,rsiValues){
   const start=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());
   if(start<0){const latest=bars.length?new Date(bars[bars.length-1].time).getTime():NaN,signalTime=new Date(item.candleTime).getTime();if(Number.isFinite(latest)&&Number.isFinite(signalTime)&&latest>signalTime+300000){item.status='ANNULÉE';item.resultReason='Bougie suivante absente des données';item.closedAt=bars[bars.length-1].time;changed=true;}keep.push(item);continue;}
   // Toutes les stratégies sont évaluées sur l'unique bougie M5 suivante.
-   const finalBar=bars[resultIndex],movement=sign*(finalBar.close-finalBar.open);
+  const resultIndex=start+1;
+  if(resultIndex>=bars.length){keep.push(item);continue;}
+  const signalStamp=new Date(bars[start].time).getTime(),resultStamp=new Date(bars[resultIndex].time).getTime();
+  if(!Number.isFinite(signalStamp)||resultStamp-signalStamp!==300000){item.status='ANNULÉE';item.resultReason='Lacune dans la séquence M5 · résultat non calculable';item.closedAt=bars[resultIndex].time;changed=true;keep.push(item);continue;}
+  const sign=item.direction==='HAUSSIÈRE'?1:-1;
+  const finalBar=bars[resultIndex],movement=sign*(finalBar.close-finalBar.open);
   item.status=movement>0?'GAGNÉE':movement<0?'PERDUE':'NEUTRE';
   item.closedAt=finalBar.time;item.finalClose=finalBar.close;item.resultCandle=1;
   item.resultCandleDirection=finalBar.close>finalBar.open?'HAUSSIÈRE':finalBar.close<finalBar.open?'BAISSIÈRE':'DOJI';
