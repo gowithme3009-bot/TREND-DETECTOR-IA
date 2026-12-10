@@ -268,7 +268,12 @@ async function analyze(manual=false){
   if(errors.length===total)throw Error('Aucune paire Forex n’a pu être analysée.');
   $('status').textContent='Scan terminé : '+valid.length+'/'+total+' paires Forex analysées, '+signals.length+' condition(s) détectée(s).'+(errors.length?' '+errors.length+' paire(s) indisponible(s).':'');
  }catch(e){$('status').textContent='Erreur : '+e.message+' Aucun cours fictif ne sera affiché.';}
- finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;currentScanProgress={done:completedPairs,total};if(manualScanQueued){manualScanQueued=false;if(autoRefreshPending)autoRefreshPending=false;setTimeout(()=>analyze(true),0);}else if(autoRefreshPending){autoRefreshPending=false;setTimeout(()=>analyze(),0);}else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}updateScanCountdown();}
+ finally{updateScanProgress(completedPairs,total,completedPairs===total?'Scan automatique terminé':'Scan interrompu');btn.disabled=false;analysisBusy=false;currentScanProgress={done:completedPairs,total};
+ // Si l’échéance M5 survient pendant une analyse, celle-ci compte comme le cycle : ne pas lancer un second scan en boucle.
+ autoRefreshPending=false;
+ if(manualScanQueued){manualScanQueued=false;setTimeout(()=>analyze(true),0);}
+ else{ensureAutoRefreshScheduled();if(autoRefreshEnabled)$('status').textContent+=' Prochain contrôle aligné sur la clôture M5 (+7 s).';}
+ updateScanCountdown();}
 }
 
 const DETECTOR_CANDLE_MS=5*60*1000;
