@@ -1,0 +1,30 @@
+name: Tests Trend Pullback EMA — expérimental
+
+on:
+  push:
+    branches:
+      - research/ema-trend-pullback-v1
+    paths:
+      - research/ema_trend_pullback_backtest.py
+      - tests/test_ema_trend_pullback.py
+      - .github/workflows/ema-trend-pullback-tests.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - research/ema_trend_pullback_backtest.py
+      - tests/test_ema_trend_pullback.py
+      - .github/workflows/ema-trend-pullback-tests.yml
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier la syntaxe Python
+        run: python3 -m py_compile research/ema_trend_pullback_backtest.py tests/test_ema_trend_pullback.py
+      - name: Exécuter les tests unitaires
+        run: python3 tests/test_ema_trend_pullback.py -v
