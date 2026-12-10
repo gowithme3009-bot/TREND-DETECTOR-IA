@@ -35,8 +35,8 @@ try {
 <section class="panel">
  <div class="eyebrow">RÈGLES ACTIVES · MODÈLE UNIQUE</div>
  <h2>Modèle M5 et filtre de tendance M15</h2>
- <p class="muted">Haussier : sur M5 et M15, petite bougie rouge, puis bougie verte dont le corps est strictement plus grand que celui de la première ; les bases des deux corps doivent être alignées à 15 % maximum du plus petit corps ; troisième bougie verte, taille libre.</p>
- <p class="muted">Baissier : règle inverse sur les deux unités. Les mèches ne sont jamais utilisées. Synchronisation obligatoire : clôture de la bougie 2 M5 exactement égale à la clôture de la bougie 3 M15. Le parallélisme RSI bleu / MACD rouge reste calculé sur 20 valeurs M5 valides, avec tolérance de 35 % entre les pentes normalisées et dans le sens du signal.</p>
+ <p class="muted">Haussier : sur M5 uniquement, trois bougies clôturées : petite bougie rouge, puis bougie verte dont le corps est strictement plus grand ; les bases des deux corps sont alignées à 15 % maximum du plus petit corps ; troisième bougie verte, taille libre. Les mèches sont ignorées.</p>
+ <p class="muted">Baissier : règle inverse sur M5. M15 ne suit pas le modèle des trois bougies : il sert de filtre de tendance RSI bleu / MACD rouge, avec 20 valeurs valides, des pentes fortes dans le même sens et un parallélisme à 35 % maximum. La pente minimale est de 0,05 point RSI par bougie et 0,05 pip MACD par bougie. Seules les bougies M15 clôturées et disponibles au moment de la confirmation M5 sont utilisées ; une donnée périmée ou contradictoire bloque le signal.</p>
 </section>
 <nav class="tabs"><button id="tab-pending" class="active" type="button">Prédictions <span id="pending-count">0</span></button><button id="tab-history" type="button">Historique <span id="history-count">0</span></button></nav>
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">UNE SEULE BOUGIE À ÉVALUER</div><h2 id="list-title">Prédictions en cours</h2></div></div><div class="list" id="signal-list"><div class="empty">Aucune prédiction.</div></div></section>
