@@ -86,6 +86,8 @@ assert.match(app,/compareDerivWithBiQuote/);
 assert.match(app,/function ensureAutoRefreshScheduled\(/);
 assert.match(app,/function runDueAutoRefresh\(/);
 assert.match(app,/function updateScanCountdown\(/);
+assert.match(app,/if\(autoRefreshEnabled&&nextScanAt>0&&Date\.now\(\)>=nextScanAt\)runDueAutoRefresh\(\)/,'Le compte à rebours doit relancer le scan échu même si Android retarde le timer');
+assert.equal(html.includes('\\\\n\\\\n      <section'),false,'Le HTML ne doit pas afficher de séparateurs échappés');
 assert.match(app,/setInterval\(updateScanCountdown,1000\)/);
 assert.match(app,/document\.addEventListener\('visibilitychange',[\s\S]*?runDueAutoRefresh\(\)/);
 assert.match(app,/Scan M5 en cours · prochain cycle en attente de fin d’analyse/);
