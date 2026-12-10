@@ -242,10 +242,16 @@ async function analyze(manual=false){
     const s=activeSignal.direction==='HAUSSIÈRE'?1:activeSignal.direction==='BAISSIÈRE'?-1:0;
     const labels=activeSignal.direction?[activeSignal.label||'MODÈLE UNIQUE M5 + M15 synchronisé · RSI/MACD parallèles · modèle '+activeSignal.modelBars+' bougies · une seule bougie suivante']:[];
     const rules={},quality=null,conflict=false;
-    // Le contrôle Deriv est indépendant : son indisponibilité ne doit pas invalider l'analyse BiQuote.
-    let derivCheck=null,derivCheckError='';
-    try{derivCheck=await fetchDerivComparison(symbol,pair,b);}
-    catch(derivError){derivCheckError=derivError?.message||'Contrôle Deriv indisponible';}
+    // Le contrôle Deriv ne doit jamais bloquer le scan principal BiQuote/M5-M15.
+    // Il dispose d'un délai maximal de 8 secondes ; au-delà, le scan continue sans lui.
+    let derivCheck=null,derivCheckError='',derivTimer=null;
+    try{
+     derivCheck=await Promise.race([
+      fetchDerivComparison(symbol,pair,b),
+      new Promise((_,reject)=>{derivTimer=setTimeout(()=>reject(new Error('Contrôle Deriv différé · délai de 8 s atteint')),8000);})
+     ]);
+    }catch(derivError){derivCheckError=derivError?.message||'Contrôle Deriv indisponible';}
+    finally{if(derivTimer!==null)clearTimeout(derivTimer);}
     return {pair,b,x,i,last,rules,s,labels,filterNote:activeSignal.reason,m15,h1,higherFrameError,quality,conflict,signal:activeSignal,derivCheck,derivCheckError,error:null};
    }catch(e){return {pair,error:e.message};}
    finally{completedPairs++;updateScanProgress(completedPairs,total);$('status').textContent='Analyse des '+total+' paires Forex · '+completedPairs+'/'+total+' terminée(s)…';}
