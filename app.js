@@ -102,7 +102,21 @@ async function fetchDerivComparison(code,pair,biquote){
  const bars=await fetchDerivM5Candles(code);
  return compareDerivWithBiQuote(biquote,bars,pair);
 }
-function parseOHLCOpenTime(value){if(typeof value!=='string'||!/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(value))return null;const stamp=Date.parse(value);return Number.isFinite(stamp)?stamp:null;}
+function parseOHLCOpenTime(value){
+ if(typeof value==='number'&&Number.isFinite(value)){
+  const absolute=Math.abs(value);
+  if(absolute>=1e12&&absolute<1e14)return Math.trunc(value);
+  if(absolute>=1e9&&absolute<1e11)return Math.trunc(value*1000);
+  return null;
+ }
+ if(typeof value!=='string')return null;
+ const numeric=value.trim();
+ if(/^\d{10}(?:\.\d+)?$/.test(numeric))return Math.trunc(Number(numeric)*1000);
+ if(/^\d{13}$/.test(numeric))return Number(numeric);
+ if(!/(?:Z|[+-][0-9]{2}:[0-9]{2})$/i.test(numeric))return null;
+ const stamp=Date.parse(numeric);
+ return Number.isFinite(stamp)?stamp:null;
+}
 function isValidOHLCBar(q){if(!q||parseOHLCOpenTime(q.openTime)===null)return false;const o=Number(q.open),h=Number(q.high),l=Number(q.low),c=Number(q.close);return [o,h,l,c].every(Number.isFinite)&&o>0&&h>0&&l>0&&c>0&&h>=l&&h>=Math.max(o,c)&&l<=Math.min(o,c);}
 function prepareClosedOHLCBars(raw){
  if(!Array.isArray(raw))throw Error('Format OHLC invalide');
@@ -110,7 +124,10 @@ function prepareClosedOHLCBars(raw){
  const closed=raw.filter(q=>q.isOpen===false);
  const invalidIndex=closed.findIndex(q=>!isValidOHLCBar(q));
  if(invalidIndex>=0)throw Error('Bougie OHLC clôturée invalide à l’index '+invalidIndex+' · analyse refusée');
- const bars=closed.map(q=>({time:q.openTime,open:Number(q.open),high:Number(q.high),low:Number(q.low),close:Number(q.close)}));
+ const bars=closed.map(q=>{
+  const stamp=parseOHLCOpenTime(q.openTime);
+  return {time:new Date(stamp).toISOString(),open:Number(q.open),high:Number(q.high),low:Number(q.low),close:Number(q.close)};
+ });
  bars.sort((a,b)=>parseOHLCOpenTime(a.time)-parseOHLCOpenTime(b.time));
  const stamps=bars.map(q=>parseOHLCOpenTime(q.time));
  if(new Set(stamps).size!==stamps.length)throw Error('Bougies OHLC dupliquées · analyse refusée');
@@ -562,9 +579,28 @@ function confirmCandlePattern(bars,direction,stepMs=300000){
 }
 function findM15PatternEndingAt(m15,targetClose){
  if(!Array.isArray(m15)||!Number.isFinite(targetClose))return null;
- const index=m15.findIndex(bar=>{const open=parseOHLCOpenTime(bar.time);return open!==null&&Math.floor((open+900000)/1000)===Math.floor(targetClose/1000);});
+ const index=m15.findIndex(bar=>{
+  const open=parseOHLCOpenTime(bar.time);
+  return open!==null&&Math.floor((open+900000)/1000)===Math.floor(targetClose/1000);
+ });
  if(index<2)return null;
- return m15.slice(index-2,index+1);
+ const pattern=m15.slice(index-2,index+1);
+ const stamps=pattern.map(bar=>parseOHLCOpenTime(bar.time));
+ if(stamps.some(stamp=>!Number.isFinite(stamp))||stamps[1]-stamps[0]!==900000||stamps[2]-stamps[1]!==900000)return null;
+ return pattern;
+}
+function describeM15SyncFailure(m15,targetClose){
+ const targetLabel=new Date(targetClose).toISOString();
+ if(!Array.isArray(m15)||!m15.length)return 'Aucune bougie M15 disponible · clôture M5 bougie 2 cible '+targetLabel;
+ const closes=m15.map(bar=>{
+  const open=parseOHLCOpenTime(bar.time);
+  return open===null?null:open+900000;
+ }).filter(Number.isFinite);
+ if(!closes.length)return 'Horodatages M15 invalides · clôture M5 bougie 2 cible '+targetLabel;
+ const nearest=closes.reduce((best,stamp)=>Math.abs(stamp-targetClose)<Math.abs(best-targetClose)?stamp:best,closes[0]);
+ const deltaSeconds=(nearest-targetClose)/1000;
+ const signed=(deltaSeconds>0?'+':'')+deltaSeconds.toFixed(3);
+ return 'Aucune clôture M15 à la clôture M5 bougie 2 · cible '+targetLabel+' · clôture M15 la plus proche '+new Date(nearest).toISOString()+' · écart '+signed+' s';
 }
 function rsiMacdStrategySignal(m5,m15){
  const none={direction:'',strategy:'m5_m15_synchronise',reason:'Aucune configuration M5/M15 synchronisée'};
@@ -578,7 +614,7 @@ function rsiMacdStrategySignal(m5,m15){
  // La bougie 3 M15 doit clôturer à la clôture de la bougie 2 M5.
  // Le modèle M15 est donc recherché à cette échéance, pas dans les trois dernières bougies M15 par défaut.
  const m15Pattern=findM15PatternEndingAt(m15,m5Candle2Close);
- if(!m15Pattern)return {...none,reason:'Aucune bougie 3 M15 clôturée à la clôture de la bougie 2 M5'};
+ if(!m15Pattern)return {...none,reason:describeM15SyncFailure(m15,m5Candle2Close)};
  const bullishM5=confirmCandlePattern(m5Pattern,'HAUSSIÈRE',300000);
  const bearishM5=confirmCandlePattern(m5Pattern,'BAISSIÈRE',300000);
  const bullishM15=confirmCandlePattern(m15Pattern,'HAUSSIÈRE',900000);
