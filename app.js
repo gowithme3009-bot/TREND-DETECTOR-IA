@@ -2,8 +2,16 @@ import { PAIRS, M5_MS, M15_MS, normalizeClosedBars, analyzePair } from "./engine
 const API = "https://biquote.io/api";
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = "tdia-rebuild-predictions-v1";
+const THEME_STORAGE_KEY = "tdia-theme-v1";
 let busy = false, results = [], pending = [], history = [], currentTab = "pending";
-const stateByPair = new Map();
+function applyTheme(theme) {
+  const light = theme === "light";
+  document.body.classList.toggle("light", light);
+  $("theme").textContent = light ? "Mode sombre" : "Mode clair";
+}
+function saveTheme(theme) {
+  try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch {}
+}
 function loadHistory() {
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
@@ -30,8 +38,8 @@ async function getBars(symbol, interval, duration) {
   if (bars.length < 50) throw new Error("Historique clôturé insuffisant");
   const latest = bars.at(-1);
   const age = Date.now() - latest.closeMs;
-  const maxAge = interval === "5m" ? 15 * 60 * 1000 : 40 * 60 * 1000;
-  if (age < -120000 || age > maxAge) throw new Error("Dernière bougie " + interval + " trop ancienne ou horodatage futur");
+  const maxAge = duration + 2 * 60 * 1000; // une période complète + 2 min de tolérance fournisseur
+  if (age < -120000 || age > maxAge) throw new Error("Dernière bougie " + interval + " trop ancienne (" + Math.round(age / 1000) + " s) ou horodatage futur");
   return bars;
 }
 function updatePending(pair, bars) {
@@ -149,9 +157,14 @@ function tick() {
   $("cycle-progress").style.width = Math.min(100, Math.max(0, (1 - remaining / (5 * 60 * 1000)) * 100)) + "%";
 }
 $("scan").addEventListener("click", () => runScan());
+applyTheme((() => {
+  try { return localStorage.getItem(THEME_STORAGE_KEY) === "light" ? "light" : "dark"; }
+  catch { return "dark"; }
+})());
 $("theme").addEventListener("click", () => {
-  document.body.classList.toggle("light");
-  $("theme").textContent = document.body.classList.contains("light") ? "Mode sombre" : "Mode clair";
+  const theme = document.body.classList.contains("light") ? "dark" : "light";
+  applyTheme(theme);
+  saveTheme(theme);
 });
 $("tab-pending").addEventListener("click", () => {
   currentTab = "pending"; $("tab-pending").classList.add("active"); $("tab-history").classList.remove("active"); renderList();
