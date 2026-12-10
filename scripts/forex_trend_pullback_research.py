@@ -122,26 +122,21 @@ def parallel_recent(macd, rsi_values, i, direction):
 
 
 def candle_pattern(bars, i, direction):
-    # Preserve the approved four-/five-candle shape from the live detector.
+    # Même modèle que le laboratoire : trois bougies M5, confirmation à la clôture de la troisième.
+    if i < 2:
+        return False
     sign = 1 if direction == "UP" else -1
-    def body(b): return sign * (float(b["close"]) - float(b["open"]))
+    first, second, _third = bars[i - 2:i + 1]
+    def body(bar):
+        return sign * (float(bar["close"]) - float(bar["open"]))
     def aligned(a, b):
         ra = float(a["high"]) - float(a["low"])
         rb = float(b["high"]) - float(b["low"])
         scale = max(abs(float(a["close"])), abs(float(b["close"])), 1.0)
         tolerance = max(min(ra, rb) * 0.15, scale * 1e-8)
-        key = "low" if sign > 0 else "high"
-        return abs(float(a[key]) - float(b[key])) <= tolerance
-    if i >= 3:
-        a, b, c, d = bars[i - 3:i + 1]
-        if body(a) < 0 < body(b) and abs(body(b)) > abs(body(a)) and aligned(a, b) and body(c) > 0 and body(d) > 0:
-            return True
-    if i >= 4:
-        a, b, c, d, e = bars[i - 4:i + 1]
-        if body(a) < 0 < body(b) and abs(body(b)) > abs(body(a)) and aligned(a, b) and body(c) > 0 and body(d) < 0 and body(e) > 0:
-            return True
-    return False
-
+        edge = "low" if sign > 0 else "high"
+        return abs(float(a[edge]) - float(b[edge])) <= tolerance
+    return body(first) < 0 < body(second) and abs(body(second)) > abs(body(first)) and aligned(first, second)
 
 def evaluate_trade(bars, i, direction, atr_value, rr=1.2, horizon=12):
     entry = float(bars[i]["close"])
