@@ -1,0 +1,45 @@
+name: Recherche Trend Pullback EMA — expérimental
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ema-pullback-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Récupérer la branche expérimentale
+        uses: actions/checkout@v4
+      - name: Vérifier Python
+        run: python3 --version
+      - name: Tests unitaires et syntaxe
+        run: |
+          python3 -m py_compile research/ema_trend_pullback_backtest.py
+          python3 -m unittest tests/test_ema_trend_pullback.py -v
+      - name: Exporter les bougies clôturées Deriv M5, M15 et H1
+        run: node scripts/deriv_history_export.mjs --output deriv-history-ema-pullback.json
+      - name: Vérifier la couverture des sept paires
+        run: |
+          python3 - <<'PY'
+          import json
+          d=json.load(open("deriv-history-ema-pullback.json"))
+          print("Source:", d.get("source"))
+          for pair, value in d.get("pairs", {}).items():
+              print(pair, value.get("status"), *(len(value.get(tf, [])) for tf in ("M5","M15","H1")))
+          if sum(v.get("status") == "OK" for v in d["pairs"].values()) < 7:
+              raise SystemExit("Historique incomplet : les sept paires doivent être disponibles")
+          PY
+      - name: Backtest indépendant 0,7R / 1R / 1,2R
+        run: python3 research/ema_trend_pullback_backtest.py --data-file deriv-history-ema-pullback.json --output ema-trend-pullback-report.json --split 0.70 --horizon 12 --cost-pips 0,1.2,2.0
+      - name: Publier le rapport de recherche
+        uses: actions/upload-artifact@v4
+        with:
+          name: trend-pullback-ema-research
+          path: |
+            ema-trend-pullback-report.json
+            deriv-history-ema-pullback.json
+          if-no-files-found: error
+          retention-days: 30
