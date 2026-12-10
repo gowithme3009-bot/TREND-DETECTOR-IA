@@ -320,8 +320,8 @@ class TestCanonicalStrategyParity(unittest.TestCase):
 
     def test_active_strategy_uses_rsi_macd_parallelism_even_when_signal_line_disagrees(self):
         bars = [
-            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
-            self._bar(11, 11.1), self._bar(11.1, 11.2),
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.7),
+            self._bar(11, 10.8),
         ]
         result = detect_conditions([5.5747, 6.4911, 8.4260, 9.1113, 10.2442], [6.4305, 19.8652, 22.9241, 26.6002, 32.3881],
                                    [0.0, 0.1, 0.2, 0.15, 0.18], bars)
@@ -450,10 +450,10 @@ class TestForexAlertConditions(unittest.TestCase):
 class TestThirdCandleOutcome(unittest.TestCase):
     def setUp(self):
         self.bars = [
-            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
-            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1025},  # 1re : même bas, haut supérieur
-            {"open": 1.1025, "high": 1.1037, "low": 1.1023, "close": 1.1035},  # 2e bougie verte
-            {"open": 1.1035, "high": 1.1042, "low": 1.1033, "close": 1.1040},  # 3e bougie : résultat
+            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1000},  # 1re : rouge petite
+            {"open": 1.1000, "high": 1.1030, "low": 1.0995, "close": 1.1025},  # 2e : verte plus grande
+            {"open": 1.1025, "high": 1.1037, "low": 1.1023, "close": 1.1020},  # 3e : libre, confirmation
+            {"open": 1.1020, "high": 1.1042, "low": 1.1018, "close": 1.1040},  # bougie résultat
         ]
         self.macd = [0.001, 0.002, 0.003, 0.004]
         self.signal = [0.000, 0.001, 0.002, 0.003]
@@ -461,11 +461,13 @@ class TestThirdCandleOutcome(unittest.TestCase):
 
     def test_parallel_extreme_candidate_requires_rsi_threshold_and_two_parallel_intervals(self):
         bars = [
-            {"open": 1.1, "close": 1.2},
-            {"open": 1.2, "close": 1.1},
-            {"open": 1.1, "close": 1.0},
+            {"open": 1.0, "high": 1.21, "low": 0.99, "close": 1.1},
+            {"open": 1.1, "high": 1.21, "low": 0.95, "close": 0.95},
+            {"open": 0.95, "high": 1.0, "low": 0.90, "close": 0.97},
+            {"open": 0.97, "high": 0.99, "low": 0.88, "close": 0.89},
+            {"open": 0.89, "high": 0.92, "low": 0.85, "close": 0.86},
         ]
-        candidate = {"direction": "BAISSIÈRE", "strategy": "parallele_extreme", "start_index": 1, "entry_price": 1.0, "rsi": 75}
+        candidate = {"direction": "BAISSIÈRE", "strategy": "parallele_extreme", "start_index": 2, "entry_price": 0.9, "rsi": 75}
         macd = [0.004, 0.003, 0.002]
         signal = [0.005, 0.004, 0.003]
         self.assertEqual(candidate_confirmation_status(candidate, bars, macd, signal), "VALID")
@@ -474,18 +476,18 @@ class TestThirdCandleOutcome(unittest.TestCase):
 
     def test_main_strategy_accepts_small_wick_alignment_tolerance(self):
         bars = [
-            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
-            {"open": 1.1010, "high": 1.1020, "low": 1.0997, "close": 1.1018},
-            {"open": 1.1018, "high": 1.1030, "low": 1.1016, "close": 1.1028},
+            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1000},
+            {"open": 1.1000, "high": 1.1030, "low": 1.0997, "close": 1.1020},
+            {"open": 1.1020, "high": 1.1030, "low": 1.1016, "close": 1.1018},
         ]
         candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 0}
         self.assertEqual(candidate_confirmation_status(candidate, bars, [0.001, 0.002, 0.003], [0.0, 0.001, 0.002]), "VALID")
 
     def test_main_strategy_rejects_wick_extremes_too_far_apart(self):
         bars = [
-            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
-            {"open": 1.1010, "high": 1.1020, "low": 1.1005, "close": 1.1018},
-            {"open": 1.1018, "high": 1.1030, "low": 1.1016, "close": 1.1028},
+            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1000},
+            {"open": 1.1000, "high": 1.1030, "low": 1.1005, "close": 1.1020},
+            {"open": 1.1020, "high": 1.1030, "low": 1.1016, "close": 1.1018},
         ]
         candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 0}
         self.assertEqual(candidate_confirmation_status(candidate, bars, [0.001, 0.002, 0.003], [0.0, 0.001, 0.002]), "INVALID")
@@ -493,9 +495,9 @@ class TestThirdCandleOutcome(unittest.TestCase):
     def test_main_strategy_does_not_require_previous_candle_polarity_inversion(self):
         # La bougie précédente est déjà haussière : cela ne doit pas bloquer le signal.
         bars = [
-            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
-            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1018},
-            {"open": 1.1018, "high": 1.1030, "low": 1.1016, "close": 1.1028},
+            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1000},
+            {"open": 1.1000, "high": 1.1030, "low": 1.0995, "close": 1.1020},
+            {"open": 1.1020, "high": 1.1030, "low": 1.1016, "close": 1.1018},
         ]
         candidate = {"direction": "HAUSSIÈRE", "strategy": "principale", "start_index": 0}
         macd = [0.001, 0.002, 0.003]
@@ -526,10 +528,10 @@ class TestThirdCandleOutcome(unittest.TestCase):
 
     def test_bearish_main_strategy_wins_if_third_close_is_below_entry(self):
         bars = [
-            {"open": 1.1000, "high": 1.1015, "low": 1.0995, "close": 1.1010},
-            {"open": 1.1010, "high": 1.1015, "low": 1.0985, "close": 1.0990},  # même haut, bas inférieur
-            {"open": 1.0990, "high": 1.0992, "low": 1.0978, "close": 1.0980},
-            {"open": 1.0980, "high": 1.0982, "low": 1.0968, "close": 1.0970},
+            {"open": 1.1010, "high": 1.1020, "low": 1.0995, "close": 1.1020},
+            {"open": 1.1020, "high": 1.1020, "low": 1.0990, "close": 1.0990},
+            {"open": 1.0990, "high": 1.1000, "low": 1.0978, "close": 1.0995},
+            {"open": 1.0995, "high": 1.1000, "low": 1.0968, "close": 1.0970},
         ]
         candidate = {
             "direction": "BAISSIÈRE", "strategy": "principale",
