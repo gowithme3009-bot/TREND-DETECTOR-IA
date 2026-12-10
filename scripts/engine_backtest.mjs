@@ -64,7 +64,9 @@ function runPair(pair, raw) {
   const closes = m5.map(bar => bar.close);
   const rsiValues = rsi(closes);
   const macdValues = macd(closes);
-  const m15ByClose = new Map(m15.map((bar,index)=>[bar.closeMs,index]));
+  const m15Closes = m15.map(bar => bar.close);
+  const m15RsiValues = rsi(m15Closes);
+  const m15MacdValues = macd(m15Closes);
   const pipSize = pair.symbol.endsWith("JPY") ? 0.01 : 0.0001;
   const trades = [];
   let synchronizedCandidates = 0, candleCandidates = 0, parallelRejected = 0, gapsSkipped = 0;
@@ -81,26 +83,21 @@ function runPair(pair, raw) {
     if (threeM5[1].openMs !== threeM5[0].closeMs ||
         threeM5[2].openMs !== threeM5[1].closeMs) continue;
 
-    const targetM15Close = m5[i - 1].closeMs;
-    const m15Index = m15ByClose.get(targetM15Close);
-    if (m15Index === undefined || m15Index < 2) continue;
-    const threeM15 = m15.slice(m15Index - 2, m15Index + 1);
-    if (threeM15[1].openMs !== threeM15[0].closeMs ||
-        threeM15[2].openMs !== threeM15[1].closeMs) continue;
-    synchronizedCandidates++;
-
     const bullish5 = candlePattern(threeM5, "HAUSSIÈRE", M5_MS).ok;
     const bearish5 = candlePattern(threeM5, "BAISSIÈRE", M5_MS).ok;
-    const bullish15 = candlePattern(threeM15, "HAUSSIÈRE", M15_MS).ok;
-    const bearish15 = candlePattern(threeM15, "BAISSIÈRE", M15_MS).ok;
-    const bullish = bullish5 && bullish15;
-    const bearish = bearish5 && bearish15;
-    if (bullish === bearish) continue;
+    if (bullish5 === bearish5) continue;
     candleCandidates++;
 
-    const direction = bullish ? "HAUSSIÈRE" : "BAISSIÈRE";
-    if (!normalizedParallel(macdValues.slice(0, i + 1).slice(-20),
-                            rsiValues.slice(0, i + 1).slice(-20), direction)) {
+    const direction = bullish5 ? "HAUSSIÈRE" : "BAISSIÈRE";
+    const latestM15Index = m15.findLastIndex(bar => bar.closeMs <= m5[i].closeMs);
+    if (latestM15Index < 59) continue;
+    const m15Age = m5[i].closeMs - m15[latestM15Index].closeMs;
+    if (m15Age < 0 || m15Age > M15_MS + 120000) continue;
+    synchronizedCandidates++;
+    if (!normalizedParallel(macdValues.slice(0, i + 1),
+                            rsiValues.slice(0, i + 1), direction) ||
+        !normalizedParallel(m15MacdValues.slice(0, latestM15Index + 1),
+                            m15RsiValues.slice(0, latestM15Index + 1), direction)) {
       parallelRejected++;
       continue;
     }
@@ -138,7 +135,7 @@ function runPair(pair, raw) {
     period_start_utc: m5[0].time,
     period_end_utc: m5.at(-1).time,
     synchronized_m5_m15_candidates: synchronizedCandidates,
-    three_candle_confirmations_both_timeframes: candleCandidates,
+    m5_three_candle_confirmations: candleCandidates,
     rejected_by_m5_parallelism: parallelRejected,
     skipped_due_to_missing_next_candle: gapsSkipped,
     summary: summarize(trades),
@@ -193,13 +190,13 @@ function main() {
     pairs_tested: successful.length,
     strategy_source: "engine.js — fonctions réellement appelées par laboratoire.html",
     rules: {
-      timeframes: ["M5", "M15"],
+      timeframes: ["M5 modèle trois bougies", "M15 filtre RSI/MACD"],
       candle_pattern: "Même modèle sur M5 et M15 : trois bougies clôturées, corps uniquement; bougie 1 opposée et plus petite, bougie 2 dans le sens du signal et plus grande que la 1, bougie 3 confirme",
       candle_body_ratio: "corps 2 strictement supérieur au corps 1",
       body_alignment_tolerance: "15 % du plus petit corps; mèches ignorées",
-      m15_pattern: "Le même modèle de trois bougies clôturées que M5, dans le même sens",
-      synchronization: "clôture de la bougie M5 n°2 exactement égale à la clôture de la bougie M15 n°3",
-      parallelism: "RSI bleu/MACD rouge calculés sur M5, 20 dernières valeurs valides, pentes dans le sens du signal et tolérance relative 35 %; aucune condition de croisement ni d'écart vertical",
+      m15_filter: "Pas de modèle de bougies obligatoire; RSI bleu et MACD rouge doivent présenter des pentes fortes, parallèles et concordantes sur les 20 dernières valeurs clôturées",
+      synchronization: "Filtre M15 basé sur la dernière bougie clôturée disponible à l’instant de confirmation M5; donnée M15 refusée si périmée",
+      parallelism: "RSI bleu/MACD rouge sur M5 ET M15, 20 valeurs valides, pente normalisée minimale 0,05 dans le sens du signal et tolérance relative 35 %; aucun test de croisement ni d'écart vertical",
       evaluation: "entrée à l’ouverture réelle de la bougie M5 suivante, sortie à sa clôture",
       assumed_transaction_cost: COST_PIPS + " pip fixe par signal; hypothèse de calcul, pas un spread historique observé"
     },
