@@ -145,7 +145,16 @@ def analyze_pair(m5_bars, m15_bars, now_ms=None):
                       if _stamp_ms(bar.get("openTime")) is not None
                       and _stamp_ms(bar.get("openTime")) + M15_SECONDS * 1000 == target_close), -1)
     if m15_index < 2:
-        return None, "Aucune clôture M15 exactement égale à la clôture de M5 bougie 2"
+        target = datetime.fromtimestamp(target_close / 1000, timezone.utc).isoformat()
+        closes = [_stamp_ms(bar.get("openTime")) + M15_SECONDS * 1000
+                  for bar in m15_bars if _stamp_ms(bar.get("openTime")) is not None]
+        if closes:
+            nearest = min(closes, key=lambda stamp: abs(stamp - target_close))
+            delta = (nearest - target_close) / 1000
+            detail = datetime.fromtimestamp(nearest / 1000, timezone.utc).isoformat() + " · écart " + format(delta, ".3f") + " s"
+        else:
+            detail = "aucune clôture M15 exploitable"
+        return None, "Synchronisation refusée · cible M5 bougie 2 " + target + " · clôture M15 la plus proche " + detail
     m15 = m15_bars[m15_index - 2:m15_index + 1]
     if _last_three(m15, M15_SECONDS) is None:
         return None, "Trois bougies M15 non consécutives à la frontière M5/M15"
@@ -153,7 +162,11 @@ def analyze_pair(m5_bars, m15_bars, now_ms=None):
     bullish = candle_pattern(m5, "HAUSSIÈRE", M5_SECONDS) and candle_pattern(m15, "HAUSSIÈRE", M15_SECONDS)
     bearish = candle_pattern(m5, "BAISSIÈRE", M5_SECONDS) and candle_pattern(m15, "BAISSIÈRE", M15_SECONDS)
     if bullish == bearish:
-        return None, "Modèle de trois bougies M5/M15 non confirmé dans le même sens"
+        b5 = candle_pattern(m5, "HAUSSIÈRE", M5_SECONDS)
+        s5 = candle_pattern(m5, "BAISSIÈRE", M5_SECONDS)
+        b15 = candle_pattern(m15, "HAUSSIÈRE", M15_SECONDS)
+        s15 = candle_pattern(m15, "BAISSIÈRE", M15_SECONDS)
+        return None, f"Modèle non confirmé · M5 haussier={b5} baissier={s5} · M15 haussier={b15} baissier={s15}"
     direction = "HAUSSIÈRE" if bullish else "BAISSIÈRE"
     closes = [float(bar["close"]) for bar in m5_bars]
     if not normalized_parallel(macd_main(closes), rsi(closes), direction):
