@@ -103,12 +103,12 @@ def signal_at(m5, h1, m15, i):
     # Pullback must have occurred before the trigger candle, in the preceding 5 closed bars.
     start=max(0,i-5)
     if direction=="LONG":
-        touched=any(m5["low"][k] <= m5["ema20"][k]+0.25*m5["atr14"][k]
+        touched=any(m5["low"][k] <= m5["ema20"][k]+0.25*m5["atr14"][k] and m5["high"][k] >= m5["ema20"][k]-0.25*m5["atr14"][k]
                     for k in range(start,i) if m5["ema20"][k] is not None and m5["atr14"][k] is not None)
         body=m5["close"][i]-float_bars_open(m5,i)
         trigger=m5["close"][i]>m5["high"][i-1] and body>=0.35*atr and m5["close"][i]>m5["ema20"][i]
     else:
-        touched=any(m5["high"][k] >= m5["ema20"][k]-0.25*m5["atr14"][k]
+        touched=any(m5["low"][k] <= m5["ema20"][k]+0.25*m5["atr14"][k] and m5["high"][k] >= m5["ema20"][k]-0.25*m5["atr14"][k]
                     for k in range(start,i) if m5["ema20"][k] is not None and m5["atr14"][k] is not None)
         body=float_bars_open(m5,i)-m5["close"][i]
         trigger=m5["close"][i]<m5["low"][i-1] and body>=0.35*atr and m5["close"][i]<m5["ema20"][i]
@@ -159,11 +159,11 @@ def run_pair(symbol, data, rr, horizon):
         next_allowed=sim["exit_i"]+1
     return trades,"OK"
 
-def metrics(trades, cost_pips, pip):
+def metrics(trades, cost_pips):
     if not trades: return {"trades":0,"win_rate_pct":None,"net_expectancy_R":None,"net_total_R":0,"profit_factor":None,"max_drawdown_R":0}
     eq=peak=dd=0.0; gross_win=gross_loss=0.0; wins=0; net=[]
     for t in trades:
-        cost=cost_pips*pip/t["risk"]
+        cost=cost_pips*PIP[t["pair"]]/t["risk"]
         value=t["r"]-cost
         net.append(value); eq+=value; peak=max(peak,eq); dd=max(dd,peak-eq)
         if t["result"]=="WIN": wins+=1
@@ -209,12 +209,12 @@ def main():
             cut=max(1,min(len(trades)-1,int(len(trades)*args.split))) if len(trades)>1 else len(trades)
             ins,out=trades[:cut],trades[cut:]
             per_pair[pair]={"status":"OK","in_sample_trades":len(ins),"out_of_sample_trades":len(out),
-                "out_of_sample":[{"cost_pips":c,**metrics(out,c,PIP[pair])} for c in costs]}
+                "out_of_sample":[{"cost_pips":c,**metrics(out,c)} for c in costs]}
             pooled["in_sample"].extend(ins); pooled["out_of_sample"].extend(out)
         report["pairs"][str(rr)+"R"]=per_pair
         report.setdefault("pooled",{})[str(rr)+"R"]={
             "in_sample_trades":len(pooled["in_sample"]),"out_of_sample_trades":len(pooled["out_of_sample"]),
-            "out_of_sample":[{"cost_pips":c,**metrics(pooled["out_of_sample"],c,0.0001)} for c in costs],
+            "out_of_sample":[{"cost_pips":c,**metrics(pooled["out_of_sample"],c)} for c in costs],
             "note":"Pooled cost conversion uses 0.0001 as a common price-unit proxy; use pair-level metrics for pip-accurate interpretation."}
     Path(args.output).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({"strategy":report["strategy"],"pooled":report["pooled"]},ensure_ascii=False,indent=2))
