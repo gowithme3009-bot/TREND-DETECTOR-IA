@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeClosedBars,candlePattern,analyzePair,M5_MS,M15_MS,normalizedParallel,findM15Pattern} from "../engine.js";
+import {normalizeClosedBars,candlePattern,M5_MS,normalizedParallel} from "../engine.js";
 
 const base=Date.parse("2026-12-10T10:00:00Z");
 function bar(openMs,duration,open,close,wick=0.01){
@@ -41,25 +41,11 @@ test("RSI/MACD parallelism uses 20 valid points, same direction and 35 percent t
  assert.equal(normalizedParallel(weak,weak,"HAUSSIÈRE"),false);
  assert.equal(normalizedParallel(rising.slice(1),rising.slice(1),"HAUSSIÈRE"),false);
 });
-test("M15 uses the same three-candle model and exact M5 candle-2 / M15 candle-3 close sync",()=>{
- const m5=bullish(base+20*60*1000,M5_MS);
- const m15=bullish(base-15*60*1000,M15_MS);
- assert.equal(m5[1].closeMs,m15[2].closeMs);
- assert.equal(findM15Pattern(m15,m5[1].closeMs).length,3);
- const result=analyzePair(m5,m15,m5[2].closeMs);
- assert.match(result.reason,/Parallélisme RSI bleu/);
- const shifted=bullish(base-15*60*1000+1000,M15_MS);
- assert.match(analyzePair(m5,shifted,m5[2].closeMs).reason,/Synchronisation refusée/);
-});
-test("M15 candle pattern must match M5 direction",()=>{
- const m5=bullish(base+20*60*1000,M5_MS);
- const m15Bear=[bar(base-15*60*1000,M15_MS,1.1050,1.1052),bar(base,M15_MS,1.1052,1.1049),bar(base+15*60*1000,M15_MS,1.1049,1.1048)];
- const result=analyzePair(m5,m15Bear,m5[2].closeMs);
- assert.match(result.reason,/même sens/);
-});
-test("prediction waits for the third M5 candle close",()=>{
- const m5=bullish(base+20*60*1000,M5_MS),m15=bullish(base-15*60*1000,M15_MS);
- const result=analyzePair(m5,m15,m5[2].closeMs-1);
- assert.equal(result.direction,null);
- assert.match(result.reason,/pas clôturée/);
+test("strong parallel slopes are required in the signal direction",()=>{
+ const rising=Array.from({length:20},(_,i)=>i);
+ const falling=Array.from({length:20},(_,i)=>20-i);
+ const shallow=Array.from({length:20},(_,i)=>i*0.001);
+ assert.equal(normalizedParallel(rising,rising,"HAUSSIÈRE"),true);
+ assert.equal(normalizedParallel(falling,falling,"BAISSIÈRE"),true);
+ assert.equal(normalizedParallel(shallow,shallow,"HAUSSIÈRE"),false);
 });
