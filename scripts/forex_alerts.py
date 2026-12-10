@@ -399,62 +399,40 @@ def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
 
 
 def candidate_confirmation_status(candidate, bars, macd, rsi_values):
-    """Valide les confirmations avec les courbes RSI bleue et MACD rouge."""
+    """Confirme les trois bougies M5 du modèle et le parallélisme RSI/MACD."""
     start = candidate.get("start_index")
     if not isinstance(start, int) or start < 0:
         return "INVALID"
     strategy = candidate.get("strategy")
-    confirmation_index = start + (1 if strategy in ("principale_zone", "parallele_extreme") else 2)
-    if confirmation_index >= len(bars):
+    if strategy not in ("principale", "principale_zone", "parallele_extreme"):
+        return "INVALID"
+    if start + 3 > len(bars):
         return "WAIT"
     direction = candidate.get("direction")
-    if strategy == "principale_zone":
-        if start < 1:
-            return "INVALID"
-        if start + 1 >= len(bars):
-            return "WAIT"
-        previous, first, second = bars[start - 1], bars[start], bars[start + 1]
-        prev_body = float(previous["close"]) - float(previous["open"])
-        first_body = float(first["close"]) - float(first["open"])
-        second_body = float(second["close"]) - float(second["open"])
-        valid = (prev_body < 0 and first_body > abs(prev_body) and second_body > 0) if direction == "HAUSSIÈRE" else (prev_body > 0 and first_body < 0 and abs(first_body) > prev_body and second_body < 0)
-        if not valid or not (30 <= float(candidate.get("rsi") or 0) <= 70):
-            return "INVALID"
-        return "VALID" if normalized_macd_rsi_parallel(macd[:start+2], rsi_values[:start+2], direction, require_visible_gap=False) else "INVALID"
+    model = bars[start:start + 3]
+    if not confirm_candle_pattern(model, direction):
+        return "INVALID"
+    try:
+        signal_rsi = float(candidate.get("rsi"))
+    except (TypeError, ValueError):
+        return "INVALID"
     if strategy == "parallele_extreme":
-        if start < 1:
+        if not ((direction == "BAISSIÈRE" and signal_rsi > 70) or
+                (direction == "HAUSSIÈRE" and signal_rsi < 30)):
             return "INVALID"
-        try:
-            signal_rsi = float(candidate.get("rsi"))
-        except (TypeError, ValueError):
+    elif strategy == "principale_zone":
+        if not 30 <= signal_rsi <= 70:
             return "INVALID"
-        if not ((direction == "BAISSIÈRE" and signal_rsi > 70) or (direction == "HAUSSIÈRE" and signal_rsi < 30)):
-            return "INVALID"
-        return "VALID" if normalized_macd_rsi_parallel(macd[:start+2], rsi_values[:start+2], direction, require_visible_gap=False) else "INVALID"
-    if strategy != "principale":
-        return "INVALID"
-    sign = 1 if direction == "HAUSSIÈRE" else -1
-    previous, first, second = bars[start], bars[start + 1], bars[start + 2]
-    first_body = float(first["close"]) - float(first["open"])
-    second_body = float(second["close"]) - float(second["open"])
-    previous_range = float(previous["high"]) - float(previous["low"])
-    first_range = float(first["high"]) - float(first["low"])
-    price_scale = max(abs(float(previous["close"])), abs(float(first["close"])), 1.0)
-    tolerance = max(min(previous_range, first_range) * 0.15, price_scale * 1e-8)
-    if direction == "HAUSSIÈRE":
-        first_extremes_valid = abs(float(first["low"]) - float(previous["low"])) <= tolerance and float(first["high"]) > float(previous["high"])
-    else:
-        first_extremes_valid = abs(float(first["high"]) - float(previous["high"])) <= tolerance and float(first["low"]) < float(previous["low"])
-    if not first_extremes_valid or sign * first_body <= 0 or sign * second_body <= 0:
-        return "INVALID"
-    return "VALID" if normalized_macd_rsi_parallel(macd[:start+3], rsi_values[:start+3], direction, require_visible_gap=False) else "INVALID"
+    return "VALID" if normalized_macd_rsi_parallel(
+        macd[:start + 3], rsi_values[:start + 3], direction
+    ) else "INVALID"
 
 def candidate_result(candidate, bars, macd, rsi_values, _legacy_macd_signal=None):
     """Évalue le résultat uniquement à la clôture de la troisième bougie après l'entrée."""
     start = candidate.get("start_index")
     if not isinstance(start, int) or start < 0:
         return "INVALID", None
-    result_index = start + (2 if candidate.get("strategy") in ("principale_zone", "parallele_extreme") else 3)
+    result_index = start + 3
     if result_index >= len(bars):
         return "WAIT", None
     if candidate_confirmation_status(candidate, bars, macd, rsi_values) != "VALID":
