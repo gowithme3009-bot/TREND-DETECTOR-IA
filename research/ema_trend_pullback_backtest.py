@@ -205,9 +205,12 @@ def main():
                 per_pair[pair]={"status":"UNAVAILABLE"}; continue
             trades,status=run_pair(pair,data,rr,args.horizon)
             if status!="OK": per_pair[pair]={"status":status}; continue
-            # Chronological split is based on each pair's own signal-time sequence.
-            cut=max(1,min(len(trades)-1,int(len(trades)*args.split))) if len(trades)>1 else len(trades)
-            ins,out=trades[:cut],trades[cut:]
+            # Fixed chronological boundary from the candle history, not from trade outcomes.
+            first_time=epoch(data["M5"][0])
+            final_time=epoch(data["M5"][-1])+SECONDS["M5"]
+            cutoff=first_time+(final_time-first_time)*args.split
+            ins=[t for t in trades if epoch({"openTime":t["signal_time"]}) < cutoff]
+            out=[t for t in trades if epoch({"openTime":t["signal_time"]}) >= cutoff]
             per_pair[pair]={"status":"OK","in_sample_trades":len(ins),"out_of_sample_trades":len(out),
                 "in_sample":[{"cost_pips":c,**metrics(ins,c)} for c in costs],
                 "out_of_sample":[{"cost_pips":c,**metrics(out,c)} for c in costs]}
