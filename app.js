@@ -423,7 +423,7 @@ function evaluateDetectionHistory(pair,bars,macd,signal,rsiValues){
  let changed=false;
  const keep=[];
  for(const item of detectionHistory){
-  if(item.pair!==pair||item.status!=='EN COURS'){keep.push(item);continue;}
+  if(item.pair!==pair||item.status!=='EN COURS'||(item.strategy!=='trend_pullback'&&item.strategy!=='principale'&&item.strategy!=='principale_zone')){keep.push(item);continue;}
   const start=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());
   if(start<0){const latest=bars.length?new Date(bars[bars.length-1].time).getTime():NaN,signalTime=new Date(item.candleTime).getTime();if(Number.isFinite(latest)&&Number.isFinite(signalTime)&&latest>signalTime+300000){item.status='ANNULÉE';item.resultReason='Bougie suivante absente des données';item.closedAt=bars[bars.length-1].time;changed=true;}keep.push(item);continue;}
   // Toutes les stratégies sont évaluées sur l'unique bougie M5 suivante.
