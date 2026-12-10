@@ -106,6 +106,8 @@ assert.match(app,/document\.addEventListener\('visibilitychange',[\s\S]*?runDueA
 assert.match(app,/Math\.abs\(first\)<=Math\.abs\(second\)\*0\.5/,'La première bougie opposée doit être réellement petite : au plus la moitié du corps de la deuxième');
 assert.match(app,/last>30&&last<=50/,'La borne basse de la zone secondaire doit exclure RSI 30');
 assert.match(app,/last>50&&last<70/,'La borne haute de la zone secondaire doit exclure RSI 70');
+assert.match(app,/secondaryDirection&&m15\?\.direction!==secondaryDirection/,'La stratégie secondaire doit refuser tout signal si M15 est opposé ou neutre');
+assert.match(app,/Signal secondaire refusé · direction M15/,'Le diagnostic doit expliquer le refus du signal secondaire par M15');
 assert.match(app,/const strategySignals=\[strategySignal,signal\]/,'Le moniteur doit enregistrer séparément les signaux RSI/MACD et Trend Pullback');
 assert.match(app,/item\.strategy===strategy&&item\.status==='EN COURS'/,'Une prédiction active ne doit bloquer que sa propre stratégie sur la paire');
 assert.match(app,/String\(item\.strategy\|\|''\)\.trim\(\)/,'L’identité historique doit distinguer les stratégies sur la même paire et la même bougie');
