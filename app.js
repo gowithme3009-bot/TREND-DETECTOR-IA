@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id),API='https://biquote.io/api';
 // Contrats strategies : parallélisme commun inchangé ; détections indépendantes par stratégie.
+// État du compte à rebours distinct du temps d’analyse pour éviter l’affichage 00:00 figé.
 const pairs={'EUR/USD':'EURUSD','GBP/USD':'GBPUSD','USD/JPY':'USDJPY','AUD/USD':'AUDUSD','USD/CHF':'USDCHF','USD/CAD':'USDCAD','NZD/USD':'NZDUSD'};
 const MAX_HTTP_CONCURRENCY=5,httpWaiters=[],inflightJsonRequests=new Map();let activeHttpRequests=0;
 async function acquireHttpSlot(){if(activeHttpRequests<MAX_HTTP_CONCURRENCY){activeHttpRequests++;return;}await new Promise(resolve=>httpWaiters.push(resolve));}
