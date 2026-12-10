@@ -204,10 +204,12 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction, require_vis
     return parallel and (not require_visible_gap or (same_side and visible_gap and gap_stable))
 
 def confirm_candle_pattern(bars, direction):
-    """Modèles validés à 4 ou 5 bougies, mèches presque alignées comme le dessin."""
+    """Confirme le modèle M5 sur exactement les trois dernières bougies clôturées."""
     sign = 1 if direction == "HAUSSIÈRE" else -1 if direction == "BAISSIÈRE" else 0
-    if not sign or not isinstance(bars, list):
+    if not sign or not isinstance(bars, list) or len(bars) < 3:
         return False
+
+    candidate = bars[-3:]
 
     def valid(bar):
         try:
@@ -219,17 +221,16 @@ def confirm_candle_pattern(bars, direction):
     def body(bar):
         return sign * (float(bar["close"]) - float(bar["open"]))
 
-    def aligned(a, b):
-        range_a = float(a["high"]) - float(a["low"])
-        range_b = float(b["high"]) - float(b["low"])
-        price_scale = max(abs(float(a["close"])), abs(float(b["close"])), 1.0)
-        tolerance = max(min(range_a, range_b) * 0.15, price_scale * 1e-8)
-        difference = abs(float(a["low" if sign > 0 else "high"]) - float(b["low" if sign > 0 else "high"]))
-        return difference <= tolerance
+    def aligned(first, second):
+        range_first = float(first["high"]) - float(first["low"])
+        range_second = float(second["high"]) - float(second["low"])
+        price_scale = max(abs(float(first["close"])), abs(float(second["close"])), 1.0)
+        tolerance = max(min(range_first, range_second) * 0.15, price_scale * 1e-8)
+        edge = "low" if sign > 0 else "high"
+        return abs(float(first[edge]) - float(second[edge])) <= tolerance
 
-    def contiguous(candidate):
-        # Les tests synthétiques sans aucune date restent neutres ; une séquence partiellement datée est refusée.
-        raw_times = [bar.get("openTime") for bar in candidate]
+    def contiguous(sequence):
+        raw_times = [bar.get("openTime") for bar in sequence]
         if all(value in (None, "") for value in raw_times):
             return True
         if not all(isinstance(value, str) and value for value in raw_times):
@@ -243,19 +244,12 @@ def confirm_candle_pattern(bars, direction):
             return False
         return all(stamps[i] - stamps[i - 1] == 300 for i in range(1, len(stamps)))
 
-    if len(bars) >= 4:
-        a, b, c, d = bars[-4:]
-        if contiguous((a, b, c, d)) and all(valid(x) for x in (a, b, c, d)):
-            sizes = [body(x) for x in (a, b, c, d)]
-            if sizes[0] < 0 < sizes[1] and abs(sizes[1]) > abs(sizes[0]) and aligned(a, b) and sizes[2] > 0 and sizes[3] > 0:
-                return True
-    if len(bars) >= 5:
-        a, b, c, d, e = bars[-5:]
-        if contiguous((a, b, c, d, e)) and all(valid(x) for x in (a, b, c, d, e)):
-            sizes = [body(x) for x in (a, b, c, d, e)]
-            if sizes[0] < 0 < sizes[1] and abs(sizes[1]) > abs(sizes[0]) and aligned(a, b) and sizes[2] > 0 and sizes[3] < 0 and sizes[4] > 0:
-                return True
-    return False
+    if not all(valid(bar) for bar in candidate) or not contiguous(candidate):
+        return False
+
+    first, second, _third = candidate
+    first_body, second_body = body(first), body(second)
+    return first_body < 0 < second_body and abs(second_body) > abs(first_body) and aligned(first, second)
 
 
 def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
@@ -763,7 +757,7 @@ def trend_pullback_signal(bars, higher_bull, higher_bear):
         return None
     if not macd_lines_parallel(macd, macd_signal, direction):
         return None
-    if not (confirm_candle_pattern(bars[-4:], direction) or confirm_candle_pattern(bars[-5:], direction)):
+    if not confirm_candle_pattern(bars[-3:], direction):
         return None
     return {
         "direction": direction,
@@ -772,7 +766,7 @@ def trend_pullback_signal(bars, higher_bull, higher_bear):
         "atr_percentile": round(percentile*100, 1),
         "bar_time": bars[i]["openTime"],
         "entry": closes[i],
-        "model_bars": 4 if confirm_candle_pattern(bars[-4:], direction) else 5,
+        "model_bars": 3,
     }
 
 
@@ -784,7 +778,7 @@ def inspect_pair(symbol, label, state):
     if len(bars) < 40:
         raise RuntimeError("historique M5 insuffisant : " + str(len(bars)) + " bougies clôturées")
     validate_latest_bar_freshness(bars)
-    # La continuité est vérifiée sur chaque modèle candidat de 4/5 bougies clôturées.
+    # La continuité du modèle est vérifiée sur les trois dernières bougies M5 clôturées.
     # Un trou plus ancien dans les données ne doit pas faire échouer tout le scan de la paire.
 
     closes = [bar["close"] for bar in bars]
