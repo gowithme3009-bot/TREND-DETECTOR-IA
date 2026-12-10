@@ -50,10 +50,10 @@ const rsiMacdStrategySignal=vm.runInNewContext(
 const history=(n,step,start)=>Array.from({length:n},(_,i)=>({open:1.1,close:1.1001,time:new Date(start+i*step).toISOString()}));
 const m5=history(27,300000,Date.UTC(2026,0,1,19,45)).concat(timed);
 const m15Timed=bullish.map((x,i)=>({...x,time:new Date(Date.UTC(2026,0,1,21,30+i*15)).toISOString()}));
-const m15=history(57,900000,Date.UTC(2025,11,31,7,0)).concat(m15Timed);
-assert.equal(rsiMacdStrategySignal(m5,m15).direction,'HAUSSIÈRE','Le signal haussier est accepté si les deux unités et le parallélisme sont confirmés');
+const m15History=history(57,900000,Date.UTC(2025,11,31,7,0)).concat(m15Timed);
+assert.equal(rsiMacdStrategySignal(m5,m15History).direction,'HAUSSIÈRE','Le signal haussier est accepté si les deux unités et le parallélisme sont confirmés');
 const m5Mismatch=history(27,300000,Date.UTC(2026,0,1,19,45)).concat(bullish.map((x,i)=>({...x,time:new Date(Date.UTC(2026,0,1,21,55+i*5)).toISOString()})));
-assert.equal(rsiMacdStrategySignal(m5Mismatch,m15).direction,'','Des clôtures M5 bougie 2 et M15 bougie 3 différentes doivent être refusées');
+assert.equal(rsiMacdStrategySignal(m5Mismatch,m15History).direction,'','Des clôtures M5 bougie 2 et M15 bougie 3 différentes doivent être refusées');
 const bearishM5=history(27,300000,Date.UTC(2026,0,1,19,45)).concat(bearish.map((x,i)=>({...x,time:new Date(Date.UTC(2026,0,1,21,50+i*5)).toISOString()})));
 const bearishM15=history(57,900000,Date.UTC(2025,11,31,7,0)).concat(bearish.map((x,i)=>({...x,time:new Date(Date.UTC(2026,0,1,21,15+i*15)).toISOString()})));
 assert.equal(rsiMacdStrategySignal(bearishM5,bearishM15).direction,'BAISSIÈRE','Le signal baissier synchronisé est accepté');
