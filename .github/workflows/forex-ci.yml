@@ -33,4 +33,4 @@ jobs:
           node --test tests/test_engine_rebuild.js
           python3 -m py_compile scripts/clean_forex_engine.py scripts/forex_alerts.py
           python3 -m unittest tests.test_clean_forex_engine -v
-\n# Validation stricte du moteur navigateur et du moniteur cloud M5/M15.\n
+\n# Validation stricte du moteur navigateur et du moniteur cloud M5/M15, y compris les fixtures d'horodatage.\n
