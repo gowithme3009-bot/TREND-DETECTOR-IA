@@ -1,17 +1,7 @@
-name: Backtest descriptif Forex — sur demande et hebdomadaire
+name: Archives de backtest Forex — exécution manuelle uniquement
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "30 6 * * 1"
-  push:
-    branches: [main]
-    paths:
-      - "scripts/forex_backtest.py"
-      - "scripts/forex_trend_pullback_research.py"
-      - "scripts/deriv_history_export.mjs"
-      - "tests/test_forex_backtest.py"
-      - ".github/workflows/forex-backtest.yml"
 
 permissions:
   contents: read
