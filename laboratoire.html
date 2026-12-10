@@ -2,102 +2,40 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#071426">
-<meta name="description" content="Trend Detector IA — laboratoire pédagogique d'analyse Forex M5.">
+<meta name="theme-color" content="#071426"><meta name="description" content="Laboratoire Forex M5/M15 — analyse technique éducative.">
 <title>Trend Detector IA — Laboratoire Forex</title>
-<link rel="stylesheet" href="styles.css?v=refonte-finale-20261206">
+<link rel="stylesheet" href="laboratoire-clean.css?v=1">
 </head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="accueil.html" aria-label="Retour à l’accueil Trend Detector IA">
-      <span class="brand-mark">↗</span>
-      <span class="brand-name">TREND<span>DETECTOR</span><b>IA</b></span>
-      <small>LABORATOIRE FOREX</small>
-    </a>
-    <div class="sidebar-caption">ESPACE DE TRAVAIL</div>
-    <nav class="side-nav" aria-label="Navigation principale">
-      <a class="side-link active" href="#accueil"><span>⌂</span> Vue d'ensemble</a>
-      <a class="side-link" href="#resultats"><span>◎</span> Radar de tendances</a>
-      <a class="side-link" href="#predictions-panel"><span>◷</span> Prédictions en cours</a>
-      <a class="side-link" href="#history-panel"><span>▤</span> Historique</a>
-      <a class="side-link" href="#surveillance"><span>◉</span> Surveillance</a>
-      <a class="side-link" href="#market-variation"><span>↕</span> Variation du marché</a>
-    </nav>
-    <div class="sidebar-note"><span class="pulse-dot"></span><b>Laboratoire actif</b><small>Analyse éducative · M5</small></div>
-    <div class="sidebar-foot">Analyse · Vérifie · Confirme<br><span>Aucun ordre n'est exécuté</span></div>
-  </aside>
-
-  <div class="workspace" id="accueil">
-    <header class="topbar">
-      <div><span class="eyebrow">CENTRE DE CONTRÔLE · FOREX</span><h1>Trend Detector <span>IA</span></h1><p class="top-subtitle">Une stratégie synchronisée · M5 + M15</p></div>
-      <div class="header-actions"><a class="home-back" href="accueil.html">⌂ Accueil</a><button id="theme-toggle" class="theme-toggle" type="button">☀ Mode clair</button><div class="status"><i></i> DÉMO</div></div>
-    </header>
-
-    <main>
-      <section class="dashboard-strip" aria-label="Indicateurs du laboratoire">
-        <article class="stat-card"><span class="stat-icon blue">▥</span><div><small>INSTRUMENTS SURVEILLÉS</small><strong>7</strong><span>7 paires Forex · sans or</span></div></article>
-        <article class="stat-card"><span class="stat-icon green">⌁</span><div><small>ÉTAT DU SCAN</small><strong id="direction">—</strong><span id="signal-note">En attente</span></div></article>
-        <article class="stat-card"><span class="stat-icon violet">◷</span><div><small>BOUGIES ANALYSÉES</small><strong id="bars">—</strong><span id="updated">Mise à jour en attente</span></div></article>
-        <article class="stat-card"><span class="stat-icon cyan">↗</span><div><small>DERNIER PRIX</small><strong id="price">—</strong><span id="pair-label">7 paires Forex</span></div></article>
-      </section>
-      
-
-      <section class="panel controls simple-controls">
-        <div><p class="eyebrow">SCAN AUTOMATIQUE</p><h3>Modèle de trois bougies · M5 synchronisé avec M15</h3></div>
-        <button id="analyze">Analyser les 7 paires Forex <span aria-hidden="true">↗</span></button>
-      </section>
-      <div id="status" class="statusline main-status" role="status">Scan automatique en cours…</div>
-      <section class="scan-progress-panel" aria-label="Progression du scan automatique"><div class="scan-progress-heading"><b>Progression du scan automatique</b><strong id="scan-progress-label">En attente · 0 % · 0/7 paires</strong></div><progress id="scan-progress-bar" max="100" value="0" aria-label="Pourcentage de progression du scan automatique">0%</progress></section>
-      <section class="m5-countdown-panel" aria-label="Compte à rebours du prochain scan M5"><div class="m5-countdown-copy"><span class="eyebrow">PROCHAIN CYCLE AUTOMATIQUE · M5</span><strong id="scan-countdown-time">05:00</strong><span id="scan-countdown" role="status">Préparation du prochain scan…</span></div><div class="m5-countdown-track" aria-hidden="true"><span id="scan-countdown-fill"></span></div><div class="m5-countdown-foot"><span>Cycle de 5 minutes</span><span>Déclenchement à la clôture + 7 s</span></div></section><div class="scan-tools"><button id="export-history" class="secondary" type="button">↓ Exporter CSV</button></div>
-
-      <section class="panel results-panel" id="resultats">
-        <div class="section-head"><div><p class="eyebrow">RADAR · DÉTECTIONS AUTOMATIQUES</p><h3>Résultats par paire</h3></div><span class="tag" id="source">M5</span></div>
-        <div id="auto-results" class="history">En attente du scan.</div>
-      </section>
-
-      <section class="panel strategy-visual-panel" aria-labelledby="active-strategy-visual-title"><div class="section-head"><div><p class="eyebrow">STRATÉGIE UNIQUE · MODÈLE DE BOUGIES</p><h3 id="active-strategy-visual-title">Confirmation synchronisée M5 + M15</h3></div><span class="tag">RSI / MACD PARALLÈLES</span></div><div class="strategy-rules"><div><b class="bullish-text">HAUSSIÈRE</b><span>M5 et M15 : bougie 1 rouge à petit corps ; bougie 2 verte, corps au moins deux fois plus grand, base du corps presque alignée avec celle de la bougie 1 ; bougie 3 verte, taille libre.</span></div><div><b class="bearish-text">BAISSIÈRE</b><span>M5 et M15 : bougie 1 verte à petit corps ; bougie 2 rouge, corps au moins deux fois plus grand, sommet du corps presque aligné avec celui de la bougie 1 ; bougie 3 rouge, taille libre.</span></div></div><p class="strategy-footnote">Seuls les corps sont examinés ; les mèches sont totalement ignorées. Les trois bougies doivent être clôturées. La clôture de M5 bougie 2 doit correspondre à celle de M15 bougie 3, à la seconde près. Le parallélisme RSI/MACD normalisé existant reste obligatoire. Aucun filtre H1, EMA, seuil RSI 30/70 ou stratégie secondaire n'est utilisé.</p></section>
-
-      <section class="panel market-panel" id="market-variation">
-        <div class="section-head">
-          <div><p class="eyebrow">ÉTAT DU MARCHÉ · 7 PAIRES FOREX</p><h3>Variation et cotations</h3></div>
-          <button id="refresh-market" class="secondary" type="button">↻ Actualiser</button>
-        </div>
-        <div id="market-summary" class="market-summary" aria-live="polite"><p class="market-note">Chargement des variations…</p></div>
-        <div class="market-table-wrap">
-          <table class="market-table">
-            <thead><tr><th>Instrument</th><th>Dernier prix</th><th>Variation jour</th><th>Amplitude</th><th>État</th></tr></thead>
-            <tbody id="market-rows"><tr><td colspan="5">Chargement des cotations…</td></tr></tbody>
-          </table>
-        </div>
-        <p class="data-footnote" id="market-updated">Source BiQuote · horaires Madagascar (UTC+3). Les cours anciens ou indisponibles ne sont pas présentés comme actuels.</p>
-      </section>
-
-      <nav class="signal-tabs" aria-label="Sections des signaux">
-        <button id="predictions-tab" class="signal-tab active" type="button" aria-selected="true">Prédictions <span id="predictions-count">0</span></button>
-        <button id="history-tab" class="signal-tab" type="button" aria-selected="false">Historique <span id="completed-count">0</span></button>
-      </nav>
-      <section id="predictions-panel" class="panel detection-history-panel signal-panel">
-        <div class="section-head"><div><p class="eyebrow">SIGNAUX À SUIVRE</p><h3>Prédictions en cours</h3></div><span class="tag">SURVEILLANCE</span></div>
-        <div id="predictions-list" class="detection-history-list" aria-live="polite">Aucune prédiction en cours.</div>
-      </section>
-      <section id="history-panel" class="panel detection-history-panel signal-panel" hidden>
-        <div class="section-head"><div><p class="eyebrow">RÉSULTATS ÉVALUÉS</p><h3>Historique des détections</h3></div><button id="clear-detection-history" class="secondary" type="button">Effacer les résultats terminés</button></div>
-        <div id="reliability-summary" class="reliability-summary" aria-live="polite"></div>
-        <div class="evaluation-chart-panel"><div class="evaluation-chart-heading"><b>Diagramme d’évaluation</b><small>Résultats des stratégies 1 et 2 · anciennes règles exclues du graphique</small></div><div id="evaluation-chart" class="evaluation-chart" role="img" aria-label="Diagramme des signaux gagnés, perdus et neutres"></div></div>
-        <div id="detection-history-list" class="detection-history-list" aria-live="polite">Aucune détection enregistrée.</div>
-      </section>
-      <section class="panel alert-panel" id="surveillance">
-        <div><p class="eyebrow">SURVEILLANCE AUTOMATIQUE</p><h3>Contrôle technique · 7 paires Forex</h3></div>
-        <p id="monitor-status" class="statusline" role="status">Démarrage automatique à l'ouverture du laboratoire…</p>
-        <p id="monitor-log" class="muted">Le navigateur surveille lorsque cette page reste ouverte. GitHub Actions assure séparément la surveillance cloud et les notifications ntfy, même lorsque le téléphone est éteint. Aucun ordre n'est envoyé.</p>
-      </section>
-
-
-    </main>
-    <footer>Trend Detector IA · Démonstration technique · Aucun ordre envoyé</footer>
-  </div>
+<div class="shell">
+<header class="top">
+ <div class="brand"><div class="mark">↗</div><div><strong>TREND DETECTOR IA</strong><small>LABORATOIRE FOREX · DÉMO</small></div></div>
+ <div class="actions"><span class="demo">AUCUN ORDRE</span><button id="theme" type="button">Mode clair</button><button class="primary" id="scan" type="button">Analyser maintenant</button></div>
+</header>
+<section class="intro"><div class="eyebrow">MOTEUR NEUF · SEPT PAIRES FOREX</div><h1>Confirmation synchronisée M5 + M15</h1><p>Trois bougies clôturées · corps uniquement · RSI bleu et MACD rouge parallèles.</p></section>
+<section class="stats">
+ <article class="stat"><span>PAIRES CONTRÔLÉES</span><strong id="pairs-count">0 / 7</strong></article>
+ <article class="stat"><span>DÉTECTIONS VALIDÉES</span><strong id="signals-count">0</strong></article>
+ <article class="stat"><span>DERNIER SCAN</span><strong id="last-scan">—</strong></article>
+</section>
+<section class="panel">
+ <div class="panel-head"><div><div class="eyebrow">ÉTAT DU MOTEUR</div><h2 id="status">Initialisation…</h2></div><span class="pill" id="source-status">BIQUOTE · M5 / M15</span></div>
+ <div class="progress"><span id="progress"></span></div><div class="muted" id="progress-label">En attente · 0 % · 0/7</div>
+</section>
+<section class="panel">
+ <div class="timer"><div><div class="eyebrow">PROCHAIN CYCLE AUTOMATIQUE · M5</div><strong id="countdown">05:00</strong></div><div class="muted" id="cycle-label">Scan aligné sur la clôture M5 + 7 secondes.</div></div>
+ <div class="progress"><span id="cycle-progress"></span></div>
+</section>
+<section class="panel"><div class="panel-head"><div><div class="eyebrow">RADAR</div><h2>Résultat détaillé par paire</h2></div><span class="pill">UTC affiché · Madagascar UTC+3</span></div><div class="pairs" id="pairs"><div class="empty">Chargement des données réelles…</div></div></section>
+<section class="panel">
+ <div class="eyebrow">RÈGLES ACTIVES · MODÈLE UNIQUE</div>
+ <h2>Trois bougies clôturées en M5 et M15</h2>
+ <p class="muted">Haussier : petite bougie rouge, puis bougie verte dont le corps est au moins deux fois plus grand ; les bases des deux corps doivent être alignées à 15 % maximum du plus petit corps ; troisième bougie verte, taille libre.</p>
+ <p class="muted">Baissier : règle inverse. Les mèches ne sont jamais utilisées. La clôture de M5 bougie 2 doit être exactement celle de M15 bougie 3. RSI bleu et MACD rouge doivent rester parallèles sur 20 valeurs valides.</p>
+</section>
+<nav class="tabs"><button id="tab-pending" class="active" type="button">Prédictions <span id="pending-count">0</span></button><button id="tab-history" type="button">Historique <span id="history-count">0</span></button></nav>
+<section class="panel"><div class="panel-head"><div><div class="eyebrow">UNE SEULE BOUGIE À ÉVALUER</div><h2 id="list-title">Prédictions en cours</h2></div></div><div class="list" id="signal-list"><div class="empty">Aucune prédiction.</div></div></section>
+<footer class="footer">Données externes BiQuote · les signaux sont suspendus si une donnée manque, est périmée ou désynchronisée. Outil éducatif, aucun ordre de trading.</footer>
 </div>
-<script src="app.js?v=deriv-scope-fix-d212f257-20261210"></script>
-</body>
-</html>
+<script type="module" src="app.js?v=rebuild-1"></script>
+</body></html>

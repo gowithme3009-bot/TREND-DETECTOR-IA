@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalizeClosedBars, candlePattern, analyzePair, M5_MS, M15_MS, normalizedParallel } from "../engine.js";
+const base=Date.parse("2026-12-10T10:00:00Z");
+function bar(openMs,duration,open,close,wick=0.01){
+ return {isOpen:false,openTime:new Date(openMs).toISOString(),time:new Date(openMs).toISOString(),openMs,closeMs:openMs+duration,open,close,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick};
+}
+function bullish(start,step){
+ return [bar(start,step,1.1050,1.1048,0.02),bar(start+step,step,1.1048,1.1054,0.03),bar(start+2*step,step,1.1054,1.1055,0.08)];
+}
+test("closed candles: ignores open candle and rejects malformed closed candle",()=>{
+ const raw=[...bullish(base,M5_MS),{...bar(base+3*M5_MS,M5_MS,1.1,1.2),isOpen:true}];
+ assert.equal(normalizeClosedBars(raw,M5_MS,base+4*M5_MS).length,3);
+ assert.throws(()=>normalizeClosedBars([{...bar(base,M5_MS,1.1,1.2),high:1.0}],M5_MS,base+M5_MS),/invalide/);
+});
+test("bullish and bearish patterns use bodies only; wicks do not affect direction",()=>{
+ assert.equal(candlePattern(bullish(base,M5_MS),"HAUSSIÈRE",M5_MS).ok,true);
+ const bear=[bar(base,M5_MS,1.1050,1.1052,0.04),bar(base+M5_MS,M5_MS,1.1052,1.1046,0.04),bar(base+2*M5_MS,M5_MS,1.1046,1.1045,0.09)];
+ assert.equal(candlePattern(bear,"BAISSIÈRE",M5_MS).ok,true);
+});
+test("M5/M15 synchronization is exact and prediction waits for M5 candle 3 close",()=>{
+ const m5Start=base+2*M15_MS,m5=bullish(m5Start,M5_MS),m15=bullish(m5Start-35*60*1000,M15_MS);
+ const result=analyzePair(m5,m15,m5[2].closeMs);
+ assert.equal(result.targetCloseMs,m5[1].closeMs);
+ assert.equal(result.confirmationCloseMs,m5[2].closeMs);
+ assert.equal(analyzePair(m5,m15,m5[2].closeMs-1).direction,null);
+});
+test("a one-millisecond timestamp mismatch is rejected",()=>{
+ const m5Start=base+2*M15_MS,m5=bullish(m5Start,M5_MS),m15=bullish(m5Start-35*60*1000+1,M15_MS);
+ assert.match(analyzePair(m5,m15,m5[2].closeMs).reason,/Synchronisation refusée/);
+});
+test("missing candles are rejected; RSI/MACD parallelism needs 20 valid values",()=>{
+ const broken=bullish(base,M5_MS);broken[2].openMs+=1000;
+ assert.equal(candlePattern(broken,"HAUSSIÈRE",M5_MS).ok,false);
+ assert.equal(normalizedParallel(Array(19).fill(1),Array(19).fill(1),"HAUSSIÈRE"),false);
+});
+
+test("parallelism accepts matching normalized RSI/MACD slopes and rejects divergence",()=>{
+ const rising=Array.from({length:20},(_,i)=>i);
+ const falling=Array.from({length:20},(_,i)=>20-i);
+ const diverging=Array.from({length:20},(_,i)=>20-i);
+ assert.equal(normalizedParallel(rising,rising,"HAUSSIÈRE"),true);
+ assert.equal(normalizedParallel(falling,falling,"BAISSIÈRE"),true);
+ assert.equal(normalizedParallel(rising,diverging,"HAUSSIÈRE"),false);
+});

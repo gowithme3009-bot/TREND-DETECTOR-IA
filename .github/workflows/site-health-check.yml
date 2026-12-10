@@ -19,37 +19,38 @@ jobs:
   health-check:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Récupérer le dépôt pour exécuter les tests locaux
+      - name: Récupérer le dépôt
         uses: actions/checkout@v4
-
-      - name: Vérifier la page publiée
+      - name: Tester le moteur reconstruit
         run: |
           set -euo pipefail
-          URL="https://gowithme3009-bot.github.io/TREND-DETECTOR-IA/laboratoire.html"
-          curl --fail --silent --show-error --location --retry 3 --retry-delay 5 "$URL" -o laboratoire.html
-          grep -q "Trend Detector" laboratoire.html
-          grep -q 'app.js' laboratoire.html
-          grep -q 'styles.css' laboratoire.html
-          echo "Page laboratoire accessible et contenu principal présent."
-
-      - name: Vérifier les fichiers JavaScript et CSS publiés
+          node --check app.js
+          node --check engine.js
+          node --test tests/test_engine_rebuild.js tests/test_ui_contract.js
+          python3 -m py_compile scripts/clean_forex_engine.py scripts/forex_alerts.py
+          python3 -m unittest tests.test_clean_forex_engine -v
+      - name: Vérifier la page et les fichiers réellement publiés
         run: |
           set -euo pipefail
           BASE="https://gowithme3009-bot.github.io/TREND-DETECTOR-IA"
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 5 "$BASE/laboratoire.html" -o laboratoire.html
+          grep -q "Trend Detector" laboratoire.html
+          grep -q 'laboratoire-clean.css' laboratoire.html
+          grep -q 'app.js' laboratoire.html
           SCRIPT_ASSET="$(grep -oE 'app\.js\?v=[^"]+' laboratoire.html | head -n1)"
+          CSS_ASSET="$(grep -oE 'laboratoire-clean\.css\?v=[^"]+' laboratoire.html | head -n1)"
           test -n "$SCRIPT_ASSET"
+          test -n "$CSS_ASSET"
           curl --fail --silent --show-error --location "$BASE/$SCRIPT_ASSET" -o app.js
-          curl --fail --silent --show-error --location "$BASE/styles.css" -o styles.css
+          curl --fail --silent --show-error --location "$BASE/engine.js" -o engine.js
+          curl --fail --silent --show-error --location "$BASE/$CSS_ASSET" -o laboratoire-clean.css
           node --check app.js
-          node tests/test_frontend_contract.js
-          node tests/test_strategy_candles.js
-          python3 -m unittest discover -s tests -v
-          test -s styles.css
-          echo "JavaScript publié, sept paires, stratégies, tests Python et CSS vérifiés."
-
-      - name: Vérifier la fraîcheur et la continuité M5, M15 et H1 sur les 7 paires Forex
+          node --check engine.js
+          test -s laboratoire-clean.css
+          echo "Page, moteur ES module et CSS publiés accessibles."
+      - name: Vérifier la fraîcheur et la continuité M5/M15 sur les sept paires
         run: |
           python3 - <<'PY'
           import json
@@ -57,89 +58,57 @@ jobs:
           from datetime import datetime, timezone
           from zoneinfo import ZoneInfo
 
-          symbols = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD",
-                     "USDCHF", "USDCAD", "NZDUSD"]
-          intervals = [
-              ("5m", 300_000, 900),
-              ("15m", 900_000, 2_250),
-              ("1h", 3_600_000, 9_000),
-          ]
+          symbols = ["EURUSD", "GBPUSD", "USDJPY", "AUDUSD", "USDCHF", "USDCAD", "NZDUSD"]
+          intervals = [("5m", 300000, 900), ("15m", 900000, 2400)]
           now_dt = datetime.now(timezone.utc)
-          now = now_dt.timestamp() * 1000
-          failures = []
-
-          # Utiliser l'heure de New York pour respecter automatiquement l'heure d'été/hiver.
-          # Le Forex ferme vendredi 17 h et rouvre dimanche 17 h, heure locale de New York.
-          market_time = now_dt.astimezone(ZoneInfo("America/New_York"))
-          market_minutes = market_time.hour * 60 + market_time.minute
-          market_closed = (
-              market_time.weekday() == 5
-              or (market_time.weekday() == 4 and market_minutes >= 17 * 60)
-              or (market_time.weekday() == 6 and market_minutes < 17 * 60)
-          )
-          if market_closed:
-              print(
-                  "Marché Forex fermé (week-end) : contrôle de fraîcheur des OHLC "
-                  "ignoré jusqu'à la réouverture. Site et tests de stratégie vérifiés."
-              )
+          now_ms = now_dt.timestamp() * 1000
+          market = now_dt.astimezone(ZoneInfo("America/New_York"))
+          minutes = market.hour * 60 + market.minute
+          closed = (market.weekday() == 5 or
+                    (market.weekday() == 4 and minutes >= 1020) or
+                    (market.weekday() == 6 and minutes < 1020))
+          if closed:
+              print("Forex fermé le week-end : contrôles OHLC suspendus.")
               raise SystemExit(0)
 
+          failures = []
           for symbol in symbols:
-              for interval, step_ms, max_age_seconds in intervals:
-                  url = (f"https://biquote.io/api/{symbol}/ohlc"
-                         f"?interval={interval}&limit=8")
-                  request = urllib.request.Request(
-                      url, headers={"User-Agent": "TrendDetectorIA-HealthCheck/1.0"}
-                  )
+              for interval, step_ms, max_age in intervals:
+                  url = f"https://biquote.io/api/{symbol}/ohlc?interval={interval}&limit=8"
+                  request = urllib.request.Request(url, headers={"User-Agent": "TrendDetectorIA-HealthCheck/2.0"})
                   try:
                       with urllib.request.urlopen(request, timeout=20) as response:
                           if response.status != 200:
                               raise RuntimeError(f"HTTP {response.status}")
                           payload = json.loads(response.read().decode("utf-8"))
-                      raw_bars = payload.get("bars")
-                      if not isinstance(raw_bars, list):
-                          raise RuntimeError("Historique OHLC absent ou invalide")
-
-                      bars = [bar for bar in raw_bars if bar.get("isOpen") is False]
-                      bars.sort(key=lambda bar: str(bar.get("openTime", "")))
+                      raw = payload.get("bars")
+                      if not isinstance(raw, list):
+                          raise RuntimeError("tableau OHLC absent")
+                      bars = [bar for bar in raw if isinstance(bar, dict) and bar.get("isOpen") is False]
+                      bars.sort(key=lambda bar: bar.get("openTime", ""))
                       if len(bars) < 3:
-                          raise RuntimeError("Moins de 3 bougies clôturées")
-
-                      recent = bars[-3:]
+                          raise RuntimeError("moins de trois bougies clôturées")
                       stamps = []
-                      for bar in recent:
-                          stamp_text = bar.get("openTime")
-                          if not isinstance(stamp_text, str):
-                              raise RuntimeError("Horodatage absent")
-                          stamp = datetime.fromisoformat(
-                              stamp_text.replace("Z", "+00:00")
-                          ).timestamp() * 1000
-                          stamps.append(stamp)
-                          values = [float(bar[key]) for key in ("open", "high", "low", "close")]
-                          o, h, low, close = values
-                          if not all(value > 0 for value in values):
-                              raise RuntimeError("Valeurs OHLC non positives")
-                          if h < max(o, close, low) or low > min(o, close, h):
-                              raise RuntimeError("Cohérence OHLC invalide")
-
-                      gaps = [stamps[1] - stamps[0], stamps[2] - stamps[1]]
-                      if any(gap != step_ms for gap in gaps):
-                          raise RuntimeError("Bougies récentes discontinues")
-
-                      close_time = stamps[-1] + step_ms
-                      age_seconds = (now - close_time) / 1000
-                      if age_seconds < -120:
-                          raise RuntimeError("Dernière clôture dans le futur")
-                      if age_seconds > max_age_seconds:
-                          raise RuntimeError(f"Données trop anciennes ({int(age_seconds)} s)")
-
-                      print(f"OK {symbol} {interval}: 3 bougies clôturées, cohérentes et fraîches")
+                      for bar in bars[-3:]:
+                          stamp = datetime.fromisoformat(bar["openTime"].replace("Z", "+00:00"))
+                          if stamp.tzinfo is None:
+                              raise RuntimeError("horodatage sans fuseau")
+                          stamp_ms = stamp.astimezone(timezone.utc).timestamp() * 1000
+                          stamps.append(stamp_ms)
+                          o, h, low, c = [float(bar[key]) for key in ("open", "high", "low", "close")]
+                          if min(o, h, low, c) <= 0 or h < max(o, c, low) or low > min(o, c, h):
+                              raise RuntimeError("OHLC incohérent")
+                      if stamps[1] - stamps[0] != step_ms or stamps[2] - stamps[1] != step_ms:
+                          raise RuntimeError("trois dernières bougies non consécutives")
+                      close_ms = stamps[-1] + step_ms
+                      age = (now_ms - close_ms) / 1000
+                      if age < -120 or age > max_age:
+                          raise RuntimeError(f"dernière clôture trop ancienne/future ({int(age)} s)")
+                      print(f"OK {symbol} {interval}: clôtures cohérentes et fraîches")
                   except Exception as exc:
                       failures.append(f"{symbol} {interval}: {exc}")
                       print(f"ÉCHEC {symbol} {interval}: {exc}")
-
-          print("Contrôle UTC:", datetime.now(timezone.utc).isoformat())
           if failures:
-              raise SystemExit("Contrôles en échec: " + "; ".join(failures))
-          print("Les 21 contrôles M5/M15/H1 des 7 paires Forex ont réussi.")
+              raise SystemExit("Contrôles OHLC en échec: " + " | ".join(failures))
+          print("14 contrôles M5/M15 sur sept paires réussis.")
           PY

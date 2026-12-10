@@ -4,12 +4,17 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "app.js"
+      - "engine.js"
+      - "laboratoire.html"
+      - "laboratoire-clean.css"
       - "scripts/**"
-      - "tests/**"
-      - ".github/workflows/**"
+      - "tests/test_engine_rebuild.js"
+      - "tests/test_ui_contract.js"
+      - "tests/test_clean_forex_engine.py"
+      - ".github/workflows/forex-ci.yml"
 
 permissions:
   contents: read
@@ -25,12 +30,11 @@ jobs:
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
-      - name: Vérifier JavaScript et les sept paires
+      - name: Vérifier le moteur navigateur et cloud
         run: |
           set -euo pipefail
           node --check app.js
-          node --check scripts/source_latency_check.js
-          node tests/test_frontend_contract.js
-          node tests/test_strategy_candles.js
-      - name: Tester toutes les règles Python
-        run: python3 -m unittest discover -s tests -v
+          node --check engine.js
+          node --test tests/test_engine_rebuild.js tests/test_ui_contract.js
+          python3 -m py_compile scripts/clean_forex_engine.py scripts/forex_alerts.py
+          python3 -m unittest tests.test_clean_forex_engine -v

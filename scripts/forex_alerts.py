@@ -1,477 +1,138 @@
 #!/usr/bin/env python3
-"""Surveillance de 7 paires Forex en M5 avec MACD/RSI et notifications ntfy. Aucun ordre n'est envoyé."""
+"""Surveillance ntfy Forex — moteur M5/M15 synchronisé, sans exécution d'ordres."""
 import json
 import math
 import sys
-from datetime import datetime, timedelta, timezone
+import unicodedata
 import urllib.error
 import urllib.request
-import unicodedata
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+try:
+    from .clean_forex_engine import analyze_pair, rsi
+except ImportError:
+    from clean_forex_engine import analyze_pair, rsi
+
 SYMBOLS = {
-    "EURUSD": "EUR/USD",
-    "AUDUSD": "AUD/USD",
-    "GBPUSD": "GBP/USD",
-    "USDJPY": "USD/JPY",
-    "USDCHF": "USD/CHF",
-    "USDCAD": "USD/CAD",
+    "EURUSD": "EUR/USD", "GBPUSD": "GBP/USD", "USDJPY": "USD/JPY",
+    "AUDUSD": "AUD/USD", "USDCHF": "USD/CHF", "USDCAD": "USD/CAD",
     "NZDUSD": "NZD/USD",
 }
-API_BASE = "https://biquote.io/api/{symbol}/ohlc?interval=5m&limit=500"
+API_ROOT = "https://biquote.io/api"
 NTFY_TOPIC = "trend-detector-eurusd-a3719549093ab95ffe114547e230a247"
 STATE_PATH = Path("data/ntfy-alert-state.json")
-MAX_CLOSED_BAR_AGE_SECONDS = 15 * 60
-MAX_FUTURE_BAR_SECONDS = 2 * 60
+MAX_M5_AGE_SECONDS = 15 * 60
+MAX_M15_AGE_SECONDS = 40 * 60
+MAX_FUTURE_SECONDS = 120
 
 
 def is_forex_weekend(now=None):
-    """Retourne True entre vendredi 17 h et dimanche 17 h, heure de New York."""
     current = now or datetime.now(timezone.utc)
     if current.tzinfo is None:
         raise ValueError("now doit inclure un fuseau horaire")
-    market_time = current.astimezone(ZoneInfo("America/New_York"))
-    minutes = market_time.hour * 60 + market_time.minute
-    return (
-        market_time.weekday() == 5
-        or (market_time.weekday() == 4 and minutes >= 17 * 60)
-        or (market_time.weekday() == 6 and minutes < 17 * 60)
-    )
+    market = current.astimezone(ZoneInfo("America/New_York"))
+    minutes = market.hour * 60 + market.minute
+    return (market.weekday() == 5 or
+            (market.weekday() == 4 and minutes >= 17 * 60) or
+            (market.weekday() == 6 and minutes < 17 * 60))
 
 
 def get_json(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "TREND-DETECTOR-IA/1.0"})
-    with urllib.request.urlopen(req, timeout=25) as response:
+    request = urllib.request.Request(url, headers={"User-Agent": "TREND-DETECTOR-IA/2.0"})
+    with urllib.request.urlopen(request, timeout=25) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
-# Synchronisation des filtres M15/H1 et des règles RSI/MACD avec le moniteur du navigateur.
-API_ROOT = "https://biquote.io/api"
-
-def is_weekend_session_gap(previous_stamp, current_stamp, step_seconds):
-    """Reconnaît uniquement le saut normal entre la fermeture et la réouverture Forex."""
-    previous = datetime.fromtimestamp(previous_stamp, timezone.utc).astimezone(ZoneInfo("America/New_York"))
-    current = datetime.fromtimestamp(current_stamp, timezone.utc).astimezone(ZoneInfo("America/New_York"))
-    friday_close = previous.replace(hour=17, minute=0, second=0, microsecond=0)
-    sunday_open = current.replace(hour=17, minute=0, second=0, microsecond=0)
-    return (
-        previous.weekday() == 4
-        and current.weekday() == 6
-        and previous + timedelta(seconds=step_seconds) <= friday_close
-        and current >= sunday_open
-    )
-
-
-def fetch_timeframe_bars(symbol, interval, step_seconds, now=None):
-    """Récupère des bougies clôturées ; autorise le seul intervalle de fermeture hebdomadaire."""
-    payload = get_json(f"{API_ROOT}/{symbol}/ohlc?interval={interval}&limit=220")
-    raw_bars = payload.get("bars") if isinstance(payload, dict) else None
-    bars = prepare_closed_bars(raw_bars)
-    if len(bars) < 60:
-        raise RuntimeError(f"historique {interval} insuffisant")
-    stamps = []
-    for bar in bars[-3:]:
-        stamp = datetime.fromisoformat(bar["openTime"].replace("Z", "+00:00"))
+def prepare_closed_bars(raw):
+    if not isinstance(raw, list):
+        raise RuntimeError("réponse OHLC invalide : tableau bars absent")
+    bars, seen = [], set()
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            raise RuntimeError("bougie OHLC invalide à l'index " + str(index))
+        if item.get("isOpen") is not False:
+            continue
+        if not isinstance(item.get("openTime"), str):
+            raise RuntimeError("horodatage OHLC invalide à l'index " + str(index))
+        try:
+            stamp = datetime.fromisoformat(item["openTime"].replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise RuntimeError("horodatage OHLC illisible") from exc
         if stamp.tzinfo is None:
-            raise RuntimeError(f"horodatage {interval} sans fuseau horaire")
-        stamps.append(stamp.astimezone(timezone.utc).timestamp())
-    gaps = [round(stamps[i] - stamps[i - 1]) for i in (1, 2)]
-    invalid_gaps = [
-        gap < step_seconds
-        or (gap != step_seconds and not is_weekend_session_gap(stamps[index], stamps[index + 1], step_seconds))
-        for index, gap in enumerate(gaps)
-    ]
-    if any(invalid_gaps):
-        recent_times = " ; ".join(
-            datetime.fromtimestamp(stamp, timezone.utc).isoformat()
-            for stamp in stamps
-        )
-        raise RuntimeError(
-            f"continuité {interval} invalide "
-            + "(écarts secondes : " + ", ".join(map(str, gaps))
-            + " ; horodatages UTC : " + recent_times + ")"
-        )
-    current = now or datetime.now(timezone.utc)
-    close_time = stamps[-1] + step_seconds
-    age = current.timestamp() - close_time
-    if close_time - current.timestamp() > 120 or age > step_seconds * 2.5:
-        raise RuntimeError(f"dernière clôture {interval} trop ancienne ou future")
+            raise RuntimeError("horodatage OHLC sans fuseau horaire")
+        stamp_ms = int(stamp.astimezone(timezone.utc).timestamp() * 1000)
+        if stamp_ms in seen:
+            raise RuntimeError("bougie OHLC dupliquée")
+        seen.add(stamp_ms)
+        prices = {}
+        for field in ("open", "high", "low", "close"):
+            try:
+                prices[field] = float(item[field])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise RuntimeError("prix OHLC invalide : " + field) from exc
+            if not math.isfinite(prices[field]) or prices[field] <= 0:
+                raise RuntimeError("prix OHLC non fini ou non positif")
+        if (prices["high"] < max(prices["open"], prices["close"], prices["low"])
+                or prices["low"] > min(prices["open"], prices["close"], prices["high"])):
+            raise RuntimeError("géométrie OHLC incohérente")
+        bars.append({**item, **prices})
+    bars.sort(key=lambda bar: datetime.fromisoformat(bar["openTime"].replace("Z", "+00:00")).timestamp())
     return bars
 
 
-def timeframe_bias(bars):
-    """Reproduit le biais web : EMA20/EMA50, clôture vs EMA20 et RSI14."""
-    closes = [float(bar["close"]) for bar in bars]
-    fast, slow, values_rsi = ema(closes, 20), ema(closes, 50), rsi(closes, 14)
-    index = len(bars) - 1
-    if index < 50 or any(values is None or values[index] is None for values in (fast, slow, values_rsi)):
-        raise RuntimeError("indicateurs multi-unités insuffisants")
-    up = fast[index] > slow[index] and closes[index] > fast[index] and values_rsi[index] >= 50
-    down = fast[index] < slow[index] and closes[index] < fast[index] and values_rsi[index] <= 50
-    return "HAUSSIÈRE" if up else "BAISSIÈRE" if down else "NEUTRE"
+def validate_freshness(bars, interval_seconds, max_age_seconds, now=None):
+    if not bars:
+        raise RuntimeError("aucune bougie clôturée disponible")
+    stamp = datetime.fromisoformat(bars[-1]["openTime"].replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        raise RuntimeError("horodatage sans fuseau horaire")
+    close_time = stamp.astimezone(timezone.utc) + timedelta(seconds=interval_seconds)
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        raise ValueError("now doit inclure un fuseau horaire")
+    age = (current.astimezone(timezone.utc) - close_time).total_seconds()
+    if age < -MAX_FUTURE_SECONDS:
+        raise RuntimeError("dernière bougie datée dans le futur")
+    if age > max_age_seconds:
+        raise RuntimeError("dernière bougie trop ancienne : " + str(int(age // 60)) + " min")
+    return age
 
 
-def higher_timeframe_agreement(symbol):
-    """Le filtre M15/H1 protège la stratégie principale sans désactiver la secondaire M5."""
-    try:
-        m15_bars = fetch_timeframe_bars(symbol, "15m", 900)
-        h1_bars = fetch_timeframe_bars(symbol, "1h", 3600)
-        m15_direction = timeframe_bias(m15_bars)
-        h1_direction = timeframe_bias(h1_bars)
-        return (
-            m15_direction == h1_direction == "HAUSSIÈRE",
-            m15_direction == h1_direction == "BAISSIÈRE",
-            "",
-        )
-    except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError, KeyError, TypeError) as exc:
-        return False, False, str(exc)
+def fetch_bars(symbol, interval, interval_seconds, max_age):
+    payload = get_json(f"{API_ROOT}/{symbol}/ohlc?interval={interval}&limit=500")
+    if not isinstance(payload, dict):
+        raise RuntimeError("réponse fournisseur invalide")
+    bars = prepare_closed_bars(payload.get("bars"))
+    if len(bars) < 50:
+        raise RuntimeError("historique " + interval + " insuffisant")
+    validate_freshness(bars, interval_seconds, max_age)
+    return bars
 
 
-def ema(values, period):
-    out = [None] * len(values)
-    if len(values) < period:
-        return out
-    previous = sum(values[:period]) / period
-    out[period - 1] = previous
-    factor = 2.0 / (period + 1)
-    for index in range(period, len(values)):
-        previous = values[index] * factor + previous * (1.0 - factor)
-        out[index] = previous
-    return out
-
-
-def rsi(values, period=14):
-    out = [None] * len(values)
-    if len(values) <= period:
-        return out
-    gains = losses = 0.0
-    for index in range(1, period + 1):
-        delta = values[index] - values[index - 1]
-        gains += max(delta, 0.0)
-        losses += max(-delta, 0.0)
-    gains /= period
-    losses /= period
-    out[period] = 100.0 if losses == 0 else 100.0 - 100.0 / (1.0 + gains / losses)
-    for index in range(period + 1, len(values)):
-        delta = values[index] - values[index - 1]
-        gains = (gains * (period - 1) + max(delta, 0.0)) / period
-        losses = (losses * (period - 1) + max(-delta, 0.0)) / period
-        out[index] = 100.0 if losses == 0 else 100.0 - 100.0 / (1.0 + gains / losses)
-    return out
-
-
-def normalized_macd_rsi_parallel(macd_values, rsi_values, direction):
-    """Compare les deux courbes normalisées sur 20 valeurs, sans contrainte d'écart vertical."""
-    pairs = []
-    for macd_value, rsi_value in zip(macd_values, rsi_values):
-        try:
-            macd_value, rsi_value = float(macd_value), float(rsi_value)
-        except (TypeError, ValueError):
-            continue
-        if math.isfinite(macd_value) and math.isfinite(rsi_value):
-            pairs.append((macd_value, rsi_value))
-    pairs = pairs[-20:]
-    if len(pairs) < 5 or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
-        return False
-    macd = [item[0] for item in pairs]
-    rsi_series = [item[1] for item in pairs]
-    macd_mean = sum(macd) / len(macd)
-    rsi_mean = sum(rsi_series) / len(rsi_series)
-    macd_std = math.sqrt(sum((value - macd_mean) ** 2 for value in macd) / len(macd))
-    rsi_std = math.sqrt(sum((value - rsi_mean) ** 2 for value in rsi_series) / len(rsi_series))
-    if macd_std <= 1e-12 or rsi_std <= 1e-12:
-        return False
-    macd_norm = [(value - macd_mean) / macd_std for value in macd]
-    rsi_norm = [(value - rsi_mean) / rsi_std for value in rsi_series]
-    macd_slopes = [macd_norm[-2] - macd_norm[-3], macd_norm[-1] - macd_norm[-2]]
-    rsi_slopes = [rsi_norm[-2] - rsi_norm[-3], rsi_norm[-1] - rsi_norm[-2]]
-    sign = 1 if direction == "HAUSSIÈRE" else -1
-    return all(
-        sign * macd_slope > 0 and sign * rsi_slope > 0
-        and abs(macd_slope - rsi_slope) <= 0.35 * max(abs(macd_slope), abs(rsi_slope))
-        for macd_slope, rsi_slope in zip(macd_slopes, rsi_slopes)
-    )
-
-def confirm_candle_pattern(bars, direction):
-    """Confirme le modèle M5 sur exactement les trois dernières bougies clôturées."""
-    sign = 1 if direction == "HAUSSIÈRE" else -1 if direction == "BAISSIÈRE" else 0
-    if not sign or not isinstance(bars, list) or len(bars) < 3:
-        return False
-
-    candidate = bars[-3:]
-
-    def valid(bar):
-        try:
-            o, h, low, c = (float(bar[k]) for k in ("open", "high", "low", "close"))
-            return all(math.isfinite(v) for v in (o, h, low, c)) and h >= max(o, c, low) and low <= min(o, c, h)
-        except (KeyError, TypeError, ValueError):
-            return False
-
-    def body(bar):
-        return sign * (float(bar["close"]) - float(bar["open"]))
-
-    def aligned(first, second):
-        range_first = float(first["high"]) - float(first["low"])
-        range_second = float(second["high"]) - float(second["low"])
-        price_scale = max(abs(float(first["close"])), abs(float(second["close"])), 1.0)
-        tolerance = max(min(range_first, range_second) * 0.15, price_scale * 1e-8)
-        edge = "low" if sign > 0 else "high"
-        return abs(float(first[edge]) - float(second[edge])) <= tolerance
-
-    def contiguous(sequence):
-        raw_times = [bar.get("openTime") for bar in sequence]
-        if all(value in (None, "") for value in raw_times):
-            return True
-        if not all(isinstance(value, str) and value for value in raw_times):
-            return False
-        try:
-            parsed = [datetime.fromisoformat(value.replace("Z", "+00:00")) for value in raw_times]
-            if any(value.tzinfo is None for value in parsed):
-                return False
-            stamps = [value.astimezone(timezone.utc).timestamp() for value in parsed]
-        except (ValueError, TypeError):
-            return False
-        return all(stamps[i] - stamps[i - 1] == 300 for i in range(1, len(stamps)))
-
-    if not all(valid(bar) for bar in candidate) or not contiguous(candidate):
-        return False
-
-    first, second, _third = candidate
-    first_body, second_body = body(first), body(second)
-    return first_body < 0 < second_body and abs(second_body) > abs(first_body) and aligned(first, second)
-
-
-def detect_conditions(macd, rsi_values, macd_signal=None, bars=None):
-    """Évalue les deux stratégies M5 avec RSI bleu et MACD rouge comme seules courbes comparées."""
-    if len(macd) < 3 or len(rsi_values) < 3:
-        raise ValueError("trois valeurs MACD et RSI sont nécessaires")
-    recent_macd = macd[-3:]
-    recent_rsi = rsi_values[-3:]
-    if any(value is None for value in recent_macd + recent_rsi):
-        raise ValueError("valeurs MACD/RSI manquantes")
-
-    macd_down = recent_macd[2] < recent_macd[1]
-    rsi_down = recent_rsi[2] < recent_rsi[1]
-    two_steps_down = macd_down and rsi_down and recent_macd[1] < recent_macd[0] and recent_rsi[1] < recent_rsi[0]
-    macd_up = recent_macd[2] > recent_macd[1]
-    rsi_up = recent_rsi[2] > recent_rsi[1]
-    two_steps_up = macd_up and rsi_up and recent_macd[1] > recent_macd[0] and recent_rsi[1] > recent_rsi[0]
-
-    parallel_up = normalized_macd_rsi_parallel(macd, rsi_values, "HAUSSIÈRE")
-    parallel_down = normalized_macd_rsi_parallel(macd, rsi_values, "BAISSIÈRE")
-    bullish_pattern = confirm_candle_pattern(bars or [], "HAUSSIÈRE")
-    bearish_pattern = confirm_candle_pattern(bars or [], "BAISSIÈRE")
-    previous_rsi, current_rsi = float(recent_rsi[-2]), float(recent_rsi[-1])
-
-    result = {
-        # Anciennes métriques conservées à titre descriptif, jamais comme déclencheurs autonomes.
-        "bearish_start": two_steps_down and recent_rsi[2] > 70,
-        "bearish_cross": previous_rsi >= 70 > current_rsi,
-        "bullish_start": two_steps_up and recent_rsi[2] < 30,
-        "bullish_cross": previous_rsi <= 30 < current_rsi,
-        "macd_down": macd_down,
-        "macd_up": macd_up,
-        "two_steps_down": two_steps_down,
-        "two_steps_up": two_steps_up,
-        "parallel_bullish": parallel_up,
-        "parallel_bearish": parallel_down,
-        "extreme_bullish": parallel_up and current_rsi < 30 and bullish_pattern,
-        "extreme_bearish": parallel_down and current_rsi > 70 and bearish_pattern,
-        "bullish_pattern": bullish_pattern,
-        "bearish_pattern": bearish_pattern,
-        "bullish_30_70": previous_rsi <= 30 < current_rsi and parallel_up and bullish_pattern,
-        "bearish_30_70": previous_rsi >= 70 > current_rsi and parallel_down and bearish_pattern,
-        "zone_bullish_30_50": 30 <= current_rsi < 50 and parallel_up and bullish_pattern,
-        "zone_bullish_50_70": 50 <= current_rsi < 70 and parallel_up and bullish_pattern,
-        "zone_bearish_50_70": 50 < current_rsi <= 70 and parallel_down and bearish_pattern,
-        "zone_bearish_30_50": 30 < current_rsi <= 50 and parallel_down and bearish_pattern,
-        # Alias de compatibilité pour les anciens rapports et tests ; le routage utilise les quatre bandes distinctes.
-        "zone_bullish": (30 <= current_rsi < 50 or 50 <= current_rsi < 70) and parallel_up and bullish_pattern,
-        "zone_bearish": (50 < current_rsi <= 70 or 30 < current_rsi <= 50) and parallel_down and bearish_pattern,
-    }
-    return result
-
-
-def atr_volatility_score(bars, period=14, lookback=100):
-    """Score de volatilité ATR% relatif à son historique récent, sans seuil de prix fixe."""
-    if not isinstance(bars, list) or len(bars) < period + 20:
-        return 5, None
-    true_ranges = []
-    previous_close = None
-    for bar in bars:
-        try:
-            high, low, close = (float(bar[key]) for key in ("high", "low", "close"))
-        except (KeyError, TypeError, ValueError):
-            return 5, None
-        if not all(math.isfinite(value) for value in (high, low, close)) or close <= 0:
-            return 5, None
-        true_ranges.append(high - low if previous_close is None else max(
-            high - low, abs(high - previous_close), abs(low - previous_close)
-        ))
-        previous_close = close
-    atr_percentages = []
-    for end in range(period - 1, len(bars)):
-        atr_value = sum(true_ranges[end - period + 1:end + 1]) / period
-        close = float(bars[end]["close"])
-        atr_percentages.append(atr_value / close * 100)
-    sample = atr_percentages[-lookback:]
-    if len(sample) < 20:
-        return 5, None
-    current = sample[-1]
-    percentile = sum(value <= current for value in sample) / len(sample)
-    score = 10 if 0.20 <= percentile <= 0.80 else 5 if 0.10 <= percentile <= 0.90 else 0
-    return score, round(percentile * 100, 1)
-
-
-def strategy_quality_score(macd_values, rsi_values, bars, direction, timeframe_points):
-    """Score explicable /100 ; indicateur de qualité, jamais une probabilité de gain."""
-    sign = 1 if direction == "HAUSSIÈRE" else -1 if direction == "BAISSIÈRE" else 0
-    pairs = []
-    for macd_value, rsi_value in zip(macd_values, rsi_values):
-        try:
-            m_value, r_value = float(macd_value), float(rsi_value)
-        except (TypeError, ValueError):
-            continue
-        if math.isfinite(m_value) and math.isfinite(r_value):
-            pairs.append((m_value, r_value))
-    pairs = pairs[-5:]
-    macd_points = 0
-    if sign and len(pairs) == 5:
-        m_values = [item[0] for item in pairs]
-        r_values = [item[1] for item in pairs]
-        m_mean, r_mean = sum(m_values) / 5, sum(r_values) / 5
-        m_std = math.sqrt(sum((value - m_mean) ** 2 for value in m_values) / 5)
-        r_std = math.sqrt(sum((value - r_mean) ** 2 for value in r_values) / 5)
-        if m_std > 1e-12 and r_std > 1e-12:
-            m_norm = [(value - m_mean) / m_std for value in m_values]
-            r_norm = [(value - r_mean) / r_std for value in r_values]
-            aligned_steps = 0
-            for index in range(1, 5):
-                dm, dr = m_norm[index] - m_norm[index - 1], r_norm[index] - r_norm[index - 1]
-                if sign * dm > 0 and sign * dr > 0 and abs(dm - dr) <= 0.35 * max(abs(dm), abs(dr)):
-                    aligned_steps += 1
-            macd_points = 30 if aligned_steps == 4 else 20 if aligned_steps == 3 else 10 if aligned_steps == 2 else 0
-    recent_rsi = []
-    for value in rsi_values:
-        try:
-            numeric = float(value)
-        except (TypeError, ValueError):
-            continue
-        if math.isfinite(numeric):
-            recent_rsi.append(numeric)
-    recent_rsi = recent_rsi[-4:]
-    directional_steps = sum(
-        sign * (recent_rsi[index] - recent_rsi[index - 1]) > 0
-        for index in range(1, len(recent_rsi))
-    ) if sign else 0
-    rsi_points = 20 if len(recent_rsi) == 4 and directional_steps == 3 else 10 if directional_steps >= 2 else 0
-    candle_points = 20 if confirm_candle_pattern(bars, direction) else 0
-    timeframe_points = max(0, min(20, int(timeframe_points)))
-    volatility_points, volatility_percentile = atr_volatility_score(bars)
-    breakdown = {
-        "macd": macd_points, "rsi": rsi_points, "bougies": candle_points,
-        "contexte": timeframe_points, "volatilite": volatility_points,
-    }
-    return {
-        "score": sum(breakdown.values()),
-        "breakdown": breakdown,
-        "atr_percentile": volatility_percentile,
-        "level": "ÉLEVÉE" if sum(breakdown.values()) >= 85 else "ACCEPTABLE" if sum(breakdown.values()) >= 70 else "INSUFFISANTE",
-        "accepted": sum(breakdown.values()) >= 70 and (volatility_percentile is None or volatility_points > 0),
-    }
-
-def send_ntfy(title, message, tags="chart_with_downwards_trend,warning"):
+def send_ntfy(title, message, tags):
     request = urllib.request.Request(
         "https://ntfy.sh/" + NTFY_TOPIC,
         data=message.encode("utf-8"),
         headers={
             "Title": unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode("ascii"),
-            "Priority": "default",
-            "Tags": tags,
+            "Priority": "default", "Tags": tags,
             "Content-Type": "text/plain; charset=utf-8",
         },
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=20) as response:
         if response.status < 200 or response.status >= 300:
-            raise RuntimeError("ntfy a répondu HTTP " + str(response.status))
-
-
-def candidate_confirmation_status(candidate, bars, macd, rsi_values):
-    """Confirme les trois bougies M5 du modèle et le parallélisme RSI/MACD."""
-    start = candidate.get("start_index")
-    if not isinstance(start, int) or start < 0:
-        return "INVALID"
-    strategy = candidate.get("strategy")
-    if strategy not in ("principale", "principale_zone", "parallele_extreme"):
-        return "INVALID"
-    if start + 3 > len(bars):
-        return "WAIT"
-    direction = candidate.get("direction")
-    model = bars[start:start + 3]
-    if not confirm_candle_pattern(model, direction):
-        return "INVALID"
-    if strategy in ("parallele_extreme", "principale_zone"):
-        try:
-            signal_rsi = float(candidate.get("rsi"))
-        except (TypeError, ValueError):
-            return "INVALID"
-        if strategy == "parallele_extreme":
-            if not ((direction == "BAISSIÈRE" and signal_rsi > 70) or
-                    (direction == "HAUSSIÈRE" and signal_rsi < 30)):
-                return "INVALID"
-        elif not 30 <= signal_rsi <= 70:
-            return "INVALID"
-    return "VALID" if normalized_macd_rsi_parallel(
-        macd[:start + 3], rsi_values[:start + 3], direction
-    ) else "INVALID"
-
-def candidate_result(candidate, bars, macd, rsi_values, _legacy_macd_signal=None):
-    """Évalue le résultat uniquement à la clôture de la troisième bougie après l'entrée."""
-    start = candidate.get("start_index")
-    if not isinstance(start, int) or start < 0:
-        return "INVALID", None
-    result_index = start + 3
-    if result_index >= len(bars):
-        return "WAIT", None
-    if candidate_confirmation_status(candidate, bars, macd, rsi_values) != "VALID":
-        return "INVALID", None
-
-    direction = candidate["direction"]
-    sign = 1 if direction == "HAUSSIÈRE" else -1
-    entry = float(candidate["entry_price"])
-    final_close = float(bars[result_index]["close"])
-    movement = sign * (final_close - entry)
-    if movement > 0:
-        return "GAGNÉE", final_close
-    if movement < 0:
-        return "PERDUE", final_close
-    return "NEUTRE", final_close
-
-
-def default_pair_state():
-    return {
-        "first_alert_active": False,
-        "last_cross_below_70": "",
-        "first_bull_alert_active": False,
-        "last_cross_above_30": "",
-        "last_parallel_bullish": "",
-        "last_parallel_bearish": "",
-    }
+            raise RuntimeError("ntfy HTTP " + str(response.status))
 
 
 def load_state():
     if not STATE_PATH.exists():
         return {}
     try:
-        loaded = json.loads(STATE_PATH.read_text(encoding="utf-8"))
-        if not isinstance(loaded, dict):
-            return {}
-        # Migration de l'ancien état EUR/USD, qui était stocké à la racine.
-        if "EURUSD" not in loaded and any(key in loaded for key in default_pair_state()):
-            return {"EURUSD": loaded}
-        return loaded
+        state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        return state if isinstance(state, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}
 
@@ -481,376 +142,53 @@ def save_state(state):
     STATE_PATH.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def prepare_closed_bars(raw):
-    """Valide les bougies clôturées avant tout calcul d'indicateur."""
-    if not isinstance(raw, list):
-        raise RuntimeError("réponse OHLC invalide (champ bars absent ou non-list)")
-
-    bars = []
-    seen_times = set()
-    for index, bar in enumerate(raw):
-        if not isinstance(bar, dict):
-            raise RuntimeError("bougie OHLC invalide à l'index " + str(index))
-        if bar.get("isOpen") is not False:
-            continue
-        if any(key not in bar for key in ("openTime", "open", "high", "low", "close")):
-            raise RuntimeError("bougie clôturée incomplète à l'index " + str(index))
-
-        open_time = bar["openTime"]
-        if not isinstance(open_time, str) or not open_time.strip():
-            raise RuntimeError("horodatage OHLC invalide à l'index " + str(index))
-        try:
-            parsed_time = datetime.fromisoformat(open_time.replace("Z", "+00:00"))
-        except ValueError:
-            raise RuntimeError("horodatage OHLC illisible à l'index " + str(index))
-        if parsed_time.tzinfo is None:
-            raise RuntimeError("horodatage OHLC sans fuseau horaire à l'index " + str(index))
-        timestamp = parsed_time.astimezone(timezone.utc).timestamp()
-        prices = {}
-        for field in ("open", "high", "low", "close"):
-            try:
-                prices[field] = float(bar[field])
-            except (TypeError, ValueError):
-                raise RuntimeError("prix OHLC non numérique (" + field + ") à l'index " + str(index))
-            if not math.isfinite(prices[field]) or prices[field] <= 0:
-                raise RuntimeError("prix OHLC invalide (" + field + ") à l'index " + str(index))
-        if prices["high"] < max(prices["open"], prices["close"], prices["low"]):
-            raise RuntimeError("plus haut OHLC incohérent à l'index " + str(index))
-        if prices["low"] > min(prices["open"], prices["close"], prices["high"]):
-            raise RuntimeError("plus bas OHLC incohérent à l'index " + str(index))
-        if timestamp in seen_times:
-            raise RuntimeError("horodatage OHLC dupliqué : " + str(open_time))
-        seen_times.add(timestamp)
-        bars.append((timestamp, {**bar, **prices}))
-
-    bars.sort(key=lambda item: item[0])
-    return [bar for _, bar in bars]
-
-
-def validate_recent_m5_continuity(bars, count=3):
-    """Refuse une séquence de confirmation dont les bougies M5 sont espacées ou manquantes."""
-    if not isinstance(count, int) or count < 2:
-        raise ValueError("count doit être un entier supérieur ou égal à 2")
-    if len(bars) < count:
-        raise RuntimeError("historique insuffisant pour vérifier la continuité M5")
-    stamps = []
-    for bar in bars[-count:]:
-        raw_time = bar.get("openTime")
-        if not isinstance(raw_time, str):
-            raise RuntimeError("horodatage M5 non ISO 8601 dans la séquence récente")
-        try:
-            parsed = datetime.fromisoformat(raw_time.replace("Z", "+00:00"))
-        except ValueError:
-            raise RuntimeError("horodatage M5 illisible dans la séquence récente")
-        if parsed.tzinfo is None:
-            raise RuntimeError("horodatage M5 sans fuseau horaire dans la séquence récente")
-        stamps.append(parsed.astimezone(timezone.utc).timestamp())
-    gaps = [round(stamps[i] - stamps[i - 1], 3) for i in range(1, len(stamps))]
-    if any(gap != 300 for gap in gaps):
-        recent_times = " ; ".join(
-            datetime.fromtimestamp(stamp, timezone.utc).isoformat()
-            for stamp in stamps
-        )
-        raise RuntimeError(
-            "bougies M5 manquantes ou intervalle différent de 5 minutes "
-            + "(écarts secondes : " + ", ".join(map(str, gaps))
-            + " ; horodatages UTC : " + recent_times + ")"
-        )
-    return stamps
-
-
-def validate_latest_bar_freshness(bars, now=None):
-    """Refuse les bougies M5 trop anciennes ou datées dans le futur."""
-    if not bars:
-        raise RuntimeError("aucune bougie clôturée disponible")
-    raw_time = bars[-1].get("openTime")
-    if not isinstance(raw_time, str):
-        raise RuntimeError("horodatage de la dernière bougie non ISO 8601")
-    try:
-        parsed_time = datetime.fromisoformat(raw_time.replace("Z", "+00:00"))
-    except ValueError:
-        raise RuntimeError("horodatage de la dernière bougie illisible")
-    if parsed_time.tzinfo is None:
-        raise RuntimeError("horodatage de la dernière bougie sans fuseau horaire")
-    # openTime désigne le début de la bougie : une M5 clôture cinq minutes plus tard.
-    closed_time = parsed_time.astimezone(timezone.utc) + timedelta(minutes=5)
-    current_time = now or datetime.now(timezone.utc)
-    if current_time.tzinfo is None:
-        raise ValueError("now doit inclure un fuseau horaire")
-    age_seconds = (current_time.astimezone(timezone.utc) - closed_time).total_seconds()
-    if age_seconds < -MAX_FUTURE_BAR_SECONDS:
-        raise RuntimeError("dernière bougie datée dans le futur")
-    if age_seconds > MAX_CLOSED_BAR_AGE_SECONDS:
-        raise RuntimeError(
-            "dernière bougie trop ancienne : " + str(int(age_seconds // 60))
-            + " min (limite " + str(MAX_CLOSED_BAR_AGE_SECONDS // 60) + " min)"
-        )
-    return age_seconds
-
-
-def active_prediction_conditions(conditions):
-    """La configuration principale et la règle complémentaire MACD parallèle/RSI extrême."""
-    bullish_extreme = bool(conditions.get("extreme_bullish"))
-    bearish_extreme = bool(conditions.get("extreme_bearish"))
-    return {
-        "bullish": bool(conditions.get("zone_bullish")) or bullish_extreme,
-        "bearish": bool(conditions.get("zone_bearish")) or bearish_extreme,
-        "bullish_extreme": bullish_extreme,
-        "bearish_extreme": bearish_extreme,
-    }
-
-
-def active_signal_rules(conditions):
-    """Retourne les déclencheurs RSI actifs ; les six zones sont indépendantes."""
-    rules = [
-        ("bullish_30_70", "HAUSSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
-        ("bearish_30_70", "BAISSIÈRE", "rsi_30_70", "STRATÉGIE PRINCIPALE RSI 30/70"),
-        ("extreme_bullish", "HAUSSIÈRE", "rsi_extreme", "STRATÉGIE PRINCIPALE RSI extrême sous 30"),
-        ("extreme_bearish", "BAISSIÈRE", "rsi_extreme", "STRATÉGIE PRINCIPALE RSI extrême au-dessus de 70"),
-        ("zone_bullish_30_50", "HAUSSIÈRE", "zone_30_50", "STRATÉGIE SECONDAIRE RSI 30–50 haussière"),
-        ("zone_bullish_50_70", "HAUSSIÈRE", "zone_50_70", "STRATÉGIE SECONDAIRE RSI 50–70 haussière"),
-        ("zone_bearish_50_70", "BAISSIÈRE", "zone_50_70", "STRATÉGIE SECONDAIRE RSI 50–70 baissière"),
-        ("zone_bearish_30_50", "BAISSIÈRE", "zone_30_50", "STRATÉGIE SECONDAIRE RSI 30–50 baissière"),
-    ]
-    return [rule for rule in rules if conditions.get(rule[0])]
-
-
-
-def macd_lines_parallel(main, signal, direction):
-    """Exige deux lignes MACD orientées ensemble, proches du parallélisme et à écart stable."""
-    sign = 1 if direction == "HAUSSIÈRE" else -1 if direction == "BAISSIÈRE" else 0
-    if not sign or len(main) < 3 or len(signal) < 3:
-        return False
-    try:
-        macd = [float(value) for value in main[-3:]]
-        signal_line = [float(value) for value in signal[-3:]]
-    except (TypeError, ValueError):
-        return False
-    if not all(math.isfinite(value) for value in macd + signal_line):
-        return False
-    macd_slopes = [macd[1]-macd[0], macd[2]-macd[1]]
-    signal_slopes = [signal_line[1]-signal_line[0], signal_line[2]-signal_line[1]]
-    for macd_slope, signal_slope in zip(macd_slopes, signal_slopes):
-        scale = max(abs(macd_slope), abs(signal_slope))
-        if scale <= 0 or sign*macd_slope <= 0 or sign*signal_slope <= 0:
-            return False
-        if abs(macd_slope-signal_slope) > 0.35*scale:
-            return False
-    signed_gaps = [a-b for a, b in zip(macd, signal_line)]
-    gaps = [abs(gap) for gap in signed_gaps]
-    if any(gap == 0 for gap in signed_gaps) or not all(
-        (gap > 0) == (signed_gaps[0] > 0) for gap in signed_gaps
-    ):
-        return False
-    return (
-        all(gap > 1e-12 for gap in gaps)
-        and abs(gaps[2]-gaps[1]) <= 0.25*max(gaps[1], gaps[2])
-        and gaps[2] <= gaps[1]*1.25
-    )
-
-
-def trend_pullback_signal(bars, higher_bull, higher_bear):
-    """Signal strict Trend Pullback : tendance M15/H1, repli EMA20, reprise RSI/MACD et modèle validé."""
-    if not isinstance(bars, list) or len(bars) < 120:
-        return None
-    try:
-        validate_recent_m5_continuity(bars, 5)
-    except (RuntimeError, ValueError, TypeError):
-        return None
-    if bool(higher_bull) == bool(higher_bear):
-        return None
-    direction = "HAUSSIÈRE" if higher_bull else "BAISSIÈRE"
-    sign = 1 if direction == "HAUSSIÈRE" else -1
-    closes = [float(bar["close"]) for bar in bars]
-    highs = [float(bar["high"]) for bar in bars]
-    lows = [float(bar["low"]) for bar in bars]
-    e20, e50, values_rsi = ema(closes, 20), ema(closes, 50), rsi(closes, 14)
-    fast, slow = ema(closes, 12), ema(closes, 26)
-    macd = [None if fast[i] is None or slow[i] is None else fast[i] - slow[i] for i in range(len(closes))]
-    valid_macd = [(i, value) for i, value in enumerate(macd) if value is not None]
-    signal_values = ema([value for _, value in valid_macd], 9)
-    macd_signal = [None] * len(macd)
-    for (index, _), value in zip(valid_macd, signal_values):
-        macd_signal[index] = value
-    i = len(bars) - 1
-    required = (e20[i], e20[i-1], e20[i-3], e50[i], values_rsi[i], values_rsi[i-1],
-                macd[i], macd[i-1], macd[i-2], macd_signal[i])
-    if any(value is None or not math.isfinite(value) for value in required):
-        return None
-    true_ranges = []
-    for index, bar in enumerate(bars):
-        high, low = highs[index], lows[index]
-        true_ranges.append(high-low if index == 0 else max(
-            high-low, abs(high-closes[index-1]), abs(low-closes[index-1])))
-    atr = sum(true_ranges[-14:]) / 14
-    if not math.isfinite(atr) or atr <= 0:
-        return None
-    atr_percentages = []
-    for end in range(13, len(true_ranges)):
-        atr_value = sum(true_ranges[end-13:end+1]) / 14
-        if closes[end] <= 0:
-            return None
-        atr_percentages.append(atr_value / closes[end])
-    sample = atr_percentages[-100:]
-    if len(sample) < 20:
-        return None
-    percentile = sum(value <= sample[-1] for value in sample) / len(sample)
-    if percentile < 0.10 or percentile > 0.90:
-        return None
-    if sign * (e20[i]-e50[i]) <= 0:
-        return None
-    pullback = any(
-        bar["low"] <= e20[i-4+j] + atr*0.25 if sign > 0
-        else bar["high"] >= e20[i-4+j] - atr*0.25
-        for j, bar in enumerate(bars[-5:-1])
-    )
-    if not pullback:
-        return None
-    reclaim = (
-        bars[i-1]["close"] <= e20[i-1] + atr*0.10 and bars[i]["close"] > e20[i]
-        if sign > 0 else
-        bars[i-1]["close"] >= e20[i-1] - atr*0.10 and bars[i]["close"] < e20[i]
-    )
-    if not reclaim:
-        return None
-    rsi_confirm = values_rsi[i-1] <= 50 < values_rsi[i] if sign > 0 else values_rsi[i-1] >= 50 > values_rsi[i]
-    if not rsi_confirm:
-        return None
-    macd_confirm = (
-        macd[i] > macd[i-1] > macd[i-2] and macd[i] > macd_signal[i]
-        if sign > 0 else
-        macd[i] < macd[i-1] < macd[i-2] and macd[i] < macd_signal[i]
-    )
-    if not macd_confirm:
-        return None
-    if not macd_lines_parallel(macd, macd_signal, direction):
-        return None
-    if not confirm_candle_pattern(bars[-3:], direction):
-        return None
-    return {
-        "direction": direction,
-        "rsi": values_rsi[i],
-        "atr": atr,
-        "atr_percentile": round(percentile*100, 1),
-        "bar_time": bars[i]["openTime"],
-        "entry": closes[i],
-        "model_bars": 3,
-    }
-
-
 def inspect_pair(symbol, label, state):
-    data = get_json(API_BASE.format(symbol=symbol))
-    if not isinstance(data, dict):
-        raise RuntimeError("réponse OHLC invalide (objet attendu)")
-    bars = prepare_closed_bars(data.get("bars"))
-    if len(bars) < 40:
-        raise RuntimeError("historique M5 insuffisant : " + str(len(bars)) + " bougies clôturées")
-    validate_latest_bar_freshness(bars)
-    # La continuité du modèle est vérifiée sur les trois dernières bougies M5 clôturées.
-    # Un trou plus ancien dans les données ne doit pas faire échouer tout le scan de la paire.
-
-    closes = [bar["close"] for bar in bars]
-    fast, slow = ema(closes, 12), ema(closes, 26)
-    macd = [None if fast[i] is None or slow[i] is None else fast[i] - slow[i] for i in range(len(closes))]
-    values_rsi = rsi(closes, 14)
-    i = len(bars) - 1
-    if any(value is None for value in (macd[i], macd[i - 1], values_rsi[i], values_rsi[i - 1], macd[i - 2], values_rsi[i - 2])):
-        raise RuntimeError("indicateurs indisponibles sur les dernières bougies")
-
-    bar_time = bars[i]["openTime"]
-    # Ligne signal MACD = EMA9 du MACD principal, comme le réglage MT5 (12,26,9).
-    valid_macd = [(index, value) for index, value in enumerate(macd) if value is not None]
-    signal_values = ema([value for _, value in valid_macd], 9)
-    macd_signal = [None] * len(macd)
-    for (index, _), signal_value in zip(valid_macd, signal_values):
-        macd_signal[index] = signal_value
-
-    current_rsi = format(values_rsi[i], ".2f")
-    higher_frames_agree_bull, higher_frames_agree_bear, higher_frame_error = higher_timeframe_agreement(symbol)
-    if higher_frame_error:
-        print(label + " : contexte M15/H1 indisponible ; aucun signal Trend Pullback ne sera créé.", file=sys.stderr)
-    state.setdefault("sent_signal_keys", [])
-    sent_keys = set(state["sent_signal_keys"])
-
-    # Les règles RSI/MACD secondaires doivent être exécutées par le moniteur,
-    # pas seulement calculées par detect_conditions() pour les tests.
-    conditions = detect_conditions(macd, values_rsi, macd_signal, bars)
-    for rule_key, rule_direction, _strategy_key, rule_label in active_signal_rules(conditions):
-        rule_signal_key = "|".join(("rsi_macd", rule_key, rule_direction, str(bar_time)))
-        if rule_signal_key in sent_keys:
-            continue
-        rule_message = (
-            label + " — " + rule_direction + "\\n"
-            + rule_label + "\\n"
-            + "RSI(14) : " + current_rsi + " · MACD parallèle confirmé\\n"
-            + "Modèle de bougies validé sur bougies M5 clôturées\\n"
-            + "Prévision : direction de la prochaine bougie M5 uniquement\\n"
-            + "Clôture de confirmation UTC : " + str(bar_time) + "\\n"
-            + "Surveillance technique uniquement. Aucun ordre envoyé."
-        )
-        send_ntfy(
-            label + " — " + rule_direction + " — " + rule_label,
-            rule_message,
-            tags="chart_with_upwards_trend,warning" if rule_direction == "HAUSSIÈRE" else "chart_with_downwards_trend,warning",
-        )
-        sent_keys.add(rule_signal_key)
-        print(label + " : signal RSI/MACD " + rule_key + " " + rule_direction + " envoyé.")
-
-    candidate = trend_pullback_signal(bars, higher_frames_agree_bull, higher_frames_agree_bear)
+    m5 = fetch_bars(symbol, "5m", 300, MAX_M5_AGE_SECONDS)
+    m15 = fetch_bars(symbol, "15m", 900, MAX_M15_AGE_SECONDS)
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    candidate, reason = analyze_pair(m5, m15, now_ms)
+    sent = set(state.get("sent_signal_keys", []))
+    current_rsi = rsi([bar["close"] for bar in m5], 14)[-1]
+    rsi_text = "—" if current_rsi is None else format(current_rsi, ".2f")
     if candidate:
-        direction = candidate["direction"]
-        signal_key = "|".join(("trend_pullback", direction, str(candidate["bar_time"])))
-        if signal_key not in sent_keys:
+        key = "|".join(("m5_m15_clean", candidate["direction"], str(candidate["confirmation_close_ms"])))
+        if key not in sent:
+            direction = candidate["direction"]
             message = (
-                label + " — " + direction + "\\n"
-                + "TREND PULLBACK · tendance M15/H1 alignée · repli EMA20 puis reprise\\n"
-                + "RSI(14) : " + format(candidate["rsi"], ".2f") + " · MACD confirmé\\n"
-                + "Modèle validé : " + str(candidate["model_bars"]) + " bougies M5 clôturées\\n"
-                + "Prévision : direction de la prochaine bougie M5 uniquement\\n"
-                + "Clôture de confirmation UTC : " + str(candidate["bar_time"]) + "\\n"
+                label + " — " + direction + "\n"
+                + "Trois bougies clôturées confirmées en M5 et M15.\n"
+                + "Clôture M5 bougie 2 = clôture M15 bougie 3, sans tolérance.\n"
+                + "RSI(14) : " + rsi_text + " · parallélisme RSI bleu / MACD rouge confirmé.\n"
+                + "Prévision : prochaine bougie M5 uniquement.\n"
+                + "Confirmation UTC : " + candidate["bar_time"] + "\n"
                 + "Surveillance technique uniquement. Aucun ordre envoyé."
             )
-            send_ntfy(label + " — " + direction + " — Trend Pullback", message,
-                      tags="chart_with_upwards_trend,warning" if direction == "HAUSSIÈRE" else "chart_with_downwards_trend,warning")
-            sent_keys.add(signal_key)
-            print(label + " : prédiction " + direction + " envoyée pour une seule bougie M5 suivante.")
+            tags = "chart_with_upwards_trend,warning" if direction == "HAUSSIÈRE" else "chart_with_downwards_trend,warning"
+            send_ntfy(label + " — " + direction + " — M5/M15", message, tags)
+            sent.add(key)
+            print(label + " : signal " + direction + " notifié.")
     else:
-        print(label + " : aucun signal Trend Pullback suffisamment confirmé.")
-    state["sent_signal_keys"] = sorted(sent_keys)[-200:]
-    print("Contrôle terminé : " + label + " M5, source BiQuote, bougie clôturée " + bar_time
-          + " UTC, RSI(14) " + current_rsi + ".")
+        print(label + " : aucun signal — " + (reason or "conditions non réunies"))
+    state["sent_signal_keys"] = sorted(sent)[-200:]
+    print("Contrôle terminé : " + label + " · M5/M15 · " + m5[-1]["openTime"] + " UTC.")
 
 
 def main():
     if is_forex_weekend():
-        print('Marché Forex fermé (week-end, heure de New York) : surveillance suspendue, aucune requête OHLC ni notification.')
+        print("Marché Forex fermé (week-end, heure de New York) : surveillance suspendue, aucune requête OHLC ni notification.")
         return
-    all_states = load_state()
+    state = load_state()
     errors = []
-    unavailable = []
     for symbol, label in SYMBOLS.items():
-        pair_state = all_states.setdefault(symbol, default_pair_state())
+        pair_state = state.setdefault(symbol, {})
         try:
             inspect_pair(symbol, label, pair_state)
         except (urllib.error.URLError, TimeoutError, RuntimeError, ValueError, KeyError, TypeError) as exc:
-            message = label + " : " + str(exc)
-            if "dernière bougie trop ancienne" in str(exc):
-                unavailable.append(message)
-                print("INDISPONIBLE " + message + " ; instrument ignoré, aucun signal généré.", file=sys.stderr)
-            else:
-                errors.append(message)
-                print("ERREUR " + message, file=sys.stderr)
+            errors.append(label + " : " + str(exc))
+            print("INDISPONIBLE " + errors[-1] + " ; aucun signal généré.", file=sys.stderr)
         finally:
-            all_states[symbol] = pair_state
-            save_state(all_states)
-
-    print(
-        "Surveillance terminée : " + str(len(SYMBOLS) - len(unavailable) - len(errors))
-        + "/" + str(len(SYMBOLS)) + " instruments exploitables ; "
-        + str(len(unavailable)) + " indisponible(s), " + str(len(errors)) + " erreur(s)."
-    )
-    if unavailable:
-        print("AVERTISSEMENT — données périmées : " + " | ".join(unavailable), file=sys.stderr)
+            save_state(state)
+    print("Surveillance terminée : " + str(len(SYMBOLS) - len(errors)) + "/7 paires exploitables.")
     if errors:
         sys.exit(1)
 

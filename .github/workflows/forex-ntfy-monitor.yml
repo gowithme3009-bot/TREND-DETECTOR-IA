@@ -1,15 +1,14 @@
-name: Surveillance Forex 7 paires M5 — ntfy
+name: Surveillance Forex 7 paires M5/M15 — ntfy
 
 on:
   push:
     branches: [main]
     paths:
       - "scripts/forex_alerts.py"
-      - "tests/**"
+      - "scripts/clean_forex_engine.py"
+      - "tests/test_clean_forex_engine.py"
       - ".github/workflows/forex-ntfy-monitor.yml"
   schedule:
-    # UTC : dimanche-vendredi couvre aussi la réouverture du Forex dimanche à 17 h New York.
-    # Le script suspend les contrôles pendant la fermeture hebdomadaire ; aucun scan OHLC le samedi.
     - cron: "2-59/5 * * * 0-5"
   workflow_dispatch:
     inputs:
@@ -29,22 +28,17 @@ concurrency:
 jobs:
   monitor:
     runs-on: ubuntu-latest
-    # Sept paires Forex surveillées peuvent prendre plusieurs minutes si l'API ralentit.
     timeout-minutes: 8
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
         with:
           ref: main
-
-      - name: Vérifier les contrats frontend et les règles MACD + RSI
+      - name: Tester les moteurs avant surveillance
         run: |
           set -euo pipefail
-          node --check app.js
-          node tests/test_frontend_contract.js
-          node tests/test_strategy_candles.js
-          python3 -m unittest discover -s tests -v
-
+          python3 -m py_compile scripts/clean_forex_engine.py scripts/forex_alerts.py
+          python3 -m unittest tests.test_clean_forex_engine -v
       - name: Vérifier la livraison ntfy sur demande
         if: github.event_name == 'workflow_dispatch' && inputs.test_notification
         run: |
@@ -54,17 +48,14 @@ jobs:
           stamp = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
           send_ntfy(
               "TEST — Trend Detector IA",
-              "Notification de test ntfy reçue avec succès.\n"
-              "Heure : " + stamp + "\n"
-              "Surveillance technique uniquement. Aucun ordre envoyé.",
-              tags="white_check_mark,warning",
+              "Notification de test ntfy reçue avec succès.\nHeure : " + stamp
+              + "\nSurveillance technique uniquement. Aucun ordre envoyé.",
+              "white_check_mark,warning",
           )
           print("Notification de test acceptée par ntfy.")
           PY
-
-      - name: Lancer la surveillance des 7 paires Forex M5
+      - name: Lancer la surveillance M5/M15 des sept paires
         run: python3 scripts/forex_alerts.py
-
       - name: Signaler un échec de surveillance via ntfy
         if: failure()
         continue-on-error: true
@@ -75,13 +66,11 @@ jobs:
           stamp = datetime.now(timezone.utc).strftime("%d/%m/%Y %H:%M UTC")
           send_ntfy(
               "ALERTE — Surveillance Forex en échec",
-              "Le contrôle automatique des 7 paires Forex M5 a rencontré une erreur.\n"
-              "Consulte les journaux GitHub Actions.\n"
-              "Heure : " + stamp,
-              tags="warning,rotating_light",
+              "Le contrôle M5/M15 des sept paires a rencontré une erreur.\n"
+              + "Consulte les journaux GitHub Actions.\nHeure : " + stamp,
+              "warning,rotating_light",
           )
           PY
-
       - name: Enregistrer l'état anti-doublon
         if: always()
         run: |
@@ -96,6 +85,4 @@ jobs:
             else
               echo "Aucun changement d'état à enregistrer."
             fi
-          else
-            echo "Aucun état à enregistrer."
           fi
