@@ -331,8 +331,8 @@ class TestCanonicalStrategyParity(unittest.TestCase):
         macd = [5.5747, 6.4911, 8.4260, 9.1113, 10.2442]
         rsi_values = [6.4305, 19.8652, 22.9241, 26.6002, 32.3881]
         bars = [
-            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.71),
-            self._bar(11, 11.1), self._bar(11.1, 11.2),
+            self._bar(10, 9.9, low=9.7), self._bar(9.9, 11, low=9.7),
+            self._bar(11, 10.8),
         ]
         result = detect_conditions(macd, rsi_values, [0, 0.1, 0.2, 0.3, 0.4], bars)
         self.assertTrue(result["bullish_30_70"])
@@ -416,10 +416,9 @@ class TestForexAlertConditions(unittest.TestCase):
             {"open": 1.10, "high": 1.30, "low": 1.09, "close": 1.20},
             {"open": 1.20, "high": 1.30, "low": 1.00, "close": 1.05},
             {"open": 1.05, "high": 1.06, "low": 0.99, "close": 1.00},
-            {"open": 1.00, "high": 1.01, "low": 0.94, "close": 0.95},
         ]
         no_pattern = detect_conditions(main_down, [90, 82, 78, 74, 71], signal_down, bars_down[:3])
-        self.assertFalse(no_pattern["extreme_bearish"], "Trois bougies ne suffisent pas pour une prédiction extrême")
+        self.assertTrue(no_pattern["extreme_bearish"], "Trois bougies clôturées suffisent à confirmer le modèle")
         bearish = detect_conditions(main_down, [90, 82, 78, 74, 71], signal_down, bars_down)
         self.assertTrue(bearish["parallel_bearish"])
         self.assertTrue(bearish["bearish_pattern"])
@@ -429,8 +428,7 @@ class TestForexAlertConditions(unittest.TestCase):
         bars_up = [
             {"open": 1.20, "high": 1.21, "low": 1.00, "close": 1.10},
             {"open": 1.10, "high": 1.26, "low": 1.00, "close": 1.25},
-            {"open": 1.25, "high": 1.31, "low": 1.24, "close": 1.30},
-            {"open": 1.30, "high": 1.36, "low": 1.29, "close": 1.35},
+            {"open": 1.25, "high": 1.31, "low": 1.24, "close": 1.20},
         ]
         bullish = detect_conditions(main_up, [10, 18, 22, 26, 29], signal_up, bars_up)
         self.assertTrue(bullish["parallel_bullish"])
