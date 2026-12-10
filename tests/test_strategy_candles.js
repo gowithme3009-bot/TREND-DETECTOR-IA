@@ -16,8 +16,8 @@ const confirmCandlePattern=vm.runInNewContext(
 );
 
 const bar=(open,close,low,high,time)=>({open,close,low:low??Math.min(open,close)-.2,high:high??Math.max(open,close)+.2,...(time?{time}:{})});
-const bullish=[bar(10,9.9,8,12),bar(9.9,11,7,13),bar(11,10.8,1,20)];
-const bearish=[bar(10,10.1,7,13),bar(10.1,9,8,12),bar(9,9.2,1,20)];
+const bullish=[bar(10,9.9,8,12),bar(9.9,11,7,13),bar(11,11.2,1,20)];
+const bearish=[bar(10,10.1,7,13),bar(10.1,9,8,12),bar(9,8.8,1,20)];
 assert.equal(confirmCandlePattern(bullish,'HAUSSIÈRE'),true,'Modèle haussier accepté même avec des mèches très différentes');
 assert.equal(confirmCandlePattern(bearish,'BAISSIÈRE'),true,'Modèle baissier inverse accepté en ignorant les mèches');
 assert.equal(confirmCandlePattern(bullish.slice(0,2),'HAUSSIÈRE'),false,'Deux bougies ne suffisent pas');
@@ -49,7 +49,7 @@ const rsiMacdStrategySignal=vm.runInNewContext(
 );
 const history=(n,step,start)=>Array.from({length:n},(_,i)=>({open:1.1,close:1.1001,time:new Date(start+i*step).toISOString()}));
 const m5=history(27,300000,Date.UTC(2026,0,1,19,45)).concat(timed);
-const m15Timed=bullish.map((x,i)=>({...x,time:new Date(Date.UTC(2026,0,1,21,30+i*15)).toISOString()}));
+const m15Timed=bullish.map((x,i)=>({...x,time:new Date(Date.UTC(2025,11,31,23,25+i*15)).toISOString()}));
 const m15History=history(57,900000,Date.UTC(2025,11,31,7,0)).concat(m15Timed);
 assert.equal(rsiMacdStrategySignal(m5,m15History).direction,'HAUSSIÈRE','Le signal haussier est accepté si les deux unités et le parallélisme sont confirmés');
 const m5Mismatch=history(27,300000,Date.UTC(2026,0,1,19,45)).concat(bullish.map((x,i)=>({...x,time:new Date(Date.UTC(2026,0,1,21,55+i*5)).toISOString()})));
