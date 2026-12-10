@@ -1,5 +1,4 @@
 name: Tests du laboratoire Forex
-
 on:
   pull_request:
     branches: [main]
@@ -7,17 +6,16 @@ on:
     branches: [main]
     paths:
       - "app.js"
-      - "scripts/**"
-      - "tests/**"
-      - ".github/workflows/**"
-
+      - "engine.js"
+      - "laboratoire.html"
+      - "laboratoire-clean.css"
+      - "tests/test_engine_rebuild.js"
+      - ".github/workflows/forex-ci.yml"
 permissions:
   contents: read
-
 concurrency:
   group: forex-ci-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -25,12 +23,9 @@ jobs:
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
-      - name: Vérifier JavaScript et les sept paires
+      - name: Vérifier le nouveau moteur
         run: |
           set -euo pipefail
           node --check app.js
-          node --check scripts/source_latency_check.js
-          node tests/test_frontend_contract.js
-          node tests/test_strategy_candles.js
-      - name: Tester toutes les règles Python
-        run: python3 -m unittest discover -s tests -v
+          node --check engine.js
+          node --test tests/test_engine_rebuild.js
