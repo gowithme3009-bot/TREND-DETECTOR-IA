@@ -110,3 +110,5 @@ assert.match(app,/const strategySignals=\[strategySignal,signal\]/,'Le moniteur 
 assert.match(app,/item\.strategy===strategy&&item\.status==='EN COURS'/,'Une prédiction active ne doit bloquer que sa propre stratégie sur la paire');
 assert.match(app,/String\(item\.strategy\|\|''\)\.trim\(\)/,'L’identité historique doit distinguer les stratégies sur la même paire et la même bougie');
 assert.match(app,/const active=activeAll\.sort/,'Toutes les prédictions actives indépendantes doivent rester visibles');
+
+assert.match(app,/Scan M5 en cours · prochain cycle en attente de fin d’analyse/,'Le compte à rebours ne doit plus rester bloqué visuellement à 00:00 pendant un scan en cours');
