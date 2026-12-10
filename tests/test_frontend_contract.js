@@ -21,7 +21,9 @@ assert.match(app,/trendPullbackSignal\(b,m15Result/,'Le radar de scan doit utili
 assert.match(app,/item\.strategy!=='trend_pullback'/,'Les anciennes prédictions en cours ne doivent pas être évaluées par le nouveau moteur');
 assert.match(app,/const resultIndex=start\+1/,'Une prédiction est évaluée après une seule bougie M5');
 assert.match(app,/sign\*\(finalBar\.close-finalBar\.open\)/,'Le résultat dépend de la couleur de la bougie suivante, pas de plusieurs bougies');
-assert.match(app,/x\.strategy==='trend_pullback'/,'Seules les prédictions Trend Pullback actives sont présentées');
+assert.match(app,/\['trend_pullback','principale','principale_zone'\]\.includes\(x\.strategy\)/,'Les prédictions actives des trois stratégies doivent être présentées');
+assert.match(app,/function strategyLabel\(key\)[\s\S]*?key==='principale'[\s\S]*?key==='principale_zone'/,'Les deux stratégies RSI/MACD doivent avoir des libellés distincts');
+assert.match(app,/const strategies=\[\['principale','STRATÉGIE PRINCIPALE'\],\['principale_zone','STRATÉGIE SECONDAIRE'\],\['trend_pullback','TREND PULLBACK'\]\]/,'Les résultats doivent être évalués séparément pour les trois stratégies');
 assert.match(app,/function prepareClosedOHLCBars\(/,'Le validateur OHLC strict doit être conservé');
 assert.match(app,/fetchMonitorTimeframe\(symbol,'5m',300000,500\)/,'Le moniteur doit analyser les sept paires en M5');
 
