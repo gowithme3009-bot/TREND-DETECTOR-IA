@@ -209,13 +209,15 @@ def main():
             cut=max(1,min(len(trades)-1,int(len(trades)*args.split))) if len(trades)>1 else len(trades)
             ins,out=trades[:cut],trades[cut:]
             per_pair[pair]={"status":"OK","in_sample_trades":len(ins),"out_of_sample_trades":len(out),
+                "in_sample":[{"cost_pips":c,**metrics(ins,c)} for c in costs],
                 "out_of_sample":[{"cost_pips":c,**metrics(out,c)} for c in costs]}
             pooled["in_sample"].extend(ins); pooled["out_of_sample"].extend(out)
         report["pairs"][str(rr)+"R"]=per_pair
         report.setdefault("pooled",{})[str(rr)+"R"]={
             "in_sample_trades":len(pooled["in_sample"]),"out_of_sample_trades":len(pooled["out_of_sample"]),
+            "in_sample":[{"cost_pips":c,**metrics(pooled["in_sample"],c)} for c in costs],
             "out_of_sample":[{"cost_pips":c,**metrics(pooled["out_of_sample"],c)} for c in costs],
-            "note":"Pooled cost conversion uses 0.0001 as a common price-unit proxy; use pair-level metrics for pip-accurate interpretation."}
+            "note":"Pooled costs use each trade instrument's correct pip size."}
     Path(args.output).write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
     print(json.dumps({"strategy":report["strategy"],"pooled":report["pooled"]},ensure_ascii=False,indent=2))
 
