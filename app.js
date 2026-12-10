@@ -557,7 +557,7 @@ function confirmCandlePattern(bars,direction,stepMs=300000){
 }
 function findM15PatternEndingAt(m15,targetClose){
  if(!Array.isArray(m15)||!Number.isFinite(targetClose))return null;
- const index=m15.findIndex(bar=>parseOHLCOpenTime(bar.time)!==null&&parseOHLCOpenTime(bar.time)+900000===targetClose);
+ const index=m15.findIndex(bar=>{const open=parseOHLCOpenTime(bar.time);return open!==null&&Math.floor((open+900000)/1000)===Math.floor(targetClose/1000);});
  if(index<2)return null;
  return m15.slice(index-2,index+1);
 }
@@ -567,8 +567,9 @@ function rsiMacdStrategySignal(m5,m15){
  const m5Pattern=m5.slice(-3);
  const closes=m5.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=m5.length-1;
  if(!Number.isFinite(r[i])||mac.main.slice(-20).some(v=>!Number.isFinite(v)))return {...none,reason:'Indicateurs M5 incomplets'};
- const m5Candle2Close=parseOHLCOpenTime(m5Pattern[1].time)+300000;
- if(!Number.isFinite(m5Candle2Close))return {...none,reason:'Horodatage M5 invalide · synchronisation refusée'};
+ const m5Candle2Open=parseOHLCOpenTime(m5Pattern[1].time);
+ if(m5Candle2Open===null)return {...none,reason:'Horodatage M5 invalide · synchronisation refusée'};
+ const m5Candle2Close=m5Candle2Open+300000;
  // La bougie 3 M15 doit clôturer à la clôture de la bougie 2 M5.
  // Le modèle M15 est donc recherché à cette échéance, pas dans les trois dernières bougies M15 par défaut.
  const m15Pattern=findM15PatternEndingAt(m15,m5Candle2Close);
@@ -581,7 +582,7 @@ function rsiMacdStrategySignal(m5,m15){
  if(bullish===bearish)return {...none,reason:'Modèle de trois bougies non confirmé dans le même sens sur M5 et M15'};
  const direction=bullish?'HAUSSIÈRE':'BAISSIÈRE';
  const m15Candle3Close=parseOHLCOpenTime(m15Pattern[2].time)+900000;
- if(m5Candle2Close!==m15Candle3Close)return {...none,reason:'Synchronisation refusée · les clôtures M5 bougie 2 et M15 bougie 3 diffèrent'};
+ if(Math.floor(m5Candle2Close/1000)!==Math.floor(m15Candle3Close/1000))return {...none,reason:'Synchronisation refusée · les clôtures M5 bougie 2 et M15 bougie 3 diffèrent'};
  if(!normalizedMacdRsiParallel(mac.main,r,direction))return {...none,reason:'Parallélisme RSI/MACD non confirmé'};
  return {direction,strategy:'m5_m15_synchronise',label:'MODÈLE UNIQUE · M5 + M15 synchronisés · RSI/MACD parallèles',reason:'Trois bougies confirmées sur M5 et M15 · clôture M5 bougie 2 = clôture M15 bougie 3 · parallélisme RSI/MACD confirmé',rsi:r[i],barTime:m5Pattern[2].time,entry:m5Pattern[2].close,modelBars:3,m15BarTime:m15Pattern[2].time,synchronizedClose:new Date(m5Candle2Close).toISOString(),macdMain:mac.main.slice(-20)};
 }
