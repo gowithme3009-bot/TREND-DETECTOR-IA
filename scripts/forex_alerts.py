@@ -161,8 +161,8 @@ def rsi(values, period=14):
     return out
 
 
-def normalized_macd_rsi_parallel(macd_values, rsi_values, direction, require_visible_gap=True):
-    """Compare les deux courbes normalisées : même sens, parallélisme et écart stable."""
+def normalized_macd_rsi_parallel(macd_values, rsi_values, direction, require_visible_gap=None):
+    """Compare les deux courbes normalisées sur 20 valeurs, sans contrainte d'écart vertical."""
     pairs = []
     for macd_value, rsi_value in zip(macd_values, rsi_values):
         try:
@@ -172,8 +172,7 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction, require_vis
         if math.isfinite(macd_value) and math.isfinite(rsi_value):
             pairs.append((macd_value, rsi_value))
     pairs = pairs[-20:]
-    minimum_pairs = 5 if require_visible_gap else 3
-    if len(pairs) < minimum_pairs or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
+    if len(pairs) < 5 or direction not in ("HAUSSIÈRE", "BAISSIÈRE"):
         return False
     macd = [item[0] for item in pairs]
     rsi_series = [item[1] for item in pairs]
@@ -185,23 +184,14 @@ def normalized_macd_rsi_parallel(macd_values, rsi_values, direction, require_vis
         return False
     macd_norm = [(value - macd_mean) / macd_std for value in macd]
     rsi_norm = [(value - rsi_mean) / rsi_std for value in rsi_series]
-    gaps = [m - r for m, r in zip(macd_norm, rsi_norm)]
-    last_gaps = gaps[-3:]
-    same_side = all(gap != 0 and (gap > 0) == (last_gaps[0] > 0) for gap in last_gaps)
-    visible_gap = all(abs(gap) >= 0.08 for gap in last_gaps)
-    gap_stable = all(
-        abs(last_gaps[index] - last_gaps[index - 1]) <= 0.08
-        for index in (1, 2)
-    )
     macd_slopes = [macd_norm[-2] - macd_norm[-3], macd_norm[-1] - macd_norm[-2]]
     rsi_slopes = [rsi_norm[-2] - rsi_norm[-3], rsi_norm[-1] - rsi_norm[-2]]
     sign = 1 if direction == "HAUSSIÈRE" else -1
-    parallel = all(
+    return all(
         sign * macd_slope > 0 and sign * rsi_slope > 0
         and abs(macd_slope - rsi_slope) <= 0.35 * max(abs(macd_slope), abs(rsi_slope))
         for macd_slope, rsi_slope in zip(macd_slopes, rsi_slopes)
     )
-    return parallel and (not require_visible_gap or (same_side and visible_gap and gap_stable))
 
 def confirm_candle_pattern(bars, direction):
     """Confirme le modèle M5 sur exactement les trois dernières bougies clôturées."""
