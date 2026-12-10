@@ -47,5 +47,13 @@ test("strong parallel slopes are required in the signal direction",()=>{
  const shallow=Array.from({length:20},(_,i)=>i*0.001);
  assert.equal(normalizedParallel(rising,rising,"HAUSSIÈRE"),true);
  assert.equal(normalizedParallel(falling,falling,"BAISSIÈRE"),true);
+ assert.equal(normalizedParallel(rising,falling,"HAUSSIÈRE"),false);
  assert.equal(normalizedParallel(shallow,shallow,"HAUSSIÈRE"),false);
+});
+test("MACD strength is measured in pips per candle, RSI in points per candle",()=>{
+ const macdTrend=Array.from({length:20},(_,i)=>i*0.00001);
+ const rsiTrend=Array.from({length:20},(_,i)=>i*0.1);
+ const tooShallowMacd=Array.from({length:20},(_,i)=>i*0.000001);
+ assert.equal(normalizedParallel(macdTrend,rsiTrend,"HAUSSIÈRE",10000),true);
+ assert.equal(normalizedParallel(tooShallowMacd,rsiTrend,"HAUSSIÈRE",10000),false);
 });
