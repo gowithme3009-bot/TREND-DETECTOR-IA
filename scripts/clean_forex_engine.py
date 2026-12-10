@@ -128,6 +128,8 @@ def normalized_parallel(macd_values, rsi_values, direction):
 def analyze_pair(m5_bars, m15_bars, now_ms=None):
     """Retourne un signal seulement si les corps, l'alignement, la synchro et les indicateurs passent."""
     now_ms = now_ms if now_ms is not None else int(datetime.now(timezone.utc).timestamp() * 1000)
+    if not isinstance(m15_bars, list):
+        return None, "Historique M15 indisponible"
     m5 = _last_three(m5_bars, M5_SECONDS)
     if m5 is None:
         return None, "Trois bougies M5 clôturées et consécutives requises"
