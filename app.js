@@ -235,11 +235,11 @@ async function analyze(manual=false){
     if(h1Result.status==='fulfilled'){try{h1=timeframeBias(h1Result.value);}catch(e){higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+e.message;}}else higherFrameError+=(higherFrameError?' · ':'')+'H1 : '+h1Result.reason.message;
     const higherBull=!higherFrameError&&m15.direction==='HAUSSIÈRE'&&h1.direction==='HAUSSIÈRE';
     const higherBear=!higherFrameError&&m15.direction==='BAISSIÈRE'&&h1.direction==='BAISSIÈRE';
-    const derivCheck=null,derivCheckError='';const x=calc(b),i=b.length-1,last=b[i],signal=trendPullbackSignal(b,m15Result.status==='fulfilled'?m15Result.value:[],h1Result.status==='fulfilled'?h1Result.value:[]);
-    const s=signal.direction==='HAUSSIÈRE'?1:signal.direction==='BAISSIÈRE'?-1:0;
-    const labels=signal.direction?['TREND PULLBACK · repli EMA20 puis reprise · RSI/MACD confirmés · modèle '+signal.modelBars+' bougies · une seule bougie suivante']:[];
+    const derivCheck=null,derivCheckError='';const x=calc(b),i=b.length-1,last=b[i],signal=trendPullbackSignal(b,m15Result.status==='fulfilled'?m15Result.value:[],h1Result.status==='fulfilled'?h1Result.value:[]);const strategySignal=rsiMacdStrategySignal(b,m15,h1,higherFrameError),activeSignal=strategySignal.direction?strategySignal:signal;
+    const s=activeSignal.direction==='HAUSSIÈRE'?1:activeSignal.direction==='BAISSIÈRE'?-1:0;
+    const labels=activeSignal.direction?[activeSignal.label||'TREND PULLBACK · repli EMA20 puis reprise · RSI/MACD confirmés · modèle '+activeSignal.modelBars+' bougies · une seule bougie suivante']:[];
     const rules={},quality=null,conflict=false;
-    return {pair,b,x,i,last,rules,s,labels,filterNote:signal.reason,m15,h1,higherFrameError,quality,conflict,signal,derivCheck,derivCheckError,error:null};
+    return {pair,b,x,i,last,rules,s,labels,filterNote:activeSignal.reason,m15,h1,higherFrameError,quality,conflict,signal:activeSignal,derivCheck,derivCheckError,error:null};
    }catch(e){return {pair,error:e.message};}
    finally{completedPairs++;updateScanProgress(completedPairs,total);$('status').textContent='Analyse des '+total+' paires Forex · '+completedPairs+'/'+total+' terminée(s)…';}
   }));
@@ -423,37 +423,11 @@ function evaluateDetectionHistory(pair,bars,macd,signal,rsiValues){
  let changed=false;
  const keep=[];
  for(const item of detectionHistory){
-  if(item.pair!==pair||item.status!=='EN COURS'||item.strategy!=='trend_pullback'){keep.push(item);continue;}
+  if(item.pair!==pair||item.status!=='EN COURS'){keep.push(item);continue;}
   const start=bars.findIndex(bar=>new Date(bar.time).getTime()===new Date(item.candleTime).getTime());
   if(start<0){const latest=bars.length?new Date(bars[bars.length-1].time).getTime():NaN,signalTime=new Date(item.candleTime).getTime();if(Number.isFinite(latest)&&Number.isFinite(signalTime)&&latest>signalTime+300000){item.status='ANNULÉE';item.resultReason='Bougie suivante absente des données';item.closedAt=bars[bars.length-1].time;changed=true;}keep.push(item);continue;}
-  const legacyZone=item.strategy==='principale_zone';
-  // Une prédiction Trend Pullback est évaluée uniquement à la clôture de la bougie M5 suivante.
-  const resultIndex=start+1;
-  if(resultIndex>=bars.length){keep.push(item);continue;}
-  const signalStamp=new Date(bars[start].time).getTime(),resultStamp=new Date(bars[resultIndex].time).getTime();
-  if(!Number.isFinite(signalStamp)||resultStamp-signalStamp!==300000){item.status='ANNULÉE';item.resultReason='Lacune dans la séquence M5 · résultat non calculable';item.closedAt=bars[resultIndex].time;changed=true;keep.push(item);continue;}
-  const sign=item.direction==='HAUSSIÈRE'?1:-1;
-  if(legacyZone){
-   if(start<1){changed=true;continue;}
-   const previous=bars[start-1],first=bars[start],second=bars[start+1];
-   const pb=previous.close-previous.open,fb=first.close-first.open,sb=second.close-second.open;
-   const candles=item.direction==='HAUSSIÈRE'?pb<0&&fb>Math.abs(pb)&&sb>0:pb>0&&fb<0&&Math.abs(fb)>pb&&sb<0;
-   const aligned=normalizedMacdRsiParallel(macd.slice(0,start+2),rsiValues.slice(0,start+2),item.direction);
-   if(!(candles&&Number(item.rsi)>=30&&Number(item.rsi)<=70&&aligned)){changed=true;continue;}
-  }else if(item.strategy==='principale'){
-   const previous=bars[start],first=bars[start+1],second=bars[start+2];
-   const tolerance=Math.max(Math.abs(previous.close)*1e-8,1e-10);
-   const extremes=item.direction==='HAUSSIÈRE'
-    ?Math.abs(first.low-previous.low)<=tolerance&&first.high>previous.high
-    :Math.abs(first.high-previous.high)<=tolerance&&first.low<previous.low;
-   const bodies=sign*(first.close-first.open)>0&&sign*(second.close-second.open)>0;
-   const m1=macd[start+1],m2=macd[start+2],s1=signal[start+1],s2=signal[start+2];
-   const ms=m2-m1,ss=s2-s1,previousGap=m1-s1,currentGap=m2-s2;
-   const parallel=sign*ms>0&&sign*ss>0&&Math.abs(ms-ss)<=.25*Math.max(Math.abs(ms),Math.abs(ss))
-    &&previousGap!==0&&currentGap!==0&&previousGap*currentGap>0&&Math.abs(currentGap)>=Math.abs(previousGap);
-   if(!extremes||!bodies||!parallel){changed=true;continue;}
-  }
-  const finalBar=bars[resultIndex],movement=sign*(finalBar.close-finalBar.open);
+  // Toutes les stratégies sont évaluées sur l'unique bougie M5 suivante.
+   const finalBar=bars[resultIndex],movement=sign*(finalBar.close-finalBar.open);
   item.status=movement>0?'GAGNÉE':movement<0?'PERDUE':'NEUTRE';
   item.closedAt=finalBar.time;item.finalClose=finalBar.close;item.resultCandle=1;
   item.resultCandleDirection=finalBar.close>finalBar.open?'HAUSSIÈRE':finalBar.close<finalBar.open?'BAISSIÈRE':'DOJI';
@@ -669,6 +643,19 @@ function monitorConditions(macdMain,macdSignal,r,bars=[]){
  return result;
 }
 
+function rsiMacdStrategySignal(bars,m15,h1,higherFrameError=''){
+ const none={direction:'',strategy:'',reason:'Aucune stratégie RSI/MACD confirmée'};
+ if(!Array.isArray(bars)||bars.length<30)return {...none,reason:'Historique M5 insuffisant'};
+ const closes=bars.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=bars.length-1;
+ if([r[i],r[i-1],...mac.main.slice(-20)].some(v=>!Number.isFinite(v)))return {...none,reason:'Indicateurs RSI/MACD M5 incomplets'};
+ const conditions=monitorConditions(mac.main,mac.signal,r,bars.slice(-5));
+ const mainDirection=conditions.bullish_30_70?'HAUSSIÈRE':conditions.bearish_30_70?'BAISSIÈRE':'';
+ if(mainDirection&&!higherFrameError&&m15?.direction===mainDirection&&h1?.direction===mainDirection)return {direction:mainDirection,strategy:'principale',label:'PRINCIPALE · RSI croise 30/70 · RSI/MACD parallèles',reason:'Stratégie principale confirmée · M15/H1 alignés',rsi:r[i],barTime:bars[i].time,entry:bars[i].close,modelBars:confirmCandlePattern(bars.slice(-4),mainDirection)?4:5,timeframes:{m15:m15.direction,h1:h1.direction}};
+ const secondaryDirection=conditions.zone_bullish_30_50||conditions.zone_bullish_50_70?'HAUSSIÈRE':conditions.zone_bearish_50_70||conditions.zone_bearish_30_50?'BAISSIÈRE':'';
+ if(secondaryDirection)return {direction:secondaryDirection,strategy:'principale_zone',label:'SECONDAIRE · RSI entre 30 et 70 · RSI/MACD parallèles',reason:'Stratégie secondaire confirmée · zone RSI 30–70',rsi:r[i],barTime:bars[i].time,entry:bars[i].close,modelBars:confirmCandlePattern(bars.slice(-4),secondaryDirection)?4:5,timeframes:{m15:m15?.direction||'indisponible',h1:h1?.direction||'indisponible'}};
+ return {...none,reason:mainDirection?'Signal principal détecté mais filtre M15/H1 non aligné':'RSI/MACD, parallélisme ou modèle de bougies non confirmés'};
+}
+
 function atrVolatilityScore(bars,period=14,lookback=100){
  if(!Array.isArray(bars)||bars.length<period+20)return {score:5,percentile:null};
  const tr=[];let previous=null;
@@ -746,15 +733,15 @@ async function monitorOnePair(label,symbol){
  if(!Number.isFinite(stamp)||closeStamp-Date.now()>120*1000||age>900)throw new Error('dernière bougie clôturée trop ancienne ou date invalide');
  const closes=bars.map(x=>x.close),r=rsi(closes,14),mac=monitorMacdSignal(closes),i=bars.length-1;
  if([mac.main[i],mac.main[i-1],mac.main[i-2],mac.signal[i],mac.signal[i-1],mac.signal[i-2],r[i],r[i-1],r[i-2]].some(v=>v===null||!Number.isFinite(v)))throw new Error('indicateurs M5 indisponibles');
- const signal=trendPullbackSignal(bars,m15Result.status==='fulfilled'?m15Result.value:[],h1Result.status==='fulfilled'?h1Result.value:[]);
+ const signal=trendPullbackSignal(bars,m15Result.status==='fulfilled'?m15Result.value:[],h1Result.status==='fulfilled'?h1Result.value:[]);const strategySignal=rsiMacdStrategySignal(bars,m15,h1,higherFrameError),activeSignal=strategySignal.direction?strategySignal:signal;
  const state=monitorState.pairs[label]||(monitorState.pairs[label]={});state.lastSignalBar=state.lastSignalBar||'';
- const alreadyActive=detectionHistory.some(item=>item.pair===label&&item.strategy==='trend_pullback'&&item.status==='EN COURS');
- if(signal.direction&&!alreadyActive&&state.lastSignalBar!==signal.barTime){
-  const modelBars=signal.modelBars===4?bars.slice(-4):bars.slice(-5);
-  const snapshot={strategy:'trend_pullback',timeframes:signal.timeframes,bars:modelBars.map(x=>({open:x.open,high:x.high,low:x.low,close:x.close,time:x.time})),rsi:[signal.rsi],macdMain:mac.main.slice(-3),checks:[['Tendance H1 et M15 alignées',true],['Repli vers EMA20 puis reprise',true],['RSI confirme le niveau 50',true],['MACD confirme la direction',true],['Modèle complet de 4 ou 5 bougies',true],['Volatilité dans une plage exploitable',true]]};
-  saveDetection(label,'TREND PULLBACK · repli EMA20 puis reprise · RSI/MACD confirmés · une seule bougie M5 suivante',signal.direction,signal.rsi,bars[i].time,bars[i].close,'trend_pullback',snapshot);
-  state.lastSignalBar=signal.barTime;
-  monitorNotify(label+' — prédiction '+signal.direction,'Trend Pullback confirmé. Prévision limitée à la prochaine bougie M5. RSI '+signal.rsi.toFixed(2)+'. Aucun ordre envoyé.');
+ const alreadyActive=detectionHistory.some(item=>item.pair===label&&item.strategy===activeSignal.strategy&&item.status==='EN COURS');
+ if(activeSignal.direction&&!alreadyActive&&state.lastSignalBar!==activeSignal.barTime){
+  const modelBars=activeSignal.modelBars===4?bars.slice(-4):bars.slice(-5),strategy=activeSignal.strategy||'trend_pullback';
+  const snapshot={strategy,timeframes:activeSignal.timeframes,bars:modelBars.map(x=>({open:x.open,high:x.high,low:x.low,close:x.close,time:x.time})),rsi:[activeSignal.rsi],macdMain:mac.main.slice(-3),checks:[[activeSignal.label||'Signal RSI/MACD confirmé',true],['Modèle complet de 4 ou 5 bougies',true],['Une seule bougie M5 suivante',true]]};
+  saveDetection(label,activeSignal.label||'TREND PULLBACK · une seule bougie M5 suivante',activeSignal.direction,activeSignal.rsi,bars[i].time,bars[i].close,strategy,snapshot);
+  state.lastSignalBar=activeSignal.barTime;
+  monitorNotify(label+' — prédiction '+activeSignal.direction,(activeSignal.label||'Signal confirmé')+'. Prévision limitée à la prochaine bougie M5. RSI '+activeSignal.rsi.toFixed(2)+'. Aucun ordre envoyé.');
  }
  persistMonitorPairs();
  evaluateDetectionHistory(label,bars,mac.main,mac.signal,r);
