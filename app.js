@@ -654,7 +654,8 @@ function rsiMacdStrategySignal(bars,m15,h1,higherFrameError=''){
  const mainDirection=conditions.bullish_30_70?'HAUSSIÈRE':conditions.bearish_30_70?'BAISSIÈRE':'';
  if(mainDirection&&!higherFrameError&&m15?.direction===mainDirection&&h1?.direction===mainDirection)return {direction:mainDirection,strategy:'principale',label:'PRINCIPALE · RSI croise 30/70 · RSI/MACD parallèles',reason:'Stratégie principale confirmée · M15/H1 alignés',rsi:r[i],barTime:bars[i].time,entry:bars[i].close,modelBars:3,timeframes:{m15:m15.direction,h1:h1.direction}};
  const secondaryDirection=conditions.zone_bullish_30_50||conditions.zone_bullish_50_70?'HAUSSIÈRE':conditions.zone_bearish_50_70||conditions.zone_bearish_30_50?'BAISSIÈRE':'';
- if(secondaryDirection)return {direction:secondaryDirection,strategy:'principale_zone',label:'SECONDAIRE · RSI entre 30 et 70 · RSI/MACD parallèles',reason:'Stratégie secondaire confirmée · zone RSI 30–70',rsi:r[i],barTime:bars[i].time,entry:bars[i].close,modelBars:3,timeframes:{m15:m15?.direction||'indisponible',h1:h1?.direction||'indisponible'}};
+ if(secondaryDirection&&m15?.direction!==secondaryDirection)return {...none,reason:'Signal secondaire refusé · direction M15 '+(m15?.direction||'indisponible')+' opposée ou non confirmée'};
+ if(secondaryDirection)return {direction:secondaryDirection,strategy:'principale_zone',label:'SECONDAIRE · RSI entre 30 et 70 · RSI/MACD parallèles · M15 aligné',reason:'Stratégie secondaire confirmée · RSI 30–70 et M15 aligné',rsi:r[i],barTime:bars[i].time,entry:bars[i].close,modelBars:3,timeframes:{m15:m15.direction,h1:h1?.direction||'indisponible'}};
  return {...none,reason:mainDirection?'Signal principal détecté mais filtre M15/H1 non aligné':'RSI/MACD, parallélisme ou modèle de bougies non confirmés'};
 }
 
