@@ -1,60 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="t d">
-<title id="t">Stratégie 2 — RSI entre 30 et 70 et courbes RSI et MACD parallèles</title>
-<desc id="d">Deux cas M5, haussier et baissier. La courbe RSI bleue et la courbe MACD rouge évoluent dans le même sens, restent presque parallèles, ne se croisent pas et gardent un écart visible. Le RSI reste entre 30 et 70. Modèle de bougies complet à quatre ou cinq bougies clôturées.</desc>
-<defs>
- <linearGradient id="bg2" x2="0" y2="1"><stop stop-color="#10213a"/><stop offset="1" stop-color="#071426"/></linearGradient>
- <linearGradient id="panel2" x2="1" y2="1"><stop stop-color="#172d49"/><stop offset="1" stop-color="#0d1b30"/></linearGradient>
- <filter id="glow2"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-</defs>
+<title id="t">Stratégie secondaire — RSI entre 30 et 70 et trois bougies M5</title>
+<desc id="d">RSI bleu et MACD rouge évoluent dans le même sens avec des pentes normalisées presque parallèles. Le RSI reste entre 30 et 70. Le modèle de trois bougies est confirmé à la clôture de la troisième.</desc>
+<defs><linearGradient id="bg2" x2="0" y2="1"><stop stop-color="#10213a"/><stop offset="1" stop-color="#071426"/></linearGradient></defs>
+<style>.t{font:700 34px system-ui,sans-serif;fill:#f5f9ff}.s{font:600 20px system-ui,sans-serif;fill:#d9e8f7}.sm{font:600 16px system-ui,sans-serif;fill:#dce9f7}.blue{fill:none;stroke:#35a7ff;stroke-width:7;stroke-linecap:round}.red{fill:none;stroke:#ff667d;stroke-width:7;stroke-linecap:round}</style>
 <rect width="1200" height="760" rx="28" fill="url(#bg2)"/>
-<text x="55" y="70" fill="#f5f9ff" font-family="Arial,sans-serif" font-size="43" font-weight="800">STRATÉGIE 2 · <tspan fill="#ffd34d">RSI 30–70</tspan></text>
-<text x="58" y="108" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="21">Continuation M5 · confirmation par les courbes RSI et MACD et le modèle de bougies complet</text>
-<g transform="translate(42 145)">
- <rect width="548" height="450" rx="20" fill="url(#panel2)" stroke="#28694f" stroke-width="2"/>
- <text x="28" y="48" fill="#4ce09b" font-family="Arial,sans-serif" font-size="28" font-weight="800">HAUSSIÈRE ↗</text>
- <text x="30" y="83" fill="#d9e8f7" font-family="Arial,sans-serif" font-size="18">RSI strictement entre 30 et 70</text>
- <rect x="28" y="105" width="492" height="118" rx="12" fill="#09172a" stroke="#294361"/>
- <path d="M55 195 L165 177 L275 157 L385 136 L492 116" fill="none" stroke="#35a7ff" stroke-width="7" stroke-linecap="round" filter="url(#glow2)"/>
- <path d="M55 213 L165 195 L275 175 L385 154 L492 134" fill="none" stroke="#ff667d" stroke-width="7" stroke-linecap="round"/>
- <text x="56" y="246" fill="#35a7ff" font-family="Arial,sans-serif" font-size="16" font-weight="700">RSI bleu ↗</text>
- <text x="270" y="246" fill="#ff8192" font-family="Arial,sans-serif" font-size="16" font-weight="700">MACD rouge ↗</text>
- <text x="28" y="285" fill="#eaf4ff" font-family="Arial,sans-serif" font-size="17">Même direction · presque parallèles · pas de croisement</text>
- <text x="28" y="316" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="16">Écart visible et stable, sans resserrement</text>
- <g transform="translate(48 340)">
-  <path d="M0 55 V7 M48 55 V0 M96 55 V12 M144 55 V15 M192 55 V10" stroke="#43d69b" stroke-width="3"/>
-  <rect x="-9" y="25" width="18" height="30" rx="3" fill="#ff7185"/>
-  <rect x="39" y="7" width="18" height="38" rx="3" fill="#43d69b"/>
-  <rect x="87" y="22" width="18" height="18" rx="3" fill="#43d69b"/>
-  <rect x="135" y="15" width="18" height="28" rx="3" fill="#ff7185"/>
-  <rect x="183" y="10" width="18" height="35" rx="3" fill="#43d69b"/>
-  <text x="230" y="18" fill="#dce9f7" font-family="Arial,sans-serif" font-size="14">Gauche 4 : R–V–V–V</text>
-  <text x="230" y="44" fill="#dce9f7" font-family="Arial,sans-serif" font-size="14">Droite 5 : R–V–V–R–V</text>
+<text x="600" y="70" text-anchor="middle" class="t">STRATÉGIE SECONDAIRE · RSI 30–70</text>
+<text x="600" y="112" text-anchor="middle" class="s">RSI bleu et MACD rouge · pentes normalisées parallèles</text>
+<g transform="translate(45 155)">
+ <rect width="535" height="450" rx="20" fill="#102b46" stroke="#28694f" stroke-width="2"/>
+ <text x="267" y="50" text-anchor="middle" class="t" fill="#4ce09b">HAUSSIÈRE ↗</text>
+ <path d="M45 160L150 140L255 118L360 96L485 74" class="blue"/>
+ <path d="M45 182L150 162L255 140L360 118L485 96" class="red"/>
+ <text x="50" y="220" class="sm">RSI bleu ↗ · MACD rouge ↗</text>
+ <g transform="translate(145 260)">
+  <path d="M20 0V110M145 0V110M270 0V110" stroke="#dce9f7" stroke-width="4"/>
+  <rect x="0" y="48" width="40" height="52" rx="4" fill="#ff7185"/>
+  <rect x="125" y="20" width="40" height="80" rx="4" fill="#43d69b"/>
+  <rect x="250" y="34" width="40" height="66" rx="4" fill="#43d69b"/>
+  <text x="20" y="140" text-anchor="middle" class="sm">1</text><text x="145" y="140" text-anchor="middle" class="sm">2</text><text x="270" y="140" text-anchor="middle" class="sm">3</text>
  </g>
+ <text x="267" y="435" text-anchor="middle" class="s">Rouge petite · verte plus grande · 3e libre</text>
 </g>
-<g transform="translate(610 145)">
- <rect width="548" height="450" rx="20" fill="url(#panel2)" stroke="#8a3d50" stroke-width="2"/>
- <text x="28" y="48" fill="#ff8798" font-family="Arial,sans-serif" font-size="28" font-weight="800">BAISSIÈRE ↘</text>
- <text x="30" y="83" fill="#d9e8f7" font-family="Arial,sans-serif" font-size="18">RSI strictement entre 30 et 70</text>
- <rect x="28" y="105" width="492" height="118" rx="12" fill="#09172a" stroke="#294361"/>
- <path d="M55 116 L165 136 L275 156 L385 176 L492 196" fill="none" stroke="#35a7ff" stroke-width="7" stroke-linecap="round" filter="url(#glow2)"/>
- <path d="M55 134 L165 154 L275 174 L385 194 L492 214" fill="none" stroke="#ff667d" stroke-width="7" stroke-linecap="round"/>
- <text x="56" y="246" fill="#35a7ff" font-family="Arial,sans-serif" font-size="16" font-weight="700">RSI bleu ↘</text>
- <text x="270" y="246" fill="#ff8192" font-family="Arial,sans-serif" font-size="16" font-weight="700">MACD rouge ↘</text>
- <text x="28" y="285" fill="#eaf4ff" font-family="Arial,sans-serif" font-size="17">Même direction · presque parallèles · pas de croisement</text>
- <text x="28" y="316" fill="#a9c1dc" font-family="Arial,sans-serif" font-size="16">Écart visible et stable, sans resserrement</text>
- <g transform="translate(48 340)">
-  <path d="M0 0 V48 M48 0 V55 M96 0 V43 M144 0 V42 M192 0 V50" stroke="#ff7185" stroke-width="3"/>
-  <rect x="-9" y="8" width="18" height="30" rx="3" fill="#43d69b"/>
-  <rect x="39" y="8" width="18" height="38" rx="3" fill="#ff7185"/>
-  <rect x="87" y="18" width="18" height="25" rx="3" fill="#ff7185"/>
-  <rect x="135" y="12" width="18" height="30" rx="3" fill="#43d69b"/>
-  <rect x="183" y="9" width="18" height="36" rx="3" fill="#ff7185"/>
-  <text x="230" y="18" fill="#dce9f7" font-family="Arial,sans-serif" font-size="14">Gauche 4 : V–R–R–R</text>
-  <text x="230" y="44" fill="#dce9f7" font-family="Arial,sans-serif" font-size="14">Droite 5 : V–R–R–V–R</text>
+<g transform="translate(620 155)">
+ <rect width="535" height="450" rx="20" fill="#102b46" stroke="#8a3d50" stroke-width="2"/>
+ <text x="267" y="50" text-anchor="middle" class="t" fill="#ff8798">BAISSIÈRE ↘</text>
+ <path d="M45 74L150 96L255 118L360 140L485 160" class="blue"/>
+ <path d="M45 96L150 118L255 140L360 162L485 182" class="red"/>
+ <text x="50" y="220" class="sm">RSI bleu ↘ · MACD rouge ↘</text>
+ <g transform="translate(145 260)">
+  <path d="M20 0V110M145 0V110M270 0V110" stroke="#dce9f7" stroke-width="4"/>
+  <rect x="0" y="48" width="40" height="52" rx="4" fill="#43d69b"/>
+  <rect x="125" y="20" width="40" height="80" rx="4" fill="#ff7185"/>
+  <rect x="250" y="34" width="40" height="66" rx="4" fill="#ff7185"/>
+  <text x="20" y="140" text-anchor="middle" class="sm">1</text><text x="145" y="140" text-anchor="middle" class="sm">2</text><text x="270" y="140" text-anchor="middle" class="sm">3</text>
  </g>
+ <text x="267" y="435" text-anchor="middle" class="s">Verte petite · rouge plus grande · 3e libre</text>
 </g>
-<rect x="43" y="620" width="1115" height="94" rx="16" fill="#0a1729" stroke="#35506e"/>
-<text x="68" y="656" fill="#f4f8ff" font-family="Arial,sans-serif" font-size="18" font-weight="700">RÈGLE COMMUNE</text>
-<text x="68" y="687" fill="#c3d5e8" font-family="Arial,sans-serif" font-size="16">La dernière bougie du modèle doit être clôturée. Les mèches des deux premières sont presque alignées ;</text>
-<text x="68" y="710" fill="#c3d5e8" font-family="Arial,sans-serif" font-size="16">la 2e a un corps plus grand que la 1re. Aucune taille imposée aux bougies suivantes.</text>
+<rect x="45" y="635" width="1110" height="78" rx="16" fill="#0a1729" stroke="#35506e"/>
+<text x="600" y="668" text-anchor="middle" class="s">RSI strictement entre 30 et 70 · modèle confirmé à la clôture de la 3e bougie M5</text>
+<text x="600" y="696" text-anchor="middle" class="sm">La prochaine bougie M5 est la seule évaluée · aucun ordre envoyé</text>
 </svg>
