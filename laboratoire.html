@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#071426"><meta name="description" content="Laboratoire Forex M5/M15 — analyse technique éducative.">
 <title>Trend Detector IA — Laboratoire Forex</title>
-<link rel="stylesheet" href="laboratoire-clean.css?v=1">
+<link rel="stylesheet" href="laboratoire-clean.css?v=2">
 </head>
 <body>
 <script>
@@ -17,7 +17,7 @@ try {
  <div class="brand"><div class="mark">↗</div><div><strong>TREND DETECTOR IA</strong><small>LABORATOIRE FOREX · DÉMO</small></div></div>
  <div class="actions"><span class="demo">AUCUN ORDRE</span><button id="theme" type="button">Mode clair</button><button class="primary" id="scan" type="button">Analyser maintenant</button></div>
 </header>
-<section class="intro"><div class="eyebrow">MOTEUR NEUF · SEPT PAIRES FOREX</div><h1>Confirmation synchronisée M5 + M15</h1><p>Trois bougies clôturées · corps uniquement · RSI bleu et MACD rouge parallèles.</p></section>
+<section class="intro"><div class="eyebrow">MOTEUR NEUF · SEPT PAIRES FOREX</div><h1>Confirmation M5 · filtre de tendance M15</h1><p>Trois bougies clôturées en M5 · RSI bleu et MACD rouge parallèles et inclinés en M5/M15.</p></section>
 <section class="stats">
  <article class="stat"><span>PAIRES CONTRÔLÉES</span><strong id="pairs-count">0 / 7</strong></article>
  <article class="stat"><span>DÉTECTIONS VALIDÉES</span><strong id="signals-count">0</strong></article>
@@ -34,13 +34,13 @@ try {
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">RADAR</div><h2>Résultat détaillé par paire</h2></div><span class="pill">UTC affiché · Madagascar UTC+3</span></div><div class="pairs" id="pairs"><div class="empty">Chargement des données réelles…</div></div></section>
 <section class="panel">
  <div class="eyebrow">RÈGLES ACTIVES · MODÈLE UNIQUE</div>
- <h2>Trois bougies clôturées en M5 et M15</h2>
- <p class="muted">Haussier : petite bougie rouge, puis bougie verte dont le corps est au moins deux fois plus grand ; les bases des deux corps doivent être alignées à 15 % maximum du plus petit corps ; troisième bougie verte, taille libre.</p>
- <p class="muted">Baissier : règle inverse. Les mèches ne sont jamais utilisées. La clôture de M5 bougie 2 doit être exactement celle de M15 bougie 3. RSI bleu et MACD rouge doivent rester parallèles sur 20 valeurs valides.</p>
+ <h2>Modèle M5 et filtre de tendance M15</h2>
+ <p class="muted">Haussier : petite bougie rouge, puis bougie verte dont le corps est strictement plus grand que celui de la première ; les bases des deux corps doivent être alignées à 15 % maximum du plus petit corps ; troisième bougie verte, taille libre.</p>
+ <p class="muted">Baissier : règle inverse. Les mèches ne sont jamais utilisées. En M15, aucun modèle de bougies n’est exigé : RSI bleu et MACD rouge servent de filtre de tendance, doivent être parallèles et présenter chacun une pente minimale dans le sens du signal. La dernière clôture M15 doit être antérieure ou égale à la confirmation M5 et dater de moins de 15 minutes. Les pentes sont évaluées sur 20 valeurs clôturées ; seuil technique initial de 0,05 écart-type par barre, à valider par backtest.</p>
 </section>
 <nav class="tabs"><button id="tab-pending" class="active" type="button">Prédictions <span id="pending-count">0</span></button><button id="tab-history" type="button">Historique <span id="history-count">0</span></button></nav>
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">UNE SEULE BOUGIE À ÉVALUER</div><h2 id="list-title">Prédictions en cours</h2></div></div><div class="list" id="signal-list"><div class="empty">Aucune prédiction.</div></div></section>
 <footer class="footer">Données externes BiQuote · les signaux sont suspendus si une donnée manque, est périmée ou désynchronisée. Outil éducatif, aucun ordre de trading.</footer>
 </div>
-<script type="module" src="app.js?v=theme-persist-2"></script>
+<script type="module" src="app.js?v=strategy-m5-m15-3"></script>
 </body></html>
