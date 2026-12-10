@@ -53,5 +53,20 @@ class TestEmaPullback(unittest.TestCase):
         m=engine.metrics([trade],1.0)
         self.assertAlmostEqual(m["net_total_R"],0.0,places=6)
 
+    def test_contiguous_rejects_missing_candle_interval(self):
+        x=engine.indicators(bars(8,300))
+        self.assertTrue(engine.contiguous(x,1,7,300))
+        x["times"][5] += 300
+        self.assertFalse(engine.contiguous(x,1,7,300))
+
+    def test_win_rate_counts_net_profitable_timeouts_only(self):
+        trades=[
+            {"pair":"EURUSD","r":0.5,"risk":0.001,"result":"TIMEOUT","exit_time":"2026-01-01T00:00:00Z"},
+            {"pair":"EURUSD","r":0.05,"risk":0.001,"result":"TIMEOUT","exit_time":"2026-01-01T00:05:00Z"}
+        ]
+        m=engine.metrics(trades,1.2)
+        self.assertEqual(m["wins"],1)
+        self.assertEqual(m["win_rate_pct"],50.0)
+
 if __name__=="__main__":
     unittest.main()
