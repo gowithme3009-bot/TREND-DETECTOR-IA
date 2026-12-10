@@ -1,23 +1,27 @@
 name: Tests du laboratoire Forex
+
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "app.js"
       - "engine.js"
       - "laboratoire.html"
       - "laboratoire-clean.css"
+      - "scripts/**"
       - "tests/test_engine_rebuild.js"
       - "tests/test_clean_forex_engine.py"
-      - "scripts/**"
       - ".github/workflows/forex-ci.yml"
+
 permissions:
   contents: read
+
 concurrency:
   group: forex-ci-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -25,7 +29,7 @@ jobs:
     steps:
       - name: Récupérer le code
         uses: actions/checkout@v4
-      - name: Vérifier le nouveau moteur
+      - name: Vérifier le moteur navigateur et cloud
         run: |
           set -euo pipefail
           node --check app.js
@@ -33,4 +37,3 @@ jobs:
           node --test tests/test_engine_rebuild.js
           python3 -m py_compile scripts/clean_forex_engine.py scripts/forex_alerts.py
           python3 -m unittest tests.test_clean_forex_engine -v
-\n# Validation stricte du moteur navigateur et du moniteur cloud M5/M15, y compris les fixtures d'horodatage.\n
