@@ -63,15 +63,14 @@ function h1bar(index,open,close) {
  const openMs=base+index*H1_MS;
  return {openMs,closeMs:openMs+H1_MS,open,close,high:Math.max(open,close)+0.05,low:Math.min(open,close)-0.05};
 }
-test("H1 bullish 4- and 5-candle models validate bodies only",()=>{
- const four=[h1bar(0,1.1002,1.1000),h1bar(1,1.1000,1.1007),h1bar(2,1.1007,1.1004),h1bar(3,1.1004,1.1006)];
- const five=[...four.slice(0,3),h1bar(3,1.1007,1.1005),h1bar(4,1.1005,1.1008)];
- assert.equal(h1BodyPattern(four,"HAUSSIÈRE"),"4 bougies");
- assert.equal(h1BodyPattern(five,"HAUSSIÈRE"),"5 bougies");
+test("H1 bullish 3-candle model: small red, larger green, green confirmation; bodies only",()=>{
+ const three=[h1bar(0,1.1002,1.1000),h1bar(1,1.1000,1.1007),h1bar(2,1.1007,1.1009)];
+ assert.equal(h1BodyPattern(three,"HAUSSIÈRE"),"3 bougies");
+ assert.equal(h1BodyPattern(three.map((b,i)=>({...b,high:b.high+0.5,low:b.low-0.5})),"HAUSSIÈRE"),"3 bougies");
 });
-test("H1 bearish model aligns upper body edges and is the bullish inverse",()=>{
- const bear=[h1bar(0,1.1000,1.1002),h1bar(1,1.1002,1.0995),h1bar(2,1.0995,1.0998),h1bar(3,1.0998,1.0996)];
- assert.equal(h1BodyPattern(bear,"BAISSIÈRE"),"4 bougies");
+test("H1 bearish 3-candle model aligns upper body edges and is the bullish inverse",()=>{
+ const bear=[h1bar(0,1.1000,1.1002),h1bar(1,1.1002,1.0995),h1bar(2,1.0995,1.0993)];
+ assert.equal(h1BodyPattern(bear,"BAISSIÈRE"),"3 bougies");
  assert.equal(h1BodyPattern(bear,"HAUSSIÈRE"),null);
 });
 test("three-timeframe strategy refuses insufficient or unclosed data",()=>{
