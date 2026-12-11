@@ -1,4 +1,4 @@
-import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, m5CycleState } from "./engine.js";
+import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, createPrediction, evaluatePrediction, m5CycleState } from "./engine.js";
 const WS_URL="wss://api.derivws.com/trading/v1/options/ws/public";
 const $=id=>document.getElementById(id), STORE="tdia-rebuild-predictions-v1", THEME="tdia-theme-v1";
 let busy=false,results=[],pending=[],history=[],tab="pending",offset=0,nextCycle=0,ready=false,retryAt=0;
@@ -37,8 +37,8 @@ async function snapshot(){
   const settled=await Promise.allSettled(tasks);return {now:serverNow(),items:settled.map((x,i)=>x.status==="fulfilled"?x.value:{pair:PAIRS[i],error:x.reason?.message||"Erreur Deriv"})};
  }finally{c.close();}
 }
-function evaluate(pair,bars){const keep=[];for(const p of pending){if(p.pair!==pair.label){keep.push(p);continue;}const b=bars.find(x=>x.openMs===p.targetOpenMs);if(b){const d=b.close-b.open,w=p.direction==="HAUSSIÈRE"?d>0:d<0,l=p.direction==="HAUSSIÈRE"?d<0:d>0;history.unshift({...p,status:w?"GAGNÉE":l?"PERDUE":"NEUTRE",evaluatedAt:b.closeMs});}else if(bars.at(-1).openMs>p.targetOpenMs)history.unshift({...p,status:"ANNULÉE",reason:"Bougie cible absente"});else keep.push(p);}pending=keep;}
-function addSignal(pair,s){if(!s.direction)return;const id=pair.label+"|"+s.confirmationCloseMs+"|"+s.direction;if(pending.some(x=>x.id===id)||history.some(x=>x.id===id))return;pending.unshift({id,pair:pair.label,direction:s.direction,confirmationCloseMs:s.confirmationCloseMs,targetOpenMs:s.confirmationCloseMs,targetCloseMs:s.targetCloseMs,reason:s.reason,status:"EN COURS"});}
+function evaluate(pair,bars){const keep=[];for(const p of pending){if(p.pair!==pair.label){keep.push(p);continue;}const result=evaluatePrediction(p,bars);if(result)history.unshift({...p,...result});else keep.push(p);}pending=keep;}
+function addSignal(pair,s){const prediction=createPrediction(pair,s);if(!prediction||pending.some(x=>x.id===prediction.id)||history.some(x=>x.id===prediction.id))return;pending.unshift(prediction);}
 function render(){
  $("pairs").innerHTML=results.map(x=>{if(x.error)return '<article class="pair-card"><strong>'+esc(x.pair.label)+'</strong><p class="reason">'+esc(x.error)+'</p></article>';const d=x.signal?.direction||"AUCUNE DÉTECTION",last=x.m5.at(-1);return '<article class="pair-card"><div class="pair-top"><strong>'+esc(x.pair.label)+'</strong><span class="pill '+(d==="HAUSSIÈRE"?"up":d==="BAISSIÈRE"?"down":"")+'">'+esc(d)+'</span></div><p>Clôture M5 : '+esc(utc(last.closeMs))+'</p><p>Prix : '+last.close.toFixed(x.pair.symbol.includes("JPY")?3:5)+'</p><p class="reason">'+esc(x.signal?.reason||"Conditions complètes non réunies.")+'</p></article>';}).join("")||'<div class="empty">Aucun résultat.</div>';
  $("pairs-count").textContent=results.filter(x=>!x.error).length+" / 7";$("signals-count").textContent=results.filter(x=>x.signal?.direction).length;
