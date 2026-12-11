@@ -28,8 +28,9 @@ async function snapshot(){
  const c=new DerivSocket();try{
   await c.connect();const pair=await Promise.all([c.request({time:1}),c.request({active_symbols:"brief"})]);
   const received=Date.now(),epoch=Number(pair[0].time)*1000;if(!Number.isFinite(epoch)||epoch<1e12)throw Error("Horloge serveur Deriv invalide");offset=epoch-received;
-  const map=new Map();for(const s of pair[1].active_symbols||[]){const code=String(s.underlying_symbol||s.symbol||"").toUpperCase();if(code)map.set(code,String(s.underlying_symbol||s.symbol));}
-  const tasks=PAIRS.map(async p=>{const symbol=map.get("FRX"+p.symbol);if(!symbol)throw Error("Symbole Deriv absent : FRX"+p.symbol);
+  const map=new Map();for(const s of pair[1].active_symbols||[]){const code=String(s.underlying_symbol||s.symbol||"").toUpperCase();if(code)map.set(code,{symbol:String(s.underlying_symbol||s.symbol),open:s.exchange_is_open!==0&&s.exchange_is_open!==false&&s.is_trading_suspended!==1});}
+  if(!PAIRS.some(p=>map.get("FRX"+p.symbol)?.open))return {now:serverNow(),marketClosed:true,items:PAIRS.map(pair=>({pair,error:"Marché Forex fermé ou suspendu selon Deriv"}))};
+  const tasks=PAIRS.map(async p=>{const entry=map.get("FRX"+p.symbol);if(!entry)throw Error("Symbole Deriv absent : FRX"+p.symbol);if(!entry.open)throw Error("Marché fermé ou suspendu pour "+p.label);const symbol=entry.symbol;
    const q=await Promise.all([c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:300}),c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:900}),c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:3600})]);
    const n=serverNow();return {pair:p,m5:candles(q[0].history?.candles,M5_MS,n),m15:candles(q[1].history?.candles,M15_MS,n),h1:candles(q[2].history?.candles,H1_MS,n)};
   });
@@ -48,7 +49,7 @@ function render(){
 function schedule(now=serverNow()){nextCycle=m5CycleState(now).nextScanAt;ready=true;}
 async function runScan(){
  if(busy)return;busy=true;$("scan").disabled=true;$("status").textContent="Connexion à Deriv · synchronisation serveur…";progress(0);
- try{const data=await snapshot();progress(7);retryAt=0;results=data.items.map(x=>{if(x.error)return x;evaluate(x.pair,x.m5);const signal=analyzeThreeTimeframes(x.m5,x.m15,x.h1,data.now);addSignal(x.pair,signal);return {...x,signal};});save();render();const ok=results.filter(x=>!x.error).length,n=results.filter(x=>x.signal?.direction).length;$("status").textContent=ok===7?"Deriv synchronisé · "+n+" détection(s)":"Données Deriv partielles · "+ok+"/7 paires";$("source-status").textContent=ok===7?"DERIV · 7/7 CONNECTÉ":"DERIV · CONTRÔLE PARTIEL";$("last-scan").textContent=local(Date.now());schedule(data.now);}
+ try{const data=await snapshot();progress(7);retryAt=0;if(data.marketClosed){results=data.items;save();render();$("status").textContent="Marché Forex fermé · Deriv confirme la suspension";$("source-status").textContent="DERIV · MARCHÉ FERMÉ";$("last-scan").textContent=local(Date.now());schedule(data.now);return;}results=data.items.map(x=>{if(x.error)return x;evaluate(x.pair,x.m5);const signal=analyzeThreeTimeframes(x.m5,x.m15,x.h1,data.now);addSignal(x.pair,signal);return {...x,signal};});save();render();const ok=results.filter(x=>!x.error).length,n=results.filter(x=>x.signal?.direction).length;$("status").textContent=ok===7?"Deriv synchronisé · "+n+" détection(s)":"Données Deriv partielles · "+ok+"/7 paires";$("source-status").textContent=ok===7?"DERIV · 7/7 CONNECTÉ":"DERIV · CONTRÔLE PARTIEL";$("last-scan").textContent=local(Date.now());schedule(data.now);}
  catch(e){$("status").textContent="Connexion Deriv indisponible · analyse suspendue";$("source-status").textContent="DERIV · HORS LIGNE";$("pairs").innerHTML='<div class="empty">'+esc(e?.message||"Erreur de connexion")+'. Aucune prédiction créée.</div>';ready=false;retryAt=Date.now()+30000;$("cycle-label").textContent="Reconnexion Deriv automatique dans 30 secondes.";}
  finally{busy=false;$("scan").disabled=false;}
 }
