@@ -20,7 +20,7 @@ function candles(raw,period,now){
  const a=raw.map(c=>{const openMs=Number(c.epoch)*1000,o=Number(c.open),h=Number(c.high),l=Number(c.low),cl=Number(c.close);if(!Number.isFinite(openMs)||![o,h,l,cl].every(Number.isFinite)||o<=0||h<Math.max(o,cl,l)||l>Math.min(o,cl,h))throw Error("Bougie Deriv incohérente");return {time:new Date(openMs).toISOString(),openMs,closeMs:openMs+period,open:o,high:h,low:l,close:cl};}).filter(b=>b.closeMs<=now).sort((x,y)=>x.openMs-y.openMs);
  for(let i=1;i<a.length;i++)if(a[i].openMs===a[i-1].openMs)throw Error("Bougies Deriv dupliquées");
  if(a.length<60)throw Error("Historique clôturé insuffisant");
- for(let i=a.length-20;i<a.length;i++)if(i>0&&a[i].openMs!==a[i-1].closeMs)throw Error("Historique Deriv discontinu");
+ for(let i=Math.max(1,a.length-60);i<a.length;i++)if(a[i].openMs!==a[i-1].closeMs)throw Error("Les 60 dernières bougies Deriv ne sont pas consécutives");
  const age=now-a.at(-1).closeMs;if(age< -1000||age>period+120000)throw Error("Dernière clôture Deriv trop ancienne ("+Math.round(age/1000)+" s)");
  return a;
 }
