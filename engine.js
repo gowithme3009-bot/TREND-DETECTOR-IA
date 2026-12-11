@@ -226,7 +226,7 @@ export function rsiMacdDirection(bars, direction) {
   const sign=direction==="HAUSSIÈRE"?1:direction==="BAISSIÈRE"?-1:0;
   return !!sign && rs!==null && ms!==null && sign*rs>0 && sign*ms>0 && Math.abs(rs)>Math.abs(ms);
 }
-function h1BodyPattern(bars, direction) {
+export function h1BodyPattern(bars, direction) {
   const sign=direction==="HAUSSIÈRE"?1:-1;
   const test=(seq,five)=>{
     const [a,b,c,d,e]=seq;
@@ -239,7 +239,6 @@ function h1BodyPattern(bars, direction) {
     return dir(d)===sign;
   };
   const last5=bars.slice(-5), last4=bars.slice(-4);
-  try { validateLastConsecutive(last5,H1_MS,5); } catch {}
   if(last5.length===5 && last5.every((b,i)=>i===0||b.openMs===last5[i-1].closeMs) && test(last5,true)) return "5 bougies";
   if(last4.length===4 && last4.every((b,i)=>i===0||b.openMs===last4[i-1].closeMs) && test(last4,false)) return "4 bougies";
   return null;
