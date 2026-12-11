@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeClosedBars, candlePattern, analyzePair, M5_MS, M15_MS, normalizedParallel } from "../engine.js";
+import { normalizeClosedBars, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, h1BodyPattern, analyzeThreeTimeframes } from "../engine.js";
 const base=Date.parse("2026-12-10T10:00:00Z");
 function bar(openMs,duration,open,close,wick=0.01){
  return {isOpen:false,openTime:new Date(openMs).toISOString(),time:new Date(openMs).toISOString(),openMs,closeMs:openMs+duration,open,close,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick};
@@ -56,4 +56,27 @@ test("parallelism compares regression slopes across all 20 normalized values",()
  assert.equal(normalizedParallel(falling,falling,"BAISSIÈRE"),true);
  assert.equal(normalizedParallel(rising,diverging,"HAUSSIÈRE"),false);
  assert.equal(normalizedParallel(rising,sameTailDifferentWindow,"HAUSSIÈRE"),false);
+});
+
+
+function h1bar(index,open,close) {
+ const openMs=base+index*H1_MS;
+ return {openMs,closeMs:openMs+H1_MS,open,close,high:Math.max(open,close)+0.05,low:Math.min(open,close)-0.05};
+}
+test("H1 bullish 4- and 5-candle models validate bodies only",()=>{
+ const four=[h1bar(0,1.1002,1.1000),h1bar(1,1.1000,1.1007),h1bar(2,1.1007,1.1004),h1bar(3,1.1004,1.1006)];
+ const five=[...four.slice(0,3),h1bar(3,1.1007,1.1005),h1bar(4,1.1005,1.1008)];
+ assert.equal(h1BodyPattern(four,"HAUSSIÈRE"),"4 bougies");
+ assert.equal(h1BodyPattern(five,"HAUSSIÈRE"),"5 bougies");
+});
+test("H1 bearish model aligns upper body edges and is the bullish inverse",()=>{
+ const bear=[h1bar(0,1.1000,1.1002),h1bar(1,1.1002,1.0995),h1bar(2,1.0995,1.0998),h1bar(3,1.0998,1.0996)];
+ assert.equal(h1BodyPattern(bear,"BAISSIÈRE"),"4 bougies");
+ assert.equal(h1BodyPattern(bear,"HAUSSIÈRE"),null);
+});
+test("three-timeframe strategy refuses insufficient or unclosed data",()=>{
+ const short=Array.from({length:20},(_,i)=>h1bar(i,1.1+i*0.0001,1.1001+i*0.0001));
+ const result=analyzeThreeTimeframes(short,short,short,short.at(-1).closeMs);
+ assert.equal(result.direction,null);
+ assert.match(result.reason,/insuffisant/);
 });
