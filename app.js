@@ -1,7 +1,7 @@
 import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes } from "./engine.js";
 const WS_URL="wss://api.derivws.com/trading/v1/options/ws/public";
 const $=id=>document.getElementById(id), STORE="tdia-rebuild-predictions-v1", THEME="tdia-theme-v1";
-let busy=false,results=[],pending=[],history=[],tab="pending",offset=0,nextCycle=0,ready=false;
+let busy=false,results=[],pending=[],history=[],tab="pending",offset=0,nextCycle=0,ready=false,retryAt=0;
 const serverNow=()=>Date.now()+offset;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const utc=ms=>new Date(ms).toISOString().replace("T"," ").replace(".000Z"," UTC");
@@ -48,11 +48,11 @@ function render(){
 function schedule(now=serverNow()){nextCycle=Math.floor(now/M5_MS)*M5_MS+M5_MS+7000;ready=true;}
 async function runScan(){
  if(busy)return;busy=true;$("scan").disabled=true;$("status").textContent="Connexion à Deriv · synchronisation serveur…";progress(0);
- try{const data=await snapshot();results=data.items.map(x=>{if(x.error)return x;evaluate(x.pair,x.m5);const signal=analyzeThreeTimeframes(x.m5,x.m15,x.h1,data.now);addSignal(x.pair,signal);return {...x,signal};});save();render();const ok=results.filter(x=>!x.error).length,n=results.filter(x=>x.signal?.direction).length;$("status").textContent=ok===7?"Deriv synchronisé · "+n+" détection(s)":"Données Deriv partielles · "+ok+"/7 paires";$("source-status").textContent=ok===7?"DERIV · 7/7 CONNECTÉ":"DERIV · CONTRÔLE PARTIEL";$("last-scan").textContent=local(Date.now());schedule(data.now);}
- catch(e){$("status").textContent="Connexion Deriv indisponible · analyse suspendue";$("source-status").textContent="DERIV · HORS LIGNE";$("pairs").innerHTML='<div class="empty">'+esc(e?.message||"Erreur de connexion")+'. Aucune prédiction créée.</div>';schedule(serverNow());}
+ try{const data=await snapshot();progress(7);retryAt=0;results=data.items.map(x=>{if(x.error)return x;evaluate(x.pair,x.m5);const signal=analyzeThreeTimeframes(x.m5,x.m15,x.h1,data.now);addSignal(x.pair,signal);return {...x,signal};});save();render();const ok=results.filter(x=>!x.error).length,n=results.filter(x=>x.signal?.direction).length;$("status").textContent=ok===7?"Deriv synchronisé · "+n+" détection(s)":"Données Deriv partielles · "+ok+"/7 paires";$("source-status").textContent=ok===7?"DERIV · 7/7 CONNECTÉ":"DERIV · CONTRÔLE PARTIEL";$("last-scan").textContent=local(Date.now());schedule(data.now);}
+ catch(e){$("status").textContent="Connexion Deriv indisponible · analyse suspendue";$("source-status").textContent="DERIV · HORS LIGNE";$("pairs").innerHTML='<div class="empty">'+esc(e?.message||"Erreur de connexion")+'. Aucune prédiction créée.</div>';ready=false;retryAt=Date.now()+30000;$("cycle-label").textContent="Reconnexion Deriv automatique dans 30 secondes.";}
  finally{busy=false;$("scan").disabled=false;}
 }
-function tick(){const n=serverNow();if(ready&&n>=nextCycle&&!busy){schedule(n);void runScan();}const rem=ready?Math.max(0,nextCycle-n):M5_MS,s=Math.ceil(rem/1000);$("countdown").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");$("cycle-progress").style.width=Math.min(100,Math.max(0,(1-rem/M5_MS)*100))+"%";$("cycle-label").textContent=ready?"Horloge serveur Deriv · scan 7 secondes après clôture M5.":"Synchronisation Deriv en attente.";}
+function tick(){const n=serverNow();if(!busy&&((ready&&n>=nextCycle)||(!ready&&retryAt&&Date.now()>=retryAt))){schedule(n);void runScan();}const rem=ready?Math.max(0,nextCycle-n):M5_MS,s=Math.ceil(rem/1000);$("countdown").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");$("cycle-progress").style.width=Math.min(100,Math.max(0,(1-rem/M5_MS)*100))+"%";$("cycle-label").textContent=ready?"Horloge serveur Deriv · scan 7 secondes après clôture M5.":"Synchronisation Deriv en attente.";}
 try{const t=localStorage.getItem(THEME);theme(t==="light"?"light":"dark");}catch{theme("dark");}
 $("theme").addEventListener("click",()=>{const t=document.body.classList.contains("light")?"dark":"light";theme(t);try{localStorage.setItem(THEME,t);}catch{}});
 $("scan").addEventListener("click",()=>void runScan());
