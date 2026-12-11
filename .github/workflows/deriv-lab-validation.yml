@@ -59,7 +59,7 @@ jobs:
               console.log("Symbole Deriv résolu " + pair + " : " + symbol + " · " + JSON.stringify(found));
               for (const granularity of [300,900,3600]) {
                 const result = await request({ticks_history:symbol,count:70,end:"latest",style:"candles",granularity});
-                const candles = result.history?.candles;
+                const candles = result.candles;
                 if (!Array.isArray(candles) || candles.length < 60) throw new Error("Historique insuffisant : " + symbol + " / " + granularity);
                 console.log("OK Deriv " + symbol + " · " + granularity + " s · " + candles.length + " bougies");
               }
