@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeClosedBars, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, h1BodyPattern, analyzeThreeTimeframes, m5CycleState } from "../engine.js";
+import { normalizeClosedBars, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, h1BodyPattern, analyzeThreeTimeframes, createPrediction, evaluatePrediction, m5CycleState } from "../engine.js";
 const base=Date.parse("2026-12-10T10:00:00Z");
 function bar(openMs,duration,open,close,wick=0.01){
  return {isOpen:false,openTime:new Date(openMs).toISOString(),time:new Date(openMs).toISOString(),openMs,closeMs:openMs+duration,open,close,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick};
@@ -93,4 +93,34 @@ test("Deriv M5 timer reaches zero at candle close and schedules after seven seco
 });
 test("Deriv M5 timer rejects an invalid server clock",()=>{
  assert.throws(()=>m5CycleState(NaN),/Horloge Deriv invalide/);
+});
+
+test("prediction lifecycle: create one next-M5 prediction and evaluate its exact candle",()=>{
+ const pair={label:"EUR/USD"};
+ const signal={direction:"HAUSSIÈRE",confirmationCloseMs:base+M5_MS,targetCloseMs:base+2*M5_MS,reason:"H1/M15/M5 confirmés"};
+ const prediction=createPrediction(pair,signal);
+ assert.equal(prediction.targetOpenMs,signal.confirmationCloseMs);
+ assert.equal(prediction.targetCloseMs,signal.targetCloseMs);
+ assert.equal(evaluatePrediction(prediction,[bar(base,M5_MS,1.1,1.101)]),null);
+ const target=bar(signal.confirmationCloseMs,M5_MS,1.101,1.102);
+ assert.deepEqual(evaluatePrediction(prediction,[target]),{status:"GAGNÉE",evaluatedAt:target.closeMs});
+ assert.equal(createPrediction(pair,{...signal,direction:null}),null);
+});
+test("prediction lifecycle: bearish, losing, neutral and missing target outcomes",()=>{
+ const pair={label:"GBP/USD"};
+ const baseSignal={confirmationCloseMs:base+M5_MS,targetCloseMs:base+2*M5_MS,reason:"test"};
+ const bearish=createPrediction(pair,{...baseSignal,direction:"BAISSIÈRE"});
+ const down=bar(baseSignal.confirmationCloseMs,M5_MS,1.2,1.19);
+ assert.equal(evaluatePrediction(bearish,[down]).status,"GAGNÉE");
+ const up=bar(baseSignal.confirmationCloseMs,M5_MS,1.2,1.21);
+ assert.equal(evaluatePrediction(bearish,[up]).status,"PERDUE");
+ const flat=bar(baseSignal.confirmationCloseMs,M5_MS,1.2,1.2);
+ assert.equal(evaluatePrediction(bearish,[flat]).status,"NEUTRE");
+ const skipped=bar(baseSignal.confirmationCloseMs+M5_MS,M5_MS,1.2,1.21);
+ assert.deepEqual(evaluatePrediction(bearish,[skipped]),{status:"ANNULÉE",reason:"Bougie cible absente"});
+});
+test("prediction lifecycle: invalid prediction and not-yet-reached target stay unresolved",()=>{
+ assert.equal(evaluatePrediction(null,[]),null);
+ const prediction=createPrediction({label:"USD/JPY"},{direction:"HAUSSIÈRE",confirmationCloseMs:base+M5_MS,targetCloseMs:base+2*M5_MS});
+ assert.equal(evaluatePrediction(prediction,[bar(base,M5_MS,1.1,1.11)]),null);
 });
