@@ -268,3 +268,10 @@ export function analyzeThreeTimeframes(m5,m15,h1,now=Date.now()) {
   }
   return none("Conditions H1/M15/M5 non réunies · signal suspendu", {confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS});
 }
+
+export function m5CycleState(serverNow) {
+  if (!Number.isFinite(serverNow)) throw new Error("Horloge Deriv invalide");
+  const closeAt = Math.floor(serverNow / M5_MS) * M5_MS + M5_MS;
+  return { closeAt, nextScanAt: closeAt + 7000, remainingMs: closeAt - serverNow,
+    progressPct: Math.min(100, Math.max(0, (serverNow - (closeAt - M5_MS)) / M5_MS * 100)) };
+}
