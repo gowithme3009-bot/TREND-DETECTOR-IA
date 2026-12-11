@@ -269,6 +269,38 @@ export function analyzeThreeTimeframes(m5,m15,h1,now=Date.now()) {
   return none("Conditions H1/M15/M5 non réunies · signal suspendu", {confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS});
 }
 
+
+export function createPrediction(pair, signal) {
+  if (!pair?.label || !signal?.direction ||
+      !Number.isFinite(signal.confirmationCloseMs) ||
+      !Number.isFinite(signal.targetCloseMs)) return null;
+  const id = pair.label + "|" + signal.confirmationCloseMs + "|" + signal.direction;
+  return {
+    id, pair: pair.label, direction: signal.direction,
+    confirmationCloseMs: signal.confirmationCloseMs,
+    targetOpenMs: signal.confirmationCloseMs,
+    targetCloseMs: signal.targetCloseMs,
+    reason: signal.reason || "", status: "EN COURS"
+  };
+}
+
+// null signifie que la bougie cible n'est pas encore disponible.
+export function evaluatePrediction(prediction, bars) {
+  if (!prediction || !Number.isFinite(prediction.targetOpenMs) ||
+      !Array.isArray(bars) || !bars.length) return null;
+  const target = bars.find(bar => bar.openMs === prediction.targetOpenMs);
+  if (target) {
+    const delta = target.close - target.open;
+    const won = prediction.direction === "HAUSSIÈRE" ? delta > 0 : delta < 0;
+    const lost = prediction.direction === "HAUSSIÈRE" ? delta < 0 : delta > 0;
+    return { status: won ? "GAGNÉE" : lost ? "PERDUE" : "NEUTRE", evaluatedAt: target.closeMs };
+  }
+  if (bars.at(-1).openMs > prediction.targetOpenMs) {
+    return { status: "ANNULÉE", reason: "Bougie cible absente" };
+  }
+  return null;
+}
+
 export function m5CycleState(serverNow) {
   if (!Number.isFinite(serverNow)) throw new Error("Horloge Deriv invalide");
   const closeAt = Math.ceil(serverNow / M5_MS) * M5_MS;
