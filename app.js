@@ -32,7 +32,7 @@ async function snapshot(){
   if(!PAIRS.some(p=>map.get("FRX"+p.symbol)?.open))return {now:serverNow(),marketClosed:true,items:PAIRS.map(pair=>({pair,error:"Marché Forex fermé ou suspendu selon Deriv"}))};
   const tasks=PAIRS.map(async p=>{const entry=map.get("FRX"+p.symbol);if(!entry)throw Error("Symbole Deriv absent : FRX"+p.symbol);if(!entry.open)throw Error("Marché fermé ou suspendu pour "+p.label);const symbol=entry.symbol;
    const q=await Promise.all([c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:300}),c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:900}),c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:3600})]);
-   const n=serverNow();return {pair:p,m5:candles(q[0].history?.candles,M5_MS,n),m15:candles(q[1].history?.candles,M15_MS,n),h1:candles(q[2].history?.candles,H1_MS,n)};
+   const n=serverNow();return {pair:p,m5:candles(q[0].candles,M5_MS,n),m15:candles(q[1].candles,M15_MS,n),h1:candles(q[2].candles,H1_MS,n)};
   });
   const settled=await Promise.allSettled(tasks);return {now:serverNow(),items:settled.map((x,i)=>x.status==="fulfilled"?x.value:{pair:PAIRS[i],error:x.reason?.message||"Erreur Deriv"})};
  }finally{c.close();}
