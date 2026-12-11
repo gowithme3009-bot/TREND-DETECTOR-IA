@@ -1,179 +1,63 @@
-import { PAIRS, M5_MS, M15_MS, normalizeClosedBars, analyzePair } from "./engine.js";
-const API = "https://biquote.io/api";
-const $ = id => document.getElementById(id);
-const STORAGE_KEY = "tdia-rebuild-predictions-v1";
-const THEME_STORAGE_KEY = "tdia-theme-v1";
-let busy = false, results = [], pending = [], history = [], currentTab = "pending";
-function applyTheme(theme) {
-  const light = theme === "light";
-  document.body.classList.toggle("light", light);
-  $("theme").textContent = light ? "Mode sombre" : "Mode clair";
+import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, m5CycleState } from "./engine.js";
+const WS_URL="wss://api.derivws.com/trading/v1/options/ws/public";
+const $=id=>document.getElementById(id), STORE="tdia-rebuild-predictions-v1", THEME="tdia-theme-v1";
+let busy=false,results=[],pending=[],history=[],tab="pending",offset=0,nextCycle=0,ready=false,retryAt=0;
+const serverNow=()=>Date.now()+offset;
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const utc=ms=>new Date(ms).toISOString().replace("T"," ").replace(".000Z"," UTC");
+const local=ms=>new Intl.DateTimeFormat("fr-FR",{timeZone:"Indian/Antananarivo",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(new Date(ms));
+function theme(t){document.body.classList.toggle("light",t==="light");$("theme").textContent=t==="light"?"Mode sombre":"Mode clair";}
+function save(){try{localStorage.setItem(STORE,JSON.stringify({pending:pending.slice(0,100),history:history.slice(0,300)}));}catch{}}
+function progress(n){$("progress").style.width=Math.round(n/7*100)+"%";$("progress-label").textContent="Analyse Deriv · "+Math.round(n/7*100)+" % · "+n+"/7 paires";}
+class DerivSocket{
+ constructor(){this.ws=null;this.seq=1;this.wait=new Map();}
+ connect(){return new Promise((resolve,reject)=>{const ws=new WebSocket(WS_URL);this.ws=ws;const timer=setTimeout(()=>{ws.close();reject(Error("Délai de connexion Deriv dépassé"));},12000);ws.onopen=()=>{clearTimeout(timer);resolve();};ws.onerror=()=>{clearTimeout(timer);reject(Error("Connexion WebSocket Deriv impossible"));};ws.onclose=()=>{for(const w of this.wait.values()){clearTimeout(w.t);w.reject(Error("Connexion Deriv interrompue"));}this.wait.clear();};ws.onmessage=e=>{let d;try{d=JSON.parse(e.data);}catch{return;}const w=this.wait.get(d.req_id);if(!w)return;clearTimeout(w.t);this.wait.delete(d.req_id);d.error?w.reject(Error(d.error.message||"Erreur Deriv")):w.resolve(d);};});}
+ request(payload){if(!this.ws||this.ws.readyState!==WebSocket.OPEN)return Promise.reject(Error("WebSocket Deriv non connecté"));const id=this.seq++;return new Promise((resolve,reject)=>{const t=setTimeout(()=>{this.wait.delete(id);reject(Error("Délai de réponse Deriv dépassé"));},16000);this.wait.set(id,{resolve,reject,t});try{this.ws.send(JSON.stringify({...payload,req_id:id}));}catch(e){clearTimeout(t);this.wait.delete(id);reject(e);}});}
+ close(){try{this.ws?.close();}catch{}this.ws=null;}
 }
-function saveTheme(theme) {
-  try { localStorage.setItem(THEME_STORAGE_KEY, theme); } catch {}
+function candles(raw,period,now){
+ if(!Array.isArray(raw))throw Error("OHLC Deriv absent");
+ const a=raw.map(c=>{const openMs=Number(c.epoch)*1000,o=Number(c.open),h=Number(c.high),l=Number(c.low),cl=Number(c.close);if(!Number.isFinite(openMs)||![o,h,l,cl].every(Number.isFinite)||o<=0||h<Math.max(o,cl,l)||l>Math.min(o,cl,h))throw Error("Bougie Deriv incohérente");return {time:new Date(openMs).toISOString(),openMs,closeMs:openMs+period,open:o,high:h,low:l,close:cl};}).filter(b=>b.closeMs<=now).sort((x,y)=>x.openMs-y.openMs);
+ for(let i=1;i<a.length;i++)if(a[i].openMs===a[i-1].openMs)throw Error("Bougies Deriv dupliquées");
+ if(a.length<60)throw Error("Historique clôturé insuffisant");
+ for(let i=Math.max(1,a.length-60);i<a.length;i++)if(a[i].openMs!==a[i-1].closeMs)throw Error("Les 60 dernières bougies Deriv ne sont pas consécutives");
+ const age=now-a.at(-1).closeMs;if(age< -1000||age>period+120000)throw Error("Dernière clôture Deriv trop ancienne ("+Math.round(age/1000)+" s)");
+ return a;
 }
-function loadHistory() {
-  try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-    pending = Array.isArray(data.pending) ? data.pending : [];
-    history = Array.isArray(data.history) ? data.history : [];
-  } catch { pending = []; history = []; }
-}
-function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ pending, history })); } catch {}
-}
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[char]));
-}
-function fmtTime(ms) {
-  return new Intl.DateTimeFormat("fr-FR", { timeZone:"Indian/Antananarivo", hour:"2-digit", minute:"2-digit", second:"2-digit" }).format(new Date(ms));
-}
-function fmtUtc(ms) { return new Date(ms).toISOString().replace("T"," ").replace(".000Z"," UTC"); }
-async function getBars(symbol, interval, duration) {
-  const url = API + "/" + symbol + "/ohlc?interval=" + interval + "&limit=500";
-  const response = await fetch(url, { cache:"no-store", signal:AbortSignal.timeout(18000) });
-  if (!response.ok) throw new Error("BiQuote HTTP " + response.status);
-  const data = await response.json();
-  const bars = normalizeClosedBars(data.bars, duration, Date.now());
-  if (bars.length < 50) throw new Error("Historique clôturé insuffisant");
-  const latest = bars.at(-1);
-  const age = Date.now() - latest.closeMs;
-  const maxAge = duration + 2 * 60 * 1000; // une période complète + 2 min de tolérance fournisseur
-  if (age < -120000 || age > maxAge) throw new Error("Dernière bougie " + interval + " trop ancienne (" + Math.round(age / 1000) + " s) ou horodatage futur");
-  return bars;
-}
-function updatePending(pair, bars) {
-  const latest = bars.at(-1);
-  const keep = [];
-  for (const item of pending) {
-    if (item.pair !== pair) { keep.push(item); continue; }
-    const outcome = bars.find(bar => bar.openMs === item.confirmationCloseMs);
-    if (outcome) {
-      const delta = outcome.close - outcome.open;
-      const win = item.direction === "HAUSSIÈRE" ? delta > 0 : delta < 0;
-      const loss = item.direction === "HAUSSIÈRE" ? delta < 0 : delta > 0;
-      history.unshift({ ...item, status: win ? "GAGNÉE" : loss ? "PERDUE" : "NEUTRE", resultOpen:outcome.open, resultClose:outcome.close, evaluatedAt:outcome.closeMs });
-    } else if (latest.openMs > item.confirmationCloseMs) {
-      history.unshift({ ...item, status:"ANNULÉE", reason:"Bougie M5 suivante absente : résultat non calculable", evaluatedAt:latest.closeMs });
-    } else keep.push(item);
-  }
-  pending = keep;
-}
-function addPrediction(pair, signal) {
-  if (!signal.direction) return;
-  const id = pair + "|" + signal.confirmationCloseMs + "|" + signal.direction;
-  if (pending.some(item => item.id === id) || history.some(item => item.id === id)) return;
-  pending.unshift({
-    id, pair, direction:signal.direction, createdAt:Date.now(),
-    confirmationCloseMs:signal.confirmationCloseMs,
-    expectedOpenMs:signal.confirmationCloseMs,
-    targetCloseMs:signal.targetCloseMs,
-    reason:signal.reason, status:"EN COURS"
+async function snapshot(){
+ const c=new DerivSocket();try{
+  await c.connect();const clockStart=Date.now();const pair=await Promise.all([c.request({time:1}),c.request({active_symbols:"brief"})]);
+  const clockReceived=Date.now(),epoch=Number(pair[0].time)*1000;if(!Number.isFinite(epoch)||epoch<1e12)throw Error("Horloge serveur Deriv invalide");offset=epoch-((clockStart+clockReceived)/2);
+  const map=new Map();for(const s of pair[1].active_symbols||[]){const code=String(s.underlying_symbol||s.symbol||"").toUpperCase();if(code)map.set(code,{symbol:String(s.underlying_symbol||s.symbol),open:s.exchange_is_open!==0&&s.exchange_is_open!==false&&s.is_trading_suspended!==1});}
+  if(!PAIRS.some(p=>map.get("FRX"+p.symbol)?.open))return {now:serverNow(),marketClosed:true,items:PAIRS.map(pair=>({pair,error:"Marché Forex fermé ou suspendu selon Deriv"}))};
+  const tasks=PAIRS.map(async p=>{const entry=map.get("FRX"+p.symbol);if(!entry)throw Error("Symbole Deriv absent : FRX"+p.symbol);if(!entry.open)throw Error("Marché fermé ou suspendu pour "+p.label);const symbol=entry.symbol;
+   const q=await Promise.all([c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:300}),c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:900}),c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:3600})]);
+   const n=serverNow();return {pair:p,m5:candles(q[0].candles,M5_MS,n),m15:candles(q[1].candles,M15_MS,n),h1:candles(q[2].candles,H1_MS,n)};
   });
+  const settled=await Promise.allSettled(tasks);return {now:serverNow(),items:settled.map((x,i)=>x.status==="fulfilled"?x.value:{pair:PAIRS[i],error:x.reason?.message||"Erreur Deriv"})};
+ }finally{c.close();}
 }
-function renderPairs() {
-  $("pairs").innerHTML = results.map(item => {
-    if (item.error) return `<article class="pair-card"><div class="pair-top"><strong>${escapeHtml(item.pair)}</strong><span class="pill">INDISPONIBLE</span></div><p class="reason">${escapeHtml(item.error)}</p></article>`;
-    const dir = item.signal?.direction;
-    const pill = dir === "HAUSSIÈRE" ? "up" : dir === "BAISSIÈRE" ? "down" : "";
-    const label = dir || "AUCUNE DÉTECTION";
-    const last = item.m5.at(-1);
-    return `<article class="pair-card">
-      <div class="pair-top"><strong>${escapeHtml(item.pair)}</strong><span class="pill ${pill}">${escapeHtml(label)}</span></div>
-      <p>Dernière clôture M5 : ${escapeHtml(fmtUtc(last.closeMs))}</p>
-      <p>Prix de clôture : ${Number(last.close).toFixed(item.pair.includes("JPY")?3:5)}</p>
-      <p class="reason">${escapeHtml(item.signal?.reason || "Aucune confirmation complète.")}</p>
-    </article>`;
-  }).join("") || '<div class="empty">Aucun résultat disponible.</div>';
-  $("pairs-count").textContent = results.filter(item => !item.error).length + " / 7";
-  $("signals-count").textContent = results.filter(item => item.signal?.direction).length;
+function evaluate(pair,bars){const keep=[];for(const p of pending){if(p.pair!==pair.label){keep.push(p);continue;}const b=bars.find(x=>x.openMs===p.targetOpenMs);if(b){const d=b.close-b.open,w=p.direction==="HAUSSIÈRE"?d>0:d<0,l=p.direction==="HAUSSIÈRE"?d<0:d>0;history.unshift({...p,status:w?"GAGNÉE":l?"PERDUE":"NEUTRE",evaluatedAt:b.closeMs});}else if(bars.at(-1).openMs>p.targetOpenMs)history.unshift({...p,status:"ANNULÉE",reason:"Bougie cible absente"});else keep.push(p);}pending=keep;}
+function addSignal(pair,s){if(!s.direction)return;const id=pair.label+"|"+s.confirmationCloseMs+"|"+s.direction;if(pending.some(x=>x.id===id)||history.some(x=>x.id===id))return;pending.unshift({id,pair:pair.label,direction:s.direction,confirmationCloseMs:s.confirmationCloseMs,targetOpenMs:s.confirmationCloseMs,targetCloseMs:s.targetCloseMs,reason:s.reason,status:"EN COURS"});}
+function render(){
+ $("pairs").innerHTML=results.map(x=>{if(x.error)return '<article class="pair-card"><strong>'+esc(x.pair.label)+'</strong><p class="reason">'+esc(x.error)+'</p></article>';const d=x.signal?.direction||"AUCUNE DÉTECTION",last=x.m5.at(-1);return '<article class="pair-card"><div class="pair-top"><strong>'+esc(x.pair.label)+'</strong><span class="pill '+(d==="HAUSSIÈRE"?"up":d==="BAISSIÈRE"?"down":"")+'">'+esc(d)+'</span></div><p>Clôture M5 : '+esc(utc(last.closeMs))+'</p><p>Prix : '+last.close.toFixed(x.pair.symbol.includes("JPY")?3:5)+'</p><p class="reason">'+esc(x.signal?.reason||"Conditions complètes non réunies.")+'</p></article>';}).join("")||'<div class="empty">Aucun résultat.</div>';
+ $("pairs-count").textContent=results.filter(x=>!x.error).length+" / 7";$("signals-count").textContent=results.filter(x=>x.signal?.direction).length;
+ const list=tab==="pending"?pending:history;$("list-title").textContent=tab==="pending"?"Prédictions en cours":"Historique des résultats";
+ $("signal-list").innerHTML=list.length?list.slice(0,80).map(x=>'<article class="item"><strong>'+esc(x.pair)+' · '+esc(x.direction)+' · '+esc(x.status)+'</strong><span class="muted">Confirmation : '+esc(utc(x.confirmationCloseMs))+'</span><p class="muted">'+esc(x.reason||"")+'</p></article>').join(""):'<div class="empty">'+(tab==="pending"?"Aucune prédiction en cours.":"Aucun résultat terminé.")+'</div>';
+ $("pending-count").textContent=pending.length;$("history-count").textContent=history.length;
 }
-function renderList() {
-  const items = currentTab === "pending" ? pending : history;
-  $("list-title").textContent = currentTab === "pending" ? "Prédictions en cours" : "Historique des résultats";
-  $("signal-list").innerHTML = items.length ? items.slice(0,80).map(item => `<article class="item">
-    <strong>${escapeHtml(item.pair)} · ${escapeHtml(item.direction)} · ${escapeHtml(item.status)}</strong>
-    <span class="muted">Confirmation : ${escapeHtml(fmtUtc(item.confirmationCloseMs))}</span>
-    <p class="muted">${escapeHtml(item.reason || item.resultReason || "")}</p>
-  </article>`).join("") : '<div class="empty">' + (currentTab === "pending" ? "Aucune prédiction en cours." : "Aucun résultat terminé.") + '</div>';
-  $("pending-count").textContent = pending.length;
-  $("history-count").textContent = history.length;
+function schedule(now=serverNow()){nextCycle=m5CycleState(now).nextScanAt;ready=true;}
+async function runScan(){
+ if(busy)return;busy=true;$("scan").disabled=true;$("status").textContent="Connexion à Deriv · synchronisation serveur…";progress(0);
+ try{const data=await snapshot();progress(7);retryAt=0;if(data.marketClosed){results=data.items;save();render();$("status").textContent="Marché Forex fermé · Deriv confirme la suspension";$("source-status").textContent="DERIV · MARCHÉ FERMÉ";$("last-scan").textContent=local(Date.now());schedule(data.now);return;}results=data.items.map(x=>{if(x.error)return x;evaluate(x.pair,x.m5);const signal=analyzeThreeTimeframes(x.m5,x.m15,x.h1,data.now);addSignal(x.pair,signal);return {...x,signal};});save();render();const ok=results.filter(x=>!x.error).length,n=results.filter(x=>x.signal?.direction).length;$("status").textContent=ok===7?"Deriv synchronisé · "+n+" détection(s)":"Données Deriv partielles · "+ok+"/7 paires";$("source-status").textContent=ok===7?"DERIV · 7/7 CONNECTÉ":"DERIV · CONTRÔLE PARTIEL";$("last-scan").textContent=local(Date.now());schedule(data.now);}
+ catch(e){$("status").textContent="Connexion Deriv indisponible · analyse suspendue";$("source-status").textContent="DERIV · HORS LIGNE";$("pairs").innerHTML='<div class="empty">'+esc(e?.message||"Erreur de connexion")+'. Aucune prédiction créée.</div>';ready=false;retryAt=Date.now()+30000;$("cycle-label").textContent="Reconnexion Deriv automatique dans 30 secondes.";}
+ finally{busy=false;$("scan").disabled=false;}
 }
-function setProgress(done, total) {
-  const pct = Math.round(done / total * 100);
-  $("progress").style.width = pct + "%";
-  $("progress-label").textContent = "Analyse automatique · " + pct + " % · " + done + "/" + total + " paires";
-}
-async function runScan() {
-  if (busy) return;
-  busy = true;
-  $("scan").disabled = true;
-  $("status").textContent = "Analyse des sept paires en cours…";
-  setProgress(0, PAIRS.length);
-  const scans = await Promise.all(PAIRS.map(async pair => {
-    try {
-      const [m5, m15] = await Promise.all([
-        getBars(pair.symbol, "5m", M5_MS),
-        getBars(pair.symbol, "15m", M15_MS)
-      ]);
-      updatePending(pair.label, m5);
-      const signal = analyzePair(m5, m15, Date.now());
-      addPrediction(pair.label, signal);
-      return { pair:pair.label, m5, signal };
-    } catch (error) {
-      return { pair:pair.label, error:error?.message || "Erreur inconnue" };
-    } finally {
-      const done = Number($("progress-label").dataset.done || 0) + 1;
-      $("progress-label").dataset.done = String(done);
-      setProgress(done, PAIRS.length);
-    }
-  }));
-  results = scans;
-  $("progress-label").dataset.done = "0";
-  persist();
-  renderPairs();
-  renderList();
-  const ok = scans.filter(item => !item.error).length;
-  const signals = scans.filter(item => item.signal?.direction).length;
-  $("status").textContent = ok === 7 ? "Scan terminé · " + signals + " détection(s) confirmée(s)" : "Scan partiel · " + ok + "/7 paires avec données valides";
-  $("source-status").textContent = ok === 7 ? "BIQUOTE · DONNÉES VALIDÉES" : "BIQUOTE · CONTRÔLE PARTIEL";
-  $("last-scan").textContent = fmtTime(Date.now());
-  busy = false;
-  $("scan").disabled = false;
-}
-function nextCycleAt(now = Date.now()) {
-  return Math.floor(now / M5_MS) * M5_MS + M5_MS + 7000;
-}
-let nextCycle = nextCycleAt();
-function tick() {
-  const now = Date.now();
-  if (now >= nextCycle && !busy) {
-    nextCycle = nextCycleAt(now);
-    runScan();
-  }
-  const remaining = Math.max(0, nextCycle - now);
-  const seconds = Math.ceil(remaining / 1000);
-  $("countdown").textContent = String(Math.floor(seconds / 60)).padStart(2,"0") + ":" + String(seconds % 60).padStart(2,"0");
-  $("cycle-progress").style.width = Math.min(100, Math.max(0, (1 - remaining / (5 * 60 * 1000)) * 100)) + "%";
-}
-$("scan").addEventListener("click", () => runScan());
-applyTheme((() => {
-  try { return localStorage.getItem(THEME_STORAGE_KEY) === "light" ? "light" : "dark"; }
-  catch { return "dark"; }
-})());
-$("theme").addEventListener("click", () => {
-  const theme = document.body.classList.contains("light") ? "dark" : "light";
-  applyTheme(theme);
-  saveTheme(theme);
-});
-$("tab-pending").addEventListener("click", () => {
-  currentTab = "pending"; $("tab-pending").classList.add("active"); $("tab-history").classList.remove("active"); renderList();
-});
-$("tab-history").addEventListener("click", () => {
-  currentTab = "history"; $("tab-history").classList.add("active"); $("tab-pending").classList.remove("active"); renderList();
-});
-loadHistory();
-renderList();
-tick();
-setInterval(tick, 1000);
-runScan();
+function tick(){const n=serverNow();if(!busy&&((ready&&n>=nextCycle)||(!ready&&retryAt&&Date.now()>=retryAt))){schedule(n);void runScan();}const cycle=m5CycleState(n),rem=ready?cycle.remainingMs:M5_MS,s=Math.ceil(rem/1000);$("countdown").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");$("cycle-progress").style.width=(ready?cycle.progressPct:0)+"%";$("cycle-label").textContent=ready?"Clôture M5 selon l’horloge Deriv · scan 7 secondes après.":"Synchronisation Deriv en attente."; }
+try{const t=localStorage.getItem(THEME);theme(t==="light"?"light":"dark");}catch{theme("dark");}
+$("theme").addEventListener("click",()=>{const t=document.body.classList.contains("light")?"dark":"light";theme(t);try{localStorage.setItem(THEME,t);}catch{}});
+$("scan").addEventListener("click",()=>void runScan());
+$("tab-pending").addEventListener("click",()=>{tab="pending";$("tab-pending").classList.add("active");$("tab-history").classList.remove("active");render();});
+$("tab-history").addEventListener("click",()=>{tab="history";$("tab-history").classList.add("active");$("tab-pending").classList.remove("active");render();});
+try{const d=JSON.parse(localStorage.getItem(STORE)||"{}");pending=Array.isArray(d.pending)?d.pending:[];history=Array.isArray(d.history)?d.history:[];}catch{}
+render();tick();setInterval(tick,250);void runScan();

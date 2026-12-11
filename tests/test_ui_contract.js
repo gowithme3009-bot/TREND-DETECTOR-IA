@@ -21,11 +21,23 @@ test("new engine exports the functions consumed by the app",()=>{
  assert.match(app,/from "\.\/engine\.js"/);
 });
 
+test("Deriv OHLC candles are read from the documented candles response field",()=>{
+ assert.match(app,/candles\(q\[0\]\.candles,M5_MS,n\)/);
+ assert.match(app,/candles\(q\[1\]\.candles,M15_MS,n\)/);
+ assert.match(app,/candles\(q\[2\]\.candles,H1_MS,n\)/);
+ assert.doesNotMatch(app,/q\[0\]\.history\?\.candles/);
+});
+
 test("theme preference is restored before first paint and persisted on toggle",()=>{
  assert.match(html,/tdia-theme-v1/);
- assert.match(app,/localStorage\.setItem\(THEME_STORAGE_KEY, theme\)/);
- assert.match(app,/applyTheme\(/);
+ assert.match(app,/localStorage\.setItem\(THEME,\s*t\)/);
+ assert.match(app,/function theme\(/);
 });
-test("market data freshness is limited to one interval plus two minutes",()=>{
- assert.match(app,/const maxAge = duration \+ 2 \* 60 \* 1000/);
+test("laboratory uses Deriv public WebSocket and server clock for the M5 cycle",()=>{
+ assert.match(app,/wss:\/\/api\.derivws\.com\/trading\/v1\/options\/ws\/public/);
+ assert.match(app,/c\.request\(\{time:1\}\)/);
+ assert.match(app,/serverNow\(\)/);
+ assert.match(app,/granularity:3600/);
+ assert.match(app,/analyzeThreeTimeframes/);
+ assert.match(html,/H1 \+ M15 \+ M5/);
 });

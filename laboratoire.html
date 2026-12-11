@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#071426"><meta name="description" content="Laboratoire Forex M5/M15 — analyse technique éducative.">
+<meta name="theme-color" content="#071426"><meta name="description" content="Laboratoire Forex Deriv H1/M15/M5 — analyse technique éducative.">
 <title>Trend Detector IA — Laboratoire Forex</title>
 <link rel="stylesheet" href="laboratoire-clean.css?v=1">
 </head>
@@ -17,26 +17,26 @@ try {
  <div class="brand"><div class="mark">↗</div><div><strong>TREND DETECTOR IA</strong><small>LABORATOIRE FOREX · DÉMO</small></div></div>
  <div class="actions"><span class="demo">AUCUN ORDRE</span><button id="theme" type="button">Mode clair</button><button class="primary" id="scan" type="button">Analyser maintenant</button></div>
 </header>
-<section class="intro"><div class="eyebrow">MOTEUR NEUF · SEPT PAIRES FOREX</div><h1>Confirmation synchronisée M5 + M15</h1><p>Trois bougies clôturées · corps uniquement · RSI bleu et MACD rouge parallèles.</p></section>
+<section class="intro"><div class="eyebrow">MOTEUR NEUF · SEPT PAIRES FOREX</div><h1>Stratégie synchronisée Deriv · H1 + M15 + M5</h1><p>Bougies Deriv clôturées uniquement · RSI bleu plus pentu que MACD rouge · aucun ordre.</p></section>
 <section class="stats">
  <article class="stat"><span>PAIRES CONTRÔLÉES</span><strong id="pairs-count">0 / 7</strong></article>
  <article class="stat"><span>DÉTECTIONS VALIDÉES</span><strong id="signals-count">0</strong></article>
  <article class="stat"><span>DERNIER SCAN</span><strong id="last-scan">—</strong></article>
 </section>
 <section class="panel">
- <div class="panel-head"><div><div class="eyebrow">ÉTAT DU MOTEUR</div><h2 id="status">Initialisation…</h2></div><span class="pill" id="source-status">BIQUOTE · M5 / M15</span></div>
+ <div class="panel-head"><div><div class="eyebrow">ÉTAT DU MOTEUR</div><h2 id="status">Initialisation…</h2></div><span class="pill" id="source-status">DERIV · H1 / M15 / M5</span></div>
  <div class="progress"><span id="progress"></span></div><div class="muted" id="progress-label">En attente · 0 % · 0/7</div>
 </section>
 <section class="panel">
- <div class="timer"><div><div class="eyebrow">PROCHAIN CYCLE AUTOMATIQUE · M5</div><strong id="countdown">05:00</strong></div><div class="muted" id="cycle-label">Scan aligné sur la clôture M5 + 7 secondes.</div></div>
+ <div class="timer"><div><div class="eyebrow">PROCHAIN CYCLE AUTOMATIQUE · HORLOGE DERIV M5</div><strong id="countdown">05:00</strong></div><div class="muted" id="cycle-label">Scan 7 secondes après la clôture M5 selon l’heure serveur Deriv.</div></div>
  <div class="progress"><span id="cycle-progress"></span></div>
 </section>
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">RADAR</div><h2>Résultat détaillé par paire</h2></div><span class="pill">UTC affiché · Madagascar UTC+3</span></div><div class="pairs" id="pairs"><div class="empty">Chargement des données réelles…</div></div></section>
 <section class="panel">
  <div class="eyebrow">RÈGLES ACTIVES · MODÈLE UNIQUE</div>
- <h2>Trois bougies clôturées en M5 et M15</h2>
- <p class="muted">Haussier : petite bougie rouge, puis bougie verte dont le corps est au moins deux fois plus grand ; les bases des deux corps doivent être alignées à 15 % maximum du plus petit corps ; troisième bougie verte, taille libre.</p>
- <p class="muted">Baissier : règle inverse. Les mèches ne sont jamais utilisées. La clôture de M5 bougie 2 doit être exactement celle de M15 bougie 3. RSI bleu et MACD rouge doivent rester parallèles sur 20 valeurs valides.</p>
+ <h2>H1 : modèle de 4 ou 5 bougies · M15 et M5 : majorité directionnelle</h2>
+ <p class="muted">H1 haussier : petite bougie rouge, puis verte de corps plus grand, bases alignées à 15 % maximum ; modèle de 4 bougies avec dernière verte, ou modèle de 5 avec quatrième rouge et cinquième verte. Modèle baissier inversé. Les mèches ne comptent pas.</p>
+ <p class="muted">M15 et M5 : au moins 2 des 3 dernières bougies clôturées dans le sens H1. Sur H1, M15 et M5, RSI bleu et MACD rouge doivent avoir la même pente, avec une pente RSI supérieure.</p>
 </section>
 <section class="panel">
  <div class="eyebrow">GUIDE VISUEL · RSI ET MACD</div>
@@ -46,7 +46,7 @@ try {
 </section>
 <nav class="tabs"><button id="tab-pending" class="active" type="button">Prédictions <span id="pending-count">0</span></button><button id="tab-history" type="button">Historique <span id="history-count">0</span></button></nav>
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">UNE SEULE BOUGIE À ÉVALUER</div><h2 id="list-title">Prédictions en cours</h2></div></div><div class="list" id="signal-list"><div class="empty">Aucune prédiction.</div></div></section>
-<footer class="footer">Données externes BiQuote · les signaux sont suspendus si une donnée manque, est périmée ou désynchronisée. Outil éducatif, aucun ordre de trading.</footer>
+<footer class="footer">Données publiques Deriv · heure serveur synchronisée · signaux suspendus si une donnée manque, est périmée ou désynchronisée. Outil éducatif, aucun ordre de trading.</footer>
 </div>
-<script type="module" src="app.js?v=theme-persist-2"></script>
+<script type="module" src="app.js?v=deriv-server-clock-h1-v1"></script>
 </body></html>

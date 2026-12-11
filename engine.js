@@ -204,3 +204,74 @@ export function analyzePair(m5Bars, m15Bars, now = Date.now()) {
     m15: m15Pattern.map(bar => ({ time: bar.time, open: bar.open, close: bar.close }))
   };
 }
+
+
+export const H1_MS = 3600000;
+function slope(series, window = 5) {
+  const values = series.slice(-20).map(Number);
+  if (values.length !== 20 || values.some(v => !Number.isFinite(v))) return null;
+  const mean = values.reduce((a,b)=>a+b,0)/values.length;
+  const sd = Math.sqrt(values.reduce((s,v)=>s+(v-mean)**2,0)/values.length);
+  if (sd < 1e-12) return null;
+  const normalized = values.map(v=>(v-mean)/sd).slice(-window);
+  const n=normalized.length, mx=(n-1)/2, my=normalized.reduce((a,b)=>a+b,0)/n;
+  let num=0,den=0;
+  for(let i=0;i<n;i++){num+=(i-mx)*(normalized[i]-my);den+=(i-mx)**2;}
+  return den ? num/den : null;
+}
+export function rsiMacdDirection(bars, direction) {
+  if (!Array.isArray(bars) || bars.length < 60) return false;
+  const closes=bars.slice(-60).map(b=>b.close), rv=rsi(closes,14), mv=macd(closes);
+  const rs=slope(rv.filter(Number.isFinite)), ms=slope(mv.filter(Number.isFinite));
+  const sign=direction==="HAUSSIÈRE"?1:direction==="BAISSIÈRE"?-1:0;
+  return !!sign && rs!==null && ms!==null && sign*rs>0 && sign*ms>0 && Math.abs(rs)>Math.abs(ms);
+}
+export function h1BodyPattern(bars, direction) {
+  const sign=direction==="HAUSSIÈRE"?1:-1;
+  const test=(seq,five)=>{
+    const [a,b,c,d,e]=seq;
+    const body=x=>Math.abs(x.close-x.open);
+    const dir=x=>bodyDirection(x);
+    if(dir(a)!==-sign || dir(b)!==sign || body(a)<=0 || body(b)<=body(a)) return false;
+    const edge=x=>sign===1?Math.min(x.open,x.close):Math.max(x.open,x.close);
+    if(Math.abs(edge(a)-edge(b))>Math.min(body(a),body(b))*0.15) return false;
+    if(five) return dir(d)===-sign && dir(e)===sign;
+    return dir(d)===sign;
+  };
+  const last5=bars.slice(-5), last4=bars.slice(-4);
+  if(last5.length===5 && last5.every((b,i)=>i===0||b.openMs===last5[i-1].closeMs) && test(last5,true)) return "5 bougies";
+  if(last4.length===4 && last4.every((b,i)=>i===0||b.openMs===last4[i-1].closeMs) && test(last4,false)) return "4 bougies";
+  return null;
+}
+function majorityDirection(bars,direction) {
+  if(!Array.isArray(bars)||bars.length<3) return false;
+  const tail=bars.slice(-3);
+  try { validateLastConsecutive(tail,tail[0].closeMs-tail[0].openMs,3); } catch { return false; }
+  const sign=direction==="HAUSSIÈRE"?1:-1;
+  return tail.filter(b=>bodyDirection(b)===sign).length>=2;
+}
+export function analyzeThreeTimeframes(m5,m15,h1,now=Date.now()) {
+  const none=(reason,extra={})=>({direction:null,reason,...extra});
+  for(const [bars,duration,label] of [[m5,M5_MS,"M5"],[m15,M15_MS,"M15"],[h1,H1_MS,"H1"]]){
+    if(!Array.isArray(bars)||bars.length<60) return none("Historique "+label+" insuffisant");
+    try { validateLastConsecutive(bars,duration,3); } catch(e) { return none(label+" : "+e.message); }
+    if(bars.at(-1).closeMs>now) return none(label+" : dernière bougie non clôturée");
+  }
+  const last=m5.at(-1), targetCloseMs=last.closeMs, targetOpenMs=targetCloseMs;
+  const candidates=["HAUSSIÈRE","BAISSIÈRE"];
+  for(const direction of candidates){
+    const pattern=h1BodyPattern(h1,direction);
+    if(!pattern) continue;
+    if(!majorityDirection(m15,direction)||!majorityDirection(m5,direction)) continue;
+    if(!rsiMacdDirection(h1,direction)||!rsiMacdDirection(m15,direction)||!rsiMacdDirection(m5,direction)) continue;
+    return {direction,reason:"H1 "+pattern+" validé · M15 et M5 alignés · RSI plus pentu que MACD sur les trois unités",confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS};
+  }
+  return none("Conditions H1/M15/M5 non réunies · signal suspendu", {confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS});
+}
+
+export function m5CycleState(serverNow) {
+  if (!Number.isFinite(serverNow)) throw new Error("Horloge Deriv invalide");
+  const closeAt = Math.ceil(serverNow / M5_MS) * M5_MS;
+  return { closeAt, nextScanAt: closeAt + 7000, remainingMs: closeAt - serverNow,
+    progressPct: Math.min(100, Math.max(0, (serverNow - (closeAt - M5_MS)) / M5_MS * 100)) };
+}
