@@ -1,0 +1,45 @@
+name: Backtest comparatif du filtre de liquidité
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "engine.js"
+      - "liquidity.js"
+      - "scripts/liquidity_backtest.mjs"
+      - "scripts/deriv_history_export.mjs"
+      - "tests/test_liquidity.js"
+      - ".github/workflows/liquidity-backtest.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  comparative-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vérifier le moteur et le détecteur
+        run: |
+          npm run test:engine
+          node --test tests/test_liquidity.js
+      - name: Exporter l'historique public Deriv M5, M15 et H1
+        run: node scripts/deriv_history_export.mjs --output deriv-history.json
+      - name: Comparer la stratégie active avec et sans filtre de liquidité
+        run: node scripts/liquidity_backtest.mjs deriv-history.json liquidity-backtest-report.json
+      - name: Publier les rapports du backtest
+        uses: actions/upload-artifact@v4
+        with:
+          name: backtest-comparatif-liquidite-deriv
+          path: |
+            liquidity-backtest-report.json
+            deriv-history.json
+          if-no-files-found: error
+          retention-days: 30
