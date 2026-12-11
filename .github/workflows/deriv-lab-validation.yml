@@ -21,3 +21,49 @@ jobs:
           node --check engine.js
       - name: Tester les règles du moteur et le contrat de l'interface
         run: node --test tests/test_engine_rebuild.js tests/test_ui_contract.js
+      - name: Vérifier la connexion publique Deriv et les sept symboles
+        run: |
+          node --input-type=module <<'NODE'
+          const ws = new WebSocket("wss://api.derivws.com/trading/v1/options/ws/public");
+          let next = 1;
+          const pending = new Map();
+          ws.onmessage = event => {
+            const data = JSON.parse(event.data);
+            const item = pending.get(data.req_id);
+            if (!item) return;
+            clearTimeout(item.timer);
+            pending.delete(data.req_id);
+            data.error ? item.reject(new Error(data.error.message)) : item.resolve(data);
+          };
+          const request = (payload) => new Promise((resolve, reject) => {
+            const req_id = next++;
+            const timer = setTimeout(() => { pending.delete(req_id); reject(new Error("Deriv timeout")); }, 15000);
+            pending.set(req_id, { resolve, reject, timer });
+            ws.send(JSON.stringify({ ...payload, req_id }));
+          });
+          const pairs = ["EURUSD","GBPUSD","USDJPY","AUDUSD","USDCHF","USDCAD","NZDUSD"];
+          try {
+            await new Promise((resolve, reject) => {
+              ws.onopen = resolve;
+              ws.onerror = () => reject(new Error("WebSocket Deriv indisponible"));
+              setTimeout(() => reject(new Error("Connexion Deriv timeout")), 12000);
+            });
+            const [clock, active] = await Promise.all([request({time:1}), request({active_symbols:"brief"})]);
+            if (!Number.isFinite(Number(clock.time))) throw new Error("Heure serveur Deriv invalide");
+            const symbols = new Set((active.active_symbols || []).map(x => String(x.underlying_symbol || x.symbol || "").toUpperCase()));
+            for (const pair of pairs) {
+              const symbol = "FRX" + pair;
+              if (!symbols.has(symbol)) throw new Error("Symbole Deriv manquant : " + symbol);
+              for (const granularity of [300,900,3600]) {
+                const result = await request({ticks_history:symbol,count:70,end:"latest",style:"candles",granularity});
+                const candles = result.history?.candles;
+                if (!Array.isArray(candles) || candles.length < 60) throw new Error("Historique insuffisant : " + symbol + " / " + granularity);
+                console.log("OK Deriv " + symbol + " · " + granularity + " s · " + candles.length + " bougies");
+              }
+            }
+            console.log("Connexion, horloge et 21 flux OHLC Deriv validés.");
+          } finally {
+            for (const item of pending.values()) { clearTimeout(item.timer); item.reject(new Error("Test terminé")); }
+            ws.close();
+          }
+          NODE
