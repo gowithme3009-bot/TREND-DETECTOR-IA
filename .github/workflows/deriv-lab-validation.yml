@@ -50,10 +50,13 @@ jobs:
             });
             const [clock, active] = await Promise.all([request({time:1}), request({active_symbols:"brief"})]);
             if (!Number.isFinite(Number(clock.time))) throw new Error("Heure serveur Deriv invalide");
-            const symbols = new Set((active.active_symbols || []).map(x => String(x.underlying_symbol || x.symbol || "").toUpperCase()));
+            const symbols = active.active_symbols || [];
             for (const pair of pairs) {
-              const symbol = "frx" + pair;
-              if (!symbols.has(symbol.toUpperCase())) throw new Error("Symbole Deriv manquant : " + symbol);
+              const found = symbols.find(x => String(x.underlying_symbol || x.symbol || "").toUpperCase() === "FRX" + pair)
+                || symbols.find(x => String(x.display_name || x.underlying_symbol_name || "").replace(/[^A-Z]/gi, "").toUpperCase() === pair);
+              if (!found) throw new Error("Symbole Deriv manquant : FRX" + pair);
+              const symbol = found.underlying_symbol || found.symbol;
+              console.log("Symbole Deriv résolu " + pair + " : " + symbol + " · " + JSON.stringify(found));
               for (const granularity of [300,900,3600]) {
                 const result = await request({ticks_history:symbol,count:70,end:"latest",style:"candles",granularity});
                 const candles = result.history?.candles;
