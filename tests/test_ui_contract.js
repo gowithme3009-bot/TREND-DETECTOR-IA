@@ -18,7 +18,7 @@ test("dashboard exposes all controls used by the new app",()=>{
 test("new engine exports the functions consumed by the app",()=>{
  for(const token of ["PAIRS","M5_MS","M15_MS","normalizeClosedBars","analyzePair"])
   assert.ok(engine.includes("export const "+token) || engine.includes("export function "+token));
- assert.match(app,/from "\.\/engine\.js"/);
+ assert.match(app,/from "\.\/engine\.js(?:\?[^"]*)?"/);
 });
 
 test("Deriv OHLC candles are read from the documented candles response field",()=>{

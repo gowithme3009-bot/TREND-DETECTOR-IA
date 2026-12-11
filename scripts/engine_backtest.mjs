@@ -1,223 +1,110 @@
 #!/usr/bin/env node
 /**
- * Backtest indépendant du moteur réellement utilisé par laboratoire.html.
- * Rejoue les règles engine.js sans modifier les paramètres ni utiliser de données futures.
+ * Backtest sans anticipation du moteur réellement appelé par laboratoire.html.
+ * Chaque signal est recalculé à la clôture M5 avec les seules bougies déjà clôturées
+ * sur M5, M15 et H1, puis évalué sur l'unique bougie M5 suivante.
  */
-import { writeFileSync } from "node:fs";
-import {
-  PAIRS, M5_MS, M15_MS, normalizeClosedBars,
-  candlePattern, rsi, macd, normalizedParallel
-} from "../engine.js";
+import { readFileSync, writeFileSync } from "node:fs";
+import { PAIRS, M5_MS, M15_MS, H1_MS, normalizeClosedBars, analyzeThreeTimeframes } from "../engine.js";
 
 const COST_PIPS = 1.2;
-const START_WARMUP = 60;
+const WARMUP = 60;
 
 function summarize(trades) {
   const wins = trades.filter(t => t.net_pips > 0);
   const losses = trades.filter(t => t.net_pips < 0);
   const neutral = trades.filter(t => t.net_pips === 0);
-  const net = trades.reduce((s, t) => s + t.net_pips, 0);
-  const gross = trades.reduce((s, t) => s + t.gross_pips, 0);
-  let equity = 0, peak = 0, maxDrawdown = 0;
-  for (const trade of trades) {
-    equity += trade.net_pips;
-    peak = Math.max(peak, equity);
-    maxDrawdown = Math.max(maxDrawdown, peak - equity);
-  }
+  const net = trades.reduce((s,t)=>s+t.net_pips,0);
+  let equity=0,peak=0,maxDrawdown=0;
+  for(const trade of trades){equity+=trade.net_pips;peak=Math.max(peak,equity);maxDrawdown=Math.max(maxDrawdown,peak-equity);}
   return {
-    signals: trades.length,
-    wins: wins.length,
-    losses: losses.length,
-    neutral: neutral.length,
-    win_rate_percent: wins.length + losses.length
-      ? Number((100 * wins.length / (wins.length + losses.length)).toFixed(2)) : null,
-    gross_pips_before_costs: Number(gross.toFixed(2)),
-    estimated_cost_pips: Number((trades.length * COST_PIPS).toFixed(2)),
-    net_pips_after_assumed_costs: Number(net.toFixed(2)),
-    expectancy_net_pips_per_signal: trades.length
-      ? Number((net / trades.length).toFixed(3)) : null,
-    max_drawdown_net_pips: Number(maxDrawdown.toFixed(2))
+    signals:trades.length,wins:wins.length,losses:losses.length,neutral:neutral.length,
+    win_rate_percent:wins.length+losses.length?Number((100*wins.length/(wins.length+losses.length)).toFixed(2)):null,
+    estimated_cost_pips:Number((trades.length*COST_PIPS).toFixed(2)),
+    net_pips_after_assumed_costs:Number(net.toFixed(2)),
+    expectancy_net_pips_per_signal:trades.length?Number((net/trades.length).toFixed(3)):null,
+    max_drawdown_net_pips:Number(maxDrawdown.toFixed(2))
   };
 }
-
-function groupTrades(trades, keyFn) {
-  const groups = new Map();
-  for (const trade of trades) {
-    const key = keyFn(trade);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(trade);
-  }
-  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, items]) => ({ group: key, ...summarize(items) }));
+function group(trades,key){
+  const map=new Map();
+  for(const t of trades){const k=key(t);if(!map.has(k))map.set(k,[]);map.get(k).push(t);}
+  return [...map].map(([name,items])=>({group:name,...summarize(items)}));
 }
-
-function runPair(pair, raw) {
-  if (!Array.isArray(raw?.M5) || !Array.isArray(raw?.M15)) {
-    throw new Error("Historique M5/M15 absent");
-  }
-  const m5 = normalizeClosedBars(raw.M5, M5_MS, Date.now());
-  const m15 = normalizeClosedBars(raw.M15, M15_MS, Date.now());
-  if (m5.length < 100 || m15.length < 30) {
-    throw new Error("Historique clôturé insuffisant (M5=" + m5.length + ", M15=" + m15.length + ")");
-  }
-
-  const m15ByClose = new Map(m15.map((bar, index) => [bar.closeMs, index]));
-  const closes = m5.map(bar => bar.close);
-  const rsiValues = rsi(closes);
-  const macdValues = macd(closes);
-  const pipSize = pair.symbol.endsWith("JPY") ? 0.01 : 0.0001;
-  const trades = [];
-  let syncCandidates = 0, candleCandidates = 0, parallelRejected = 0, gapsSkipped = 0;
-
-  for (let i = START_WARMUP; i < m5.length - 1; i++) {
-    const threeM5 = m5.slice(i - 2, i + 1);
-    if (threeM5[1].openMs !== threeM5[0].closeMs ||
-        threeM5[2].openMs !== threeM5[1].closeMs) continue;
-
-    const targetM15Close = m5[i - 1].closeMs;
-    const m15Index = m15ByClose.get(targetM15Close);
-    if (m15Index === undefined || m15Index < 2) continue;
-    const threeM15 = m15.slice(m15Index - 2, m15Index + 1);
-    if (threeM15[1].openMs !== threeM15[0].closeMs ||
-        threeM15[2].openMs !== threeM15[1].closeMs) continue;
-    syncCandidates++;
-
-    const bullish5 = candlePattern(threeM5, "HAUSSIÈRE", M5_MS).ok;
-    const bearish5 = candlePattern(threeM5, "BAISSIÈRE", M5_MS).ok;
-    const bullish15 = candlePattern(threeM15, "HAUSSIÈRE", M15_MS).ok;
-    const bearish15 = candlePattern(threeM15, "BAISSIÈRE", M15_MS).ok;
-    const bullish = bullish5 && bullish15;
-    const bearish = bearish5 && bearish15;
-    if (bullish === bearish) continue;
-    candleCandidates++;
-
-    const direction = bullish ? "HAUSSIÈRE" : "BAISSIÈRE";
-    if (!normalizedParallel(macdValues.slice(0, i + 1).slice(-20),
-                            rsiValues.slice(0, i + 1).slice(-20), direction)) {
-      parallelRejected++;
-      continue;
-    }
-
-    const next = m5[i + 1];
-    if (next.openMs !== m5[i].closeMs) {
-      gapsSkipped++;
-      continue;
-    }
-    const sign = direction === "HAUSSIÈRE" ? 1 : -1;
-    const gross = sign * (next.close - m5[i].close) / pipSize;
-    const net = gross - COST_PIPS;
+function runPair(pair,raw){
+  for(const tf of ["M5","M15","H1"]) if(!Array.isArray(raw?.[tf])) throw Error("Historique "+tf+" absent");
+  const now=Date.now();
+  const m5=normalizeClosedBars(raw.M5,M5_MS,now);
+  const m15=normalizeClosedBars(raw.M15,M15_MS,now);
+  const h1=normalizeClosedBars(raw.H1,H1_MS,now);
+  if(m5.length< WARMUP+2||m15.length< WARMUP||h1.length<WARMUP) throw Error("Historique insuffisant (M5="+m5.length+", M15="+m15.length+", H1="+h1.length+")");
+  const trades=[];let eligible=0,signals=0;
+  let i15=0,i1=0;
+  for(let i=WARMUP-1;i<m5.length-1;i++){
+    const closeMs=m5[i].closeMs;
+    while(i15+1<m15.length&&m15[i15+1].closeMs<=closeMs)i15++;
+    while(i1+1<h1.length&&h1[i1+1].closeMs<=closeMs)i1++;
+    const m15Past=m15.slice(0,i15+1);
+    const h1Past=h1.slice(0,i1+1);
+    if(m15Past.length<WARMUP||h1Past.length<WARMUP)continue;
+    eligible++;
+    const signal=analyzeThreeTimeframes(m5.slice(0,i+1),m15Past,h1Past,closeMs);
+    if(!signal.direction)continue;
+    signals++;
+    const next=m5[i+1];
+    if(next.openMs!==closeMs)continue;
+    const pip=pair.symbol.endsWith("JPY")?0.01:0.0001;
+    const sign=signal.direction==="HAUSSIÈRE"?1:-1;
+    const gross=sign*(next.close-next.open)/pip;
+    const net=gross-COST_PIPS;
     trades.push({
-      pair: pair.label,
-      symbol: pair.symbol,
-      direction,
-      signal_time_utc: new Date(m5[i].closeMs).toISOString(),
-      evaluation_time_utc: new Date(next.closeMs).toISOString(),
-      entry_reference: m5[i].close,
-      next_candle_close: next.close,
-      gross_pips: Number(gross.toFixed(2)),
-      assumed_cost_pips: COST_PIPS,
-      net_pips: Number(net.toFixed(2)),
-      result: net > 0 ? "GAGNÉE" : net < 0 ? "PERDUE" : "NEUTRE"
+      pair:pair.label,symbol:pair.symbol,direction:signal.direction,
+      signal_time_utc:new Date(closeMs).toISOString(),
+      evaluation_time_utc:new Date(next.closeMs).toISOString(),
+      entry_reference:next.open,next_candle_close:next.close,
+      gross_pips:Number(gross.toFixed(2)),assumed_cost_pips:COST_PIPS,
+      net_pips:Number(net.toFixed(2)),result:net>0?"GAGNÉE":net<0?"PERDUE":"NEUTRE"
     });
   }
-
   return {
-    pair: pair.label,
-    symbol: pair.symbol,
-    status: "OK",
-    m5_closed_bars: m5.length,
-    m15_closed_bars: m15.length,
-    period_start_utc: m5[0].time,
-    period_end_utc: m5.at(-1).time,
-    synchronized_m5_candidates: syncCandidates,
-    candle_pattern_confirmations: candleCandidates,
-    rejected_by_parallelism: parallelRejected,
-    skipped_due_to_missing_next_candle: gapsSkipped,
-    summary: summarize(trades),
-    by_direction: groupTrades(trades, t => t.direction),
-    trades
+    pair:pair.label,symbol:pair.symbol,status:"OK",
+    m5_closed_bars:m5.length,m15_closed_bars:m15.length,h1_closed_bars:h1.length,
+    period_start_utc:m5[0].time,period_end_utc:m5.at(-1).time,
+    replayed_m5_closes:eligible,engine_signals:signals,summary:summarize(trades),
+    by_direction:group(trades,t=>t.direction),trades
   };
 }
-
-function main() {
-  const input = process.argv[2] || "deriv-history.json";
-  const output = process.argv[3] || "engine-backtest-report.json";
-  const payload = JSON.parse(requireText(input));
-  if (payload.source !== "Deriv public WebSocket candles" || !payload.pairs) {
-    throw new Error("Le fichier doit être un export d'historique Deriv reconnu.");
-  }
-
-  const pairReports = [];
-  const allTrades = [];
-  for (const pair of PAIRS) {
-    try {
-      const data = payload.pairs[pair.symbol];
-      if (!data || data.status !== "OK") throw new Error(data?.reason || "Paire absente");
-      const report = runPair(pair, data);
-      pairReports.push(report);
-      allTrades.push(...report.trades);
-      console.log(pair.label + " : " + report.summary.signals + " signaux · "
-        + (report.summary.win_rate_percent ?? "—") + " % gagnants · "
-        + report.summary.net_pips_after_assumed_costs + " pips nets estimés");
-    } catch (error) {
-      pairReports.push({ pair: pair.label, symbol: pair.symbol, status: "INDISPONIBLE", reason: error.message });
-      console.error(pair.label + " : " + error.message);
-    }
-  }
-
-  const successful = pairReports.filter(p => p.status === "OK");
-  if (successful.length !== PAIRS.length) {
-    throw new Error("Backtest incomplet : " + successful.length + "/7 paires analysées.");
-  }
-
-  const first = Math.min(...successful.map(p => Date.parse(p.period_start_utc)));
-  const last = Math.max(...successful.map(p => Date.parse(p.period_end_utc)));
-  const split = first + (last - first) * 0.7;
-  const inSample = allTrades.filter(t => Date.parse(t.signal_time_utc) < split);
-  const outOfSample = allTrades.filter(t => Date.parse(t.signal_time_utc) >= split);
-
-  const report = {
-    title: "Backtest du moteur actif TREND DETECTOR IA",
-    generated_at_utc: new Date().toISOString(),
-    data_source: payload.source,
-    period_start_utc: new Date(first).toISOString(),
-    period_end_utc: new Date(last).toISOString(),
-    pairs_tested: successful.length,
-    strategy_source: "engine.js — fonctions réellement appelées par laboratoire.html",
-    rules: {
-      timeframes: ["M5", "M15"],
-      candle_pattern: "3 bougies clôturées, corps uniquement, sans mèches",
-      candle_body_ratio: "corps 2 au moins 2 fois le corps 1",
-      body_alignment_tolerance: "15 % du plus petit corps",
-      synchronization: "clôture de la bougie M5 n°2 exactement alignée sur clôture de la bougie M15 n°3",
-      parallelism: "RSI/MACD normalisés, 20 dernières valeurs, tolérance 35 %, pente dans le sens du signal",
-      evaluation: "une seule bougie M5 suivante",
-      assumed_transaction_cost: COST_PIPS + " pip fixe par signal; hypothèse de calcul, pas un spread historique observé"
-    },
-    overall: summarize(allTrades),
-    in_sample_first_70_percent: summarize(inSample),
-    out_of_sample_last_30_percent: summarize(outOfSample),
-    by_pair: successful.map(p => ({ pair: p.pair, ...p.summary })),
-    by_pair_and_direction: groupTrades(allTrades, t => t.pair + " · " + t.direction),
-    pairs: pairReports
-  };
-  writeFileSync(output, JSON.stringify(report, null, 2) + "\n", "utf8");
-  console.log("\nBILAN GLOBAL : " + report.overall.signals + " signaux · "
-    + (report.overall.win_rate_percent ?? "—") + " % gagnants · "
-    + report.overall.net_pips_after_assumed_costs + " pips nets estimés");
-  console.log("Hors échantillon (30 % finaux) : " + report.out_of_sample_last_30_percent.signals
-    + " signaux · " + (report.out_of_sample_last_30_percent.win_rate_percent ?? "—")
-    + " % gagnants · " + report.out_of_sample_last_30_percent.net_pips_after_assumed_costs + " pips nets estimés");
-  console.log("Rapport enregistré : " + output);
+function main(){
+ const input=process.argv[2]||"deriv-history.json",output=process.argv[3]||"engine-backtest-report.json";
+ const payload=JSON.parse(readFileSync(input,"utf8"));
+ if(payload.source!=="Deriv public WebSocket candles"||!payload.pairs)throw Error("Export historique Deriv non reconnu.");
+ const reports=[],all=[];
+ for(const pair of PAIRS){
+  try{const data=payload.pairs[pair.symbol];if(!data||data.status!=="OK")throw Error(data?.reason||"Paire absente");const report=runPair(pair,data);reports.push(report);all.push(...report.trades);console.log(pair.label+" : "+report.summary.signals+" signaux · "+(report.summary.win_rate_percent??"—")+" % gagnants · "+report.summary.net_pips_after_assumed_costs+" pips nets estimés");}
+  catch(error){reports.push({pair:pair.label,symbol:pair.symbol,status:"INDISPONIBLE",reason:error.message});console.error(pair.label+" : "+error.message);}
+ }
+ const good=reports.filter(x=>x.status==="OK");
+ if(good.length!==PAIRS.length)throw Error("Backtest incomplet : "+good.length+"/7 paires.");
+ const start=Math.min(...good.map(x=>Date.parse(x.period_start_utc))),end=Math.max(...good.map(x=>Date.parse(x.period_end_utc))),split=start+(end-start)*0.7;
+ const report={
+  title:"Backtest de la stratégie active H1-M15-M5 TREND DETECTOR IA",
+  generated_at_utc:new Date().toISOString(),data_source:payload.source,
+  period_start_utc:new Date(start).toISOString(),period_end_utc:new Date(end).toISOString(),
+  pairs_tested:good.length,strategy_source:"engine.js — analyzeThreeTimeframes, fonction appelée par app.js",
+  rules:{
+   timeframes:["H1","M15","M5"],h1_pattern:"3 bougies clôturées : petite bougie opposée, deuxième plus grande dans le sens du signal, troisième dans le même sens; alignement des corps à 15 %; mèches ignorées",
+   m15_m5_confirmation:"direction majoritaire sur les 3 dernières bougies clôturées, selon le moteur actif",
+   indicators:"RSI bleu et MACD rouge même sens; pente RSI supérieure sur H1, M15 et M5",
+   evaluation:"une seule bougie M5 suivante; entrée à son ouverture et résultat à sa clôture",
+   assumed_transaction_cost:COST_PIPS+" pips fixes par signal; hypothèse, pas spread historique observé"
+  },
+  overall:summarize(all),
+  first_70_percent:summarize(all.filter(t=>Date.parse(t.signal_time_utc)<split)),
+  last_30_percent_out_of_sample:summarize(all.filter(t=>Date.parse(t.signal_time_utc)>=split)),
+  by_pair:reports,
+  caveats:["La précision win-rate exclut les résultats neutres du dénominateur.","Le coût fixe de 1,2 pip est une hypothèse; slippage et spreads variables ne sont pas modélisés.","Les signaux sont recalculés sans utiliser de bougies futures.","Un taux historique ne garantit pas les résultats futurs."]
+ };
+ writeFileSync(output,JSON.stringify(report,null,2)+"\n","utf8");
+ console.log("Rapport enregistré : "+output+" | "+report.overall.signals+" signaux | "+(report.overall.win_rate_percent??"—")+" %");
 }
-
-function requireText(path) {
-  return readFileSync(path, "utf8");
-}
-import { readFileSync } from "node:fs";
-
-try { main(); }
-catch (error) {
-  console.error("ÉCHEC DU BACKTEST DU MOTEUR ACTIF :", error.message);
-  process.exitCode = 1;
-}
+main();

@@ -227,21 +227,27 @@ export function rsiMacdDirection(bars, direction) {
   return !!sign && rs!==null && ms!==null && sign*rs>0 && sign*ms>0 && Math.abs(rs)>Math.abs(ms);
 }
 export function h1BodyPattern(bars, direction) {
-  const sign=direction==="HAUSSIÈRE"?1:-1;
-  const test=(seq,five)=>{
-    const [a,b,c,d,e]=seq;
-    const body=x=>Math.abs(x.close-x.open);
-    const dir=x=>bodyDirection(x);
-    if(dir(a)!==-sign || dir(b)!==sign || body(a)<=0 || body(b)<=body(a)) return false;
-    const edge=x=>sign===1?Math.min(x.open,x.close):Math.max(x.open,x.close);
-    if(Math.abs(edge(a)-edge(b))>Math.min(body(a),body(b))*0.15) return false;
-    if(five) return dir(d)===-sign && dir(e)===sign;
-    return dir(d)===sign;
-  };
-  const last5=bars.slice(-5), last4=bars.slice(-4);
-  if(last5.length===5 && last5.every((b,i)=>i===0||b.openMs===last5[i-1].closeMs) && test(last5,true)) return "5 bougies";
-  if(last4.length===4 && last4.every((b,i)=>i===0||b.openMs===last4[i-1].closeMs) && test(last4,false)) return "4 bougies";
-  return null;
+  // Modèle H1 demandé : bougie 1 opposée et petite,
+  // bougies 2 et 3 dans le sens du signal. Seuls les corps comptent.
+  if (!Array.isArray(bars) || bars.length < 3) return null;
+  const seq = bars.slice(-3);
+  try { validateLastConsecutive(seq, H1_MS, 3); } catch { return null; }
+  const sign = direction === "HAUSSIÈRE" ? 1 : direction === "BAISSIÈRE" ? -1 : 0;
+  if (!sign) return null;
+  const [one, two, three] = seq;
+  const body = bar => Math.abs(bar.close - bar.open);
+  if (bodyDirection(one) !== -sign ||
+      bodyDirection(two) !== sign ||
+      bodyDirection(three) !== sign ||
+      body(one) <= 0 ||
+      body(two) <= body(one)) return null;
+  // Alignement des bases haussières / sommets baissiers des corps,
+  // sans utiliser les mèches.
+  const edge = bar => sign === 1
+    ? Math.min(bar.open, bar.close)
+    : Math.max(bar.open, bar.close);
+  if (Math.abs(edge(one) - edge(two)) > Math.min(body(one), body(two)) * 0.15) return null;
+  return "3 bougies";
 }
 function majorityDirection(bars,direction) {
   if(!Array.isArray(bars)||bars.length<3) return false;
@@ -264,7 +270,7 @@ export function analyzeThreeTimeframes(m5,m15,h1,now=Date.now()) {
     if(!pattern) continue;
     if(!majorityDirection(m15,direction)||!majorityDirection(m5,direction)) continue;
     if(!rsiMacdDirection(h1,direction)||!rsiMacdDirection(m15,direction)||!rsiMacdDirection(m5,direction)) continue;
-    return {direction,reason:"H1 "+pattern+" validé · M15 et M5 alignés · RSI plus pentu que MACD sur les trois unités",confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS};
+    return {direction,reason:"H1 modèle "+pattern+" (1 opposée petite + 2 dans le sens) validé · M15 et M5 alignés · RSI bleu plus pentu que MACD rouge sur les trois unités",confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS};
   }
   return none("Conditions H1/M15/M5 non réunies · signal suspendu", {confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS});
 }

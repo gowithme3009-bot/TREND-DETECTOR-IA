@@ -1,4 +1,4 @@
-import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, createPrediction, evaluatePrediction, m5CycleState } from "./engine.js";
+import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, createPrediction, evaluatePrediction, m5CycleState } from "./engine.js?v=h1-three-candle-v2";
 const WS_URL="wss://api.derivws.com/trading/v1/options/ws/public";
 const $=id=>document.getElementById(id), STORE="tdia-rebuild-predictions-v1", THEME="tdia-theme-v1";
 let busy=false,results=[],pending=[],history=[],tab="pending",offset=0,nextCycle=0,ready=false,retryAt=0;
