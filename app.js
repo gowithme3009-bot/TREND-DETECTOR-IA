@@ -1,4 +1,5 @@
 import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, createPrediction, evaluatePrediction, m5CycleState } from "./engine.js";
+import { detectLiquiditySweep } from "./liquidity.js";
 const WS_URL="wss://api.derivws.com/trading/v1/options/ws/public";
 const $=id=>document.getElementById(id), STORE="tdia-rebuild-predictions-v1", THEME="tdia-theme-v1";
 let busy=false,results=[],pending=[],history=[],tab="pending",offset=0,nextCycle=0,ready=false,retryAt=0;
@@ -40,6 +41,13 @@ async function snapshot(){
 function evaluate(pair,bars){const keep=[];for(const p of pending){if(p.pair!==pair.label){keep.push(p);continue;}const result=evaluatePrediction(p,bars);if(result)history.unshift({...p,...result});else keep.push(p);}pending=keep;}
 function addSignal(pair,s){const prediction=createPrediction(pair,s);if(!prediction||pending.some(x=>x.id===prediction.id)||history.some(x=>x.id===prediction.id))return;pending.unshift(prediction);}
 function render(){
+ $("liquidity-results").innerHTML=results.map(x=>{
+  if(x.error)return '<article class="liquidity-card"><strong>'+esc(x.pair.label)+'</strong><span class="pill">INDISPONIBLE</span><p>'+esc(x.error)+'</p></article>';
+  const d=x.liquidity||{status:"NEUTRE",direction:null,reason:"En attente des données M5."};
+  const cls=d.status==="CONFIRMÉ"?(d.direction==="HAUSSIÈRE"?"up":"down"):d.status==="ATTENTION"?"warn":"";
+  const relation=x.signal?.direction?(x.signal.direction===d.direction?"Accord avec la stratégie":"Direction différente de la stratégie"):"Stratégie principale non confirmée";
+  return '<article class="liquidity-card"><div class="pair-top"><strong>'+esc(x.pair.label)+'</strong><span class="pill '+cls+'">'+esc(d.status)+(d.direction?" · "+esc(d.direction):"")+'</span></div><p>'+esc(d.reason)+'</p><small>'+esc(relation)+'</small></article>';
+ }).join("")||'<div class="empty">Aucun résultat de liquidité.</div>';
  $("pairs").innerHTML=results.map(x=>{if(x.error)return '<article class="pair-card"><strong>'+esc(x.pair.label)+'</strong><p class="reason">'+esc(x.error)+'</p></article>';const d=x.signal?.direction||"AUCUNE DÉTECTION",last=x.m5.at(-1);return '<article class="pair-card"><div class="pair-top"><strong>'+esc(x.pair.label)+'</strong><span class="pill '+(d==="HAUSSIÈRE"?"up":d==="BAISSIÈRE"?"down":"")+'">'+esc(d)+'</span></div><p>Clôture M5 : '+esc(utc(last.closeMs))+'</p><p>Prix : '+last.close.toFixed(x.pair.symbol.includes("JPY")?3:5)+'</p><p class="reason">'+esc(x.signal?.reason||"Conditions complètes non réunies.")+'</p></article>';}).join("")||'<div class="empty">Aucun résultat.</div>';
  $("pairs-count").textContent=results.filter(x=>!x.error).length+" / 7";$("signals-count").textContent=results.filter(x=>x.signal?.direction).length;
  const list=tab==="pending"?pending:history;$("list-title").textContent=tab==="pending"?"Prédictions en cours":"Historique des résultats";
@@ -49,7 +57,7 @@ function render(){
 function schedule(now=serverNow()){nextCycle=m5CycleState(now).nextScanAt;ready=true;}
 async function runScan(){
  if(busy)return;busy=true;$("scan").disabled=true;$("status").textContent="Connexion à Deriv · synchronisation serveur…";progress(0);
- try{const data=await snapshot();progress(7);retryAt=0;if(data.marketClosed){results=data.items;save();render();$("status").textContent="Marché Forex fermé · Deriv confirme la suspension";$("source-status").textContent="DERIV · MARCHÉ FERMÉ";$("last-scan").textContent=utc(serverNow());schedule(data.now);return;}results=data.items.map(x=>{if(x.error)return x;evaluate(x.pair,x.m5);const signal=analyzeThreeTimeframes(x.m5,x.m15,x.h1,data.now);addSignal(x.pair,signal);return {...x,signal};});save();render();const ok=results.filter(x=>!x.error).length,n=results.filter(x=>x.signal?.direction).length;$("status").textContent=ok===7?"Deriv synchronisé · "+n+" détection(s)":"Données Deriv partielles · "+ok+"/7 paires";$("source-status").textContent=ok===7?"DERIV · 7/7 CONNECTÉ":"DERIV · CONTRÔLE PARTIEL";$("last-scan").textContent=utc(serverNow());schedule(data.now);}
+ try{const data=await snapshot();progress(7);retryAt=0;if(data.marketClosed){results=data.items.map(x=>({...x,liquidity:null}));save();render();$("status").textContent="Marché Forex fermé · Deriv confirme la suspension";$("source-status").textContent="DERIV · MARCHÉ FERMÉ";$("last-scan").textContent=utc(serverNow());schedule(data.now);return;}results=data.items.map(x=>{if(x.error)return x;evaluate(x.pair,x.m5);const signal=analyzeThreeTimeframes(x.m5,x.m15,x.h1,data.now);addSignal(x.pair,signal);const liquidity=detectLiquiditySweep(x.m5);return {...x,signal,liquidity};});save();render();const ok=results.filter(x=>!x.error).length,n=results.filter(x=>x.signal?.direction).length;$("status").textContent=ok===7?"Deriv synchronisé · "+n+" détection(s)":"Données Deriv partielles · "+ok+"/7 paires";$("source-status").textContent=ok===7?"DERIV · 7/7 CONNECTÉ":"DERIV · CONTRÔLE PARTIEL";$("last-scan").textContent=utc(serverNow());schedule(data.now);}
  catch(e){$("status").textContent="Connexion Deriv indisponible · analyse suspendue";$("source-status").textContent="DERIV · HORS LIGNE";$("pairs").innerHTML='<div class="empty">'+esc(e?.message||"Erreur de connexion")+'. Aucune prédiction créée.</div>';ready=false;retryAt=Date.now()+30000;$("cycle-label").textContent="Reconnexion Deriv automatique dans 30 secondes.";}
  finally{busy=false;$("scan").disabled=false;}
 }
