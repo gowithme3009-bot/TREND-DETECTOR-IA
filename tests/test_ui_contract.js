@@ -23,8 +23,8 @@ test("new engine exports the functions consumed by the app",()=>{
 
 test("theme preference is restored before first paint and persisted on toggle",()=>{
  assert.match(html,/tdia-theme-v1/);
- assert.match(app,/localStorage\.setItem\(THEME_STORAGE_KEY, theme\)/);
- assert.match(app,/applyTheme\(/);
+ assert.match(app,/localStorage\.setItem\(THEME, t\)/);
+ assert.match(app,/function theme\(/);
 });
 test("laboratory uses Deriv public WebSocket and server clock for the M5 cycle",()=>{
  assert.match(app,/wss:\/\/api\.derivws\.com\/trading\/v1\/options\/ws\/public/);
