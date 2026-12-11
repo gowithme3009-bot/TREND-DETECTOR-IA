@@ -21,6 +21,13 @@ test("new engine exports the functions consumed by the app",()=>{
  assert.match(app,/from "\.\/engine\.js"/);
 });
 
+test("Deriv OHLC candles are read from the documented candles response field",()=>{
+ assert.match(app,/candles\(q\[0\]\.candles,M5_MS,n\)/);
+ assert.match(app,/candles\(q\[1\]\.candles,M15_MS,n\)/);
+ assert.match(app,/candles\(q\[2\]\.candles,H1_MS,n\)/);
+ assert.doesNotMatch(app,/q\[0\]\.history\?\.candles/);
+});
+
 test("theme preference is restored before first paint and persisted on toggle",()=>{
  assert.match(html,/tdia-theme-v1/);
  assert.match(app,/localStorage\.setItem\(THEME,\s*t\)/);
