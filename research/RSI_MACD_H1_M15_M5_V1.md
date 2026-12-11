@@ -38,7 +38,7 @@ Le H1 donne le sens autorisé. RSI et MACD doivent être de même direction et l
 - Bougie 1 : rouge, petit corps.
 - Bougie 2 : verte, corps plus grand que celui de la bougie 1.
 - Les bases des corps des bougies 1 et 2 sont presque alignées (tolérance de référence : 15 %).
-- Bougies 3 et 4 : longueur libre.
+- Bougies 3 et 4 : longueur libre ; la bougie 3 peut être de toute couleur. La bougie 4 clôturée confirme la direction.
 - La bougie 4 est la dernière bougie de confirmation clôturée.
 
 ### Modèle haussier à 5 bougies
