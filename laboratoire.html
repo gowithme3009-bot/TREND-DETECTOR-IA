@@ -31,6 +31,7 @@ try {
  <div class="timer"><div><div class="eyebrow">PROCHAIN CYCLE AUTOMATIQUE · HORLOGE DERIV M5</div><strong id="countdown">05:00</strong></div><div class="muted" id="cycle-label">Scan 7 secondes après la clôture M5 selon l’heure serveur Deriv.</div></div>
  <div class="progress"><span id="cycle-progress"></span></div>
 </section>
+<section class="panel liquidity-panel"><div class="panel-head"><div><div class="eyebrow">FILTRE COMPLÉMENTAIRE · M5</div><h2>Détecteur de liquidité · anti-fausse cassure</h2></div><span class="pill">20 bougies précédentes</span></div><p class="muted">Balayage d’un sommet ou d’un creux, puis réintégration confirmée à la clôture M5. Ce module est indépendant : il ne remplace pas et ne bloque pas les règles RSI/MACD, H1 et M15.</p><div class="liquidity-grid" id="liquidity-results"><div class="empty">En attente des données Deriv clôturées…</div></div><p class="muted liquidity-foot">CONFIRMÉ = dépassement puis réintégration · ATTENTION = dépassement sans réintégration confirmée · NEUTRE = aucun balayage détecté. Les mèches servent uniquement à repérer la liquidité.</p></section>
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">RADAR</div><h2>Résultat détaillé par paire</h2></div><span class="pill">UTC affiché · Madagascar UTC+3</span></div><div class="pairs" id="pairs"><div class="empty">Chargement des données réelles…</div></div></section>
 <section class="panel">
  <div class="eyebrow">RÈGLES ACTIVES · MODÈLE UNIQUE</div>
