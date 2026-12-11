@@ -1,0 +1,63 @@
+name: Backtest RSI-MACD synchronisé H1 M15 M5 — recherche
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - research/h1-m15-m5-rsi-macd-v1
+    paths:
+      - '.github/workflows/rsi-macd-h1-m15-m5-research.yml'
+      - 'research/rsi_macd_h1_m15_m5_backtest.py'
+      - 'tests/test_rsi_macd_h1_m15_m5.py'
+
+permissions:
+  contents: read
+
+jobs:
+  rsi-macd-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Récupérer la branche de recherche
+        uses: actions/checkout@v4
+      - name: Vérifier Python et Node
+        run: |
+          python3 --version
+          node --version
+      - name: Tests et syntaxe du moteur
+        run: |
+          python3 -m py_compile research/rsi_macd_h1_m15_m5_backtest.py
+          python3 -m unittest tests/test_rsi_macd_h1_m15_m5.py -v
+      - name: Exporter les bougies clôturées Deriv
+        run: node scripts/deriv_history_export.mjs --output deriv-history-rsi-macd.json
+      - name: Vérifier les sept paires
+        run: |
+          python3 - <<'PY'
+          import json
+          d=json.load(open("deriv-history-rsi-macd.json"))
+          print("Source:", d.get("source"))
+          for pair, v in d.get("pairs", {}).items():
+              print(pair, v.get("status"), *(len(v.get(tf, [])) for tf in ("H1","M15","M5")))
+          if sum(v.get("status") == "OK" for v in d["pairs"].values()) < 7:
+              raise SystemExit("Historique incomplet : les sept paires doivent être disponibles")
+          PY
+      - name: Backtest principal — pente sur 5 bougies
+        run: |
+          python3 research/rsi_macd_h1_m15_m5_backtest.py --data-file deriv-history-rsi-macd.json --output rsi-macd-report-main.json --split 0.70 --slope-window 5 --cost-pips 0,1.2,2.0
+      - name: Analyse de sensibilité — pente sur 3 bougies
+        run: |
+          python3 research/rsi_macd_h1_m15_m5_backtest.py --data-file deriv-history-rsi-macd.json --output rsi-macd-report-slope3.json --split 0.70 --slope-window 3 --cost-pips 0,1.2,2.0
+      - name: Analyse de sensibilité — pente sur 8 bougies
+        run: |
+          python3 research/rsi_macd_h1_m15_m5_backtest.py --data-file deriv-history-rsi-macd.json --output rsi-macd-report-slope8.json --split 0.70 --slope-window 8 --cost-pips 0,1.2,2.0
+      - name: Publier les rapports et données
+        uses: actions/upload-artifact@v4
+        with:
+          name: rsi-macd-h1-m15-m5-research
+          path: |
+            rsi-macd-report-main.json
+            rsi-macd-report-slope3.json
+            rsi-macd-report-slope8.json
+            deriv-history-rsi-macd.json
+          if-no-files-found: error
+          retention-days: 30
