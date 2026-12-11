@@ -150,11 +150,9 @@ def h1_pattern(ind, idx, direction, base_tolerance=0.15):
         if abs(base0-base1) > tolerance:
             continue
         if count == 4:
-            if colors[2] in ("DOJI",) or colors[3] != direction:
+            if colors[3] != direction:
                 continue
-            # Third candle is unrestricted in length but should not contradict the final bar.
-            if colors[2] not in (direction, first):
-                continue
+            # Candle 3 is unrestricted in color and body length.
             return True
         # Five-bar model: middle candle unrestricted; penultimate is inverse;
         # final closed candle confirms the requested direction.
