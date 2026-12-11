@@ -53,7 +53,7 @@ jobs:
             const symbols = new Set((active.active_symbols || []).map(x => String(x.underlying_symbol || x.symbol || "").toUpperCase()));
             for (const pair of pairs) {
               const symbol = ("frx" + pair).toLowerCase();
-              if (!symbols.has(symbol)) throw new Error("Symbole Deriv manquant : " + symbol);
+              if (!symbols.has(symbol.toUpperCase())) throw new Error("Symbole Deriv manquant : " + symbol);
               for (const granularity of [300,900,3600]) {
                 const result = await request({ticks_history:symbol,count:70,end:"latest",style:"candles",granularity});
                 const candles = result.history?.candles;
