@@ -1,0 +1,23 @@
+name: Validation du laboratoire Deriv
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ["fix/deriv-clock-and-lab-sync"]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vérifier la syntaxe JavaScript
+        run: |
+          node --check app.js
+          node --check engine.js
+      - name: Tester les règles du moteur et le contrat de l'interface
+        run: node --test tests/test_engine_rebuild.js tests/test_ui_contract.js
