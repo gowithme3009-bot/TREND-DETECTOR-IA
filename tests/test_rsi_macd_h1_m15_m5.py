@@ -50,8 +50,8 @@ class TestRsiMacdStrategy(unittest.TestCase):
         self.assertFalse(engine.two_of_three(ind, 2, "SHORT"))
 
     def test_normalized_slope_requires_rsi_steeper_same_direction(self):
-        rsi_values = [float(i) for i in range(30)]
-        macd_values = [float(i)*0.1 for i in range(30)]
+        rsi_values = [float(i*i) for i in range(30)]
+        macd_values = [float(i) for i in range(30)]
         ind = {"rsi":rsi_values, "macd":macd_values}
         self.assertEqual(engine.indicator_direction(ind, 29, 5), "LONG")
 
