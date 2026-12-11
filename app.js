@@ -28,7 +28,7 @@ async function snapshot(){
  const c=new DerivSocket();try{
   await c.connect();const pair=await Promise.all([c.request({time:1}),c.request({active_symbols:"brief"})]);
   const received=Date.now(),epoch=Number(pair[0].time)*1000;if(!Number.isFinite(epoch)||epoch<1e12)throw Error("Horloge serveur Deriv invalide");offset=epoch-received;
-  const map=new Map();for(const s of pair[1].active_symbols||[]){const code=String(s.underlying_symbol||s.symbol||"").toUpperCase();if(code)map.set(code,s.underlying_symbol||s.symbol);}
+  const map=new Map();for(const s of pair[1].active_symbols||[]){const code=String(s.underlying_symbol||s.symbol||"").toUpperCase();if(code)map.set(code,String(s.underlying_symbol||s.symbol).toLowerCase());}
   const tasks=PAIRS.map(async p=>{const symbol=map.get("FRX"+p.symbol);if(!symbol)throw Error("Symbole Deriv absent : FRX"+p.symbol);
    const q=await Promise.all([c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:300}),c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:900}),c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:3600})]);
    const n=serverNow();return {pair:p,m5:candles(q[0].history?.candles,M5_MS,n),m15:candles(q[1].history?.candles,M15_MS,n),h1:candles(q[2].history?.candles,H1_MS,n)};
