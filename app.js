@@ -1,4 +1,4 @@
-import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes } from "./engine.js";
+import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, m5CycleState } from "./engine.js";
 const WS_URL="wss://api.derivws.com/trading/v1/options/ws/public";
 const $=id=>document.getElementById(id), STORE="tdia-rebuild-predictions-v1", THEME="tdia-theme-v1";
 let busy=false,results=[],pending=[],history=[],tab="pending",offset=0,nextCycle=0,ready=false,retryAt=0;
@@ -45,14 +45,14 @@ function render(){
  $("signal-list").innerHTML=list.length?list.slice(0,80).map(x=>'<article class="item"><strong>'+esc(x.pair)+' · '+esc(x.direction)+' · '+esc(x.status)+'</strong><span class="muted">Confirmation : '+esc(utc(x.confirmationCloseMs))+'</span><p class="muted">'+esc(x.reason||"")+'</p></article>').join(""):'<div class="empty">'+(tab==="pending"?"Aucune prédiction en cours.":"Aucun résultat terminé.")+'</div>';
  $("pending-count").textContent=pending.length;$("history-count").textContent=history.length;
 }
-function schedule(now=serverNow()){nextCycle=Math.floor(now/M5_MS)*M5_MS+M5_MS+7000;ready=true;}
+function schedule(now=serverNow()){nextCycle=m5CycleState(now).nextScanAt;ready=true;}
 async function runScan(){
  if(busy)return;busy=true;$("scan").disabled=true;$("status").textContent="Connexion à Deriv · synchronisation serveur…";progress(0);
  try{const data=await snapshot();progress(7);retryAt=0;results=data.items.map(x=>{if(x.error)return x;evaluate(x.pair,x.m5);const signal=analyzeThreeTimeframes(x.m5,x.m15,x.h1,data.now);addSignal(x.pair,signal);return {...x,signal};});save();render();const ok=results.filter(x=>!x.error).length,n=results.filter(x=>x.signal?.direction).length;$("status").textContent=ok===7?"Deriv synchronisé · "+n+" détection(s)":"Données Deriv partielles · "+ok+"/7 paires";$("source-status").textContent=ok===7?"DERIV · 7/7 CONNECTÉ":"DERIV · CONTRÔLE PARTIEL";$("last-scan").textContent=local(Date.now());schedule(data.now);}
  catch(e){$("status").textContent="Connexion Deriv indisponible · analyse suspendue";$("source-status").textContent="DERIV · HORS LIGNE";$("pairs").innerHTML='<div class="empty">'+esc(e?.message||"Erreur de connexion")+'. Aucune prédiction créée.</div>';ready=false;retryAt=Date.now()+30000;$("cycle-label").textContent="Reconnexion Deriv automatique dans 30 secondes.";}
  finally{busy=false;$("scan").disabled=false;}
 }
-function tick(){const n=serverNow();if(!busy&&((ready&&n>=nextCycle)||(!ready&&retryAt&&Date.now()>=retryAt))){schedule(n);void runScan();}const closeAt=(Math.floor(n/M5_MS)+1)*M5_MS,rem=ready?Math.max(0,closeAt-n):M5_MS,s=Math.ceil(rem/1000);$("countdown").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");$("cycle-progress").style.width=Math.min(100,Math.max(0,(1-rem/M5_MS)*100))+"%";$("cycle-label").textContent=ready?"Clôture M5 selon l’horloge Deriv · scan 7 secondes après.":"Synchronisation Deriv en attente."; }
+function tick(){const n=serverNow();if(!busy&&((ready&&n>=nextCycle)||(!ready&&retryAt&&Date.now()>=retryAt))){schedule(n);void runScan();}const cycle=m5CycleState(n),rem=ready?cycle.remainingMs:M5_MS,s=Math.ceil(rem/1000);$("countdown").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");$("cycle-progress").style.width=(ready?cycle.progressPct:0)+"%";$("cycle-label").textContent=ready?"Clôture M5 selon l’horloge Deriv · scan 7 secondes après.":"Synchronisation Deriv en attente."; }
 try{const t=localStorage.getItem(THEME);theme(t==="light"?"light":"dark");}catch{theme("dark");}
 $("theme").addEventListener("click",()=>{const t=document.body.classList.contains("light")?"dark":"light";theme(t);try{localStorage.setItem(THEME,t);}catch{}});
 $("scan").addEventListener("click",()=>void runScan());
