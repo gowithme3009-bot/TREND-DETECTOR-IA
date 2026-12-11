@@ -2,6 +2,13 @@ name: Backtest RSI-MACD synchronisé H1 M15 M5 — recherche
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - research/h1-m15-m5-rsi-macd-v1
+    paths:
+      - '.github/workflows/rsi-macd-h1-m15-m5-research.yml'
+      - 'research/rsi_macd_h1_m15_m5_backtest.py'
+      - 'tests/test_rsi_macd_h1_m15_m5.py'
 
 permissions:
   contents: read
