@@ -52,7 +52,7 @@ jobs:
             if (!Number.isFinite(Number(clock.time))) throw new Error("Heure serveur Deriv invalide");
             const symbols = new Set((active.active_symbols || []).map(x => String(x.underlying_symbol || x.symbol || "").toUpperCase()));
             for (const pair of pairs) {
-              const symbol = "FRX" + pair;
+              const symbol = ("frx" + pair).toLowerCase();
               if (!symbols.has(symbol)) throw new Error("Symbole Deriv manquant : " + symbol);
               for (const granularity of [300,900,3600]) {
                 const result = await request({ticks_history:symbol,count:70,end:"latest",style:"candles",granularity});
