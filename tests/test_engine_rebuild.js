@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeClosedBars, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, h1BodyPattern, analyzeThreeTimeframes } from "../engine.js";
+import { normalizeClosedBars, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, h1BodyPattern, analyzeThreeTimeframes, m5CycleState } from "../engine.js";
 const base=Date.parse("2026-12-10T10:00:00Z");
 function bar(openMs,duration,open,close,wick=0.01){
  return {isOpen:false,openTime:new Date(openMs).toISOString(),time:new Date(openMs).toISOString(),openMs,closeMs:openMs+duration,open,close,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick};
@@ -79,4 +79,18 @@ test("three-timeframe strategy refuses insufficient or unclosed data",()=>{
  const result=analyzeThreeTimeframes(short,short,short,short.at(-1).closeMs);
  assert.equal(result.direction,null);
  assert.match(result.reason,/insuffisant/);
+});
+
+test("Deriv M5 timer reaches zero at candle close and schedules after seven seconds",()=>{
+ const boundary=Date.parse("2026-12-11T10:05:00Z");
+ const atClose=m5CycleState(boundary);
+ assert.equal(atClose.remainingMs,0);
+ assert.equal(atClose.progressPct,100);
+ assert.equal(atClose.nextScanAt,boundary+7000);
+ const after=m5CycleState(boundary+1000);
+ assert.equal(after.remainingMs, M5_MS-1000);
+ assert.ok(after.progressPct>0 && after.progressPct<1);
+});
+test("Deriv M5 timer rejects an invalid server clock",()=>{
+ assert.throws(()=>m5CycleState(NaN),/Horloge Deriv invalide/);
 });
