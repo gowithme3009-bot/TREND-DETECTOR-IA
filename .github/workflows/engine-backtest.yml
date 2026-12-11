@@ -2,6 +2,13 @@ name: Backtest stratégie active H1-M15-M5
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "engine.js"
+      - "scripts/engine_backtest.mjs"
+      - "scripts/deriv_history_export.mjs"
+      - ".github/workflows/engine-backtest.yml"
   push:
     branches: [main]
     paths:
