@@ -221,7 +221,7 @@ function slope(series, window = 5) {
 }
 export function rsiMacdDirection(bars, direction) {
   if (!Array.isArray(bars) || bars.length < 60) return false;
-  const closes=bars.map(b=>b.close), rv=rsi(closes,14), mv=macd(closes);
+  const closes=bars.slice(-60).map(b=>b.close), rv=rsi(closes,14), mv=macd(closes);
   const rs=slope(rv.filter(Number.isFinite)), ms=slope(mv.filter(Number.isFinite));
   const sign=direction==="HAUSSIÈRE"?1:direction==="BAISSIÈRE"?-1:0;
   return !!sign && rs!==null && ms!==null && sign*rs>0 && sign*ms>0 && Math.abs(rs)>Math.abs(ms);
