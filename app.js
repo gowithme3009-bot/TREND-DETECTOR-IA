@@ -26,8 +26,8 @@ function candles(raw,period,now){
 }
 async function snapshot(){
  const c=new DerivSocket();try{
-  await c.connect();const pair=await Promise.all([c.request({time:1}),c.request({active_symbols:"brief"})]);
-  const received=Date.now(),epoch=Number(pair[0].time)*1000;if(!Number.isFinite(epoch)||epoch<1e12)throw Error("Horloge serveur Deriv invalide");offset=epoch-received;
+  await c.connect();const clockStart=Date.now();const pair=await Promise.all([c.request({time:1}),c.request({active_symbols:"brief"})]);
+  const clockReceived=Date.now(),epoch=Number(pair[0].time)*1000;if(!Number.isFinite(epoch)||epoch<1e12)throw Error("Horloge serveur Deriv invalide");offset=epoch-((clockStart+clockReceived)/2);
   const map=new Map();for(const s of pair[1].active_symbols||[]){const code=String(s.underlying_symbol||s.symbol||"").toUpperCase();if(code)map.set(code,{symbol:String(s.underlying_symbol||s.symbol),open:s.exchange_is_open!==0&&s.exchange_is_open!==false&&s.is_trading_suspended!==1});}
   if(!PAIRS.some(p=>map.get("FRX"+p.symbol)?.open))return {now:serverNow(),marketClosed:true,items:PAIRS.map(pair=>({pair,error:"Marché Forex fermé ou suspendu selon Deriv"}))};
   const tasks=PAIRS.map(async p=>{const entry=map.get("FRX"+p.symbol);if(!entry)throw Error("Symbole Deriv absent : FRX"+p.symbol);if(!entry.open)throw Error("Marché fermé ou suspendu pour "+p.label);const symbol=entry.symbol;
