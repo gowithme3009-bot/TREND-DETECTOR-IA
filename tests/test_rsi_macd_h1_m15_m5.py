@@ -67,6 +67,7 @@ class TestRsiMacdStrategy(unittest.TestCase):
         result=engine.summarize(trades,1.2)
         self.assertEqual(result["net_win_rate_pct"],100.0)
         self.assertAlmostEqual(result["net_expectancy_pips"],0.8)
+        self.assertEqual(result["trades"], 1)
 
 
 if __name__ == "__main__":
