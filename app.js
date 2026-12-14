@@ -1,4 +1,4 @@
-import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, analyzeBullishThreeCandleResult, validateIndicatorHistory, createPrediction, evaluatePrediction, m5CycleState } from "./engine.js?v=deriv-session-gap-v3";
+import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, analyzeBullishThreeCandleResult, validateIndicatorHistory, rsi, macd, createPrediction, evaluatePrediction, m5CycleState } from "./engine.js?v=deriv-session-gap-v3";
 import { detectLiquiditySweep } from "./liquidity.js";
 const WS_URL="wss://api.derivws.com/trading/v1/options/ws/public";
 const $=id=>document.getElementById(id), STORE="tdia-rebuild-predictions-v1", THEME="tdia-theme-v1";
@@ -51,6 +51,16 @@ function render(){
   const relation=!d.direction?"Aucun balayage confirmé · filtre indépendant":!x.signal?.direction?(d.direction==="HAUSSIÈRE"?"Liquidité haussière détectée · stratégie principale non confirmée · attendre H1, M15 et M5.":"Liquidité baissière détectée · stratégie principale non confirmée · attendre H1, M15 et M5."):x.signal.direction===d.direction?"Accord liquidité + stratégie principale · direction "+d.direction.toLowerCase()+".":"Désaccord : liquidité "+d.direction.toLowerCase()+", stratégie principale "+x.signal.direction.toLowerCase()+" · aucune confirmation globale.";
   return '<article class="liquidity-card"><div class="pair-top"><strong>'+esc(x.pair.label)+'</strong><span class="pill '+cls+'">'+esc(d.status)+(d.direction?" · "+esc(d.direction):"")+'</span></div><p>'+esc(d.reason)+'</p><small>'+esc(relation)+'</small></article>';
  }).join("")||'<div class="empty">Aucun résultat de liquidité.</div>';
+ $("concordance-results").innerHTML=results.map(x=>{
+  if(x.error)return '<article class="pair-card"><strong>'+esc(x.pair.label)+'</strong><p class="reason">Référence Deriv indisponible : '+esc(x.error)+'</p></article>';
+  const rows=[["H1",x.h1,H1_MS],["M15",x.m15,M15_MS],["M5",x.m5,M5_MS]];
+  const digits=x.pair.symbol.includes("JPY")?3:5;
+  return '<article class="pair-card"><strong>'+esc(x.pair.label)+'</strong><div class="audit-grid">'+rows.map(([tf,bars,duration])=>{
+   const last=bars.at(-1),closes=bars.map(b=>b.close),rv=rsi(closes,14).filter(Number.isFinite),mv=macd(closes).filter(Number.isFinite);
+   const age=serverNow()-last.closeMs,valid=last.closeMs<=serverNow()&&age<=duration+120000;
+   return '<div class="audit-row"><b>'+tf+'</b><span>'+esc(utc(last.closeMs))+'</span><span>O '+last.open.toFixed(digits)+' · H '+last.high.toFixed(digits)+' · L '+last.low.toFixed(digits)+' · C '+last.close.toFixed(digits)+'</span><span>RSI 14 : '+(rv.length?rv.at(-1).toFixed(2):"—")+' · MACD 12,26,9 : '+(mv.length?mv.at(-1).toFixed(6):"—")+'</span><span class="audit-state '+(valid?"ok":"bad")+'">'+(valid?"CLÔTURE DERIV VALIDE":"HORODATAGE À CONTRÔLER")+'</span></div>';
+  }).join("")+'</div></article>';
+ }).join("")||'<div class="empty">En attente des données Deriv.</div>';
  $("pullback-results").innerHTML=results.map(x=>{
   if(x.error)return '<article class="pair-card"><strong>'+esc(x.pair.label)+'</strong><p class="reason">'+esc(x.error)+'</p></article>';
   const s=x.pullbackSignal;
