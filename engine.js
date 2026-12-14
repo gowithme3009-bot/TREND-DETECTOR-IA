@@ -292,13 +292,42 @@ export function analyzeThreeTimeframes(m5,m15,h1,now=Date.now()) {
 }
 
 
+export function analyzeBullishThreeCandleResult(m5,m15,h1,now=Date.now()) {
+  const none=(reason,extra={})=>({direction:null,strategy:"PULLBACK_3_BOUGIES",reason,...extra});
+  for(const [bars,duration,label] of [[m5,M5_MS,"M5"],[m15,M15_MS,"M15"],[h1,H1_MS,"H1"]]){
+    if(!Array.isArray(bars)||bars.length<60) return none("Historique "+label+" insuffisant");
+    try { validateLastConsecutive(bars,duration,3); } catch(e) { return none(label+" : "+e.message); }
+    if(bars.at(-1).closeMs>now) return none(label+" : dernière bougie non clôturée");
+  }
+  // La tendance de fond doit être visiblement haussière sur H1 et M15 :
+  // au moins deux des trois derniers corps clôturés sont verts.
+  if(!majorityDirection(h1,"HAUSSIÈRE")) return none("Tendance H1 non clairement haussière");
+  if(!majorityDirection(m15,"HAUSSIÈRE")) return none("Tendance M15 non alignée à la hausse");
+  const lastThree=m5.slice(-3);
+  const pattern=candlePattern(lastThree,"HAUSSIÈRE",M5_MS);
+  if(!pattern.ok) return none("Modèle M5 de trois bougies non confirmé · "+pattern.reason);
+  // RSI bleu et MACD rouge montent ensemble ; le RSI doit avoir la pente
+  // normalisée la plus forte, sur chacune des trois unités de temps.
+  for(const [bars,label] of [[h1,"H1"],[m15,"M15"],[m5,"M5"]]){
+    if(!rsiMacdDirection(bars,"HAUSSIÈRE")) return none("RSI bleu / MACD rouge : pente haussière ou RSI plus pentu non confirmé sur "+label);
+  }
+  const confirmationCloseMs=lastThree[2].closeMs;
+  return {
+    direction:"HAUSSIÈRE",strategy:"PULLBACK_3_BOUGIES",
+    reason:"Tendance H1 et M15 haussière · modèle M5 3 bougies validé · RSI bleu monte plus fortement que MACD rouge sur H1/M15/M5",
+    confirmationCloseMs,targetCloseMs:confirmationCloseMs+M5_MS,
+    candleTimes:lastThree.map(bar=>bar.closeMs)
+  };
+}
+
 export function createPrediction(pair, signal) {
   if (!pair?.label || !signal?.direction ||
       !Number.isFinite(signal.confirmationCloseMs) ||
       !Number.isFinite(signal.targetCloseMs)) return null;
-  const id = pair.label + "|" + signal.confirmationCloseMs + "|" + signal.direction;
+  const strategy = signal.strategy || "PRINCIPALE";
+  const id = pair.label + "|" + strategy + "|" + signal.confirmationCloseMs + "|" + signal.direction;
   return {
-    id, pair: pair.label, direction: signal.direction,
+    id, pair: pair.label, direction: signal.direction, strategy,
     confirmationCloseMs: signal.confirmationCloseMs,
     targetOpenMs: signal.confirmationCloseMs,
     targetCloseMs: signal.targetCloseMs,
