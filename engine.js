@@ -324,9 +324,10 @@ export function createPrediction(pair, signal) {
   if (!pair?.label || !signal?.direction ||
       !Number.isFinite(signal.confirmationCloseMs) ||
       !Number.isFinite(signal.targetCloseMs)) return null;
-  const id = pair.label + "|" + signal.confirmationCloseMs + "|" + signal.direction;
+  const strategy = signal.strategy || "PRINCIPALE";
+  const id = pair.label + "|" + strategy + "|" + signal.confirmationCloseMs + "|" + signal.direction;
   return {
-    id, pair: pair.label, direction: signal.direction,
+    id, pair: pair.label, direction: signal.direction, strategy,
     confirmationCloseMs: signal.confirmationCloseMs,
     targetOpenMs: signal.confirmationCloseMs,
     targetCloseMs: signal.targetCloseMs,
