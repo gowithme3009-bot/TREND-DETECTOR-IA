@@ -1,4 +1,4 @@
-import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, validateIndicatorHistory, createPrediction, evaluatePrediction, m5CycleState } from "./engine.js";
+import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, validateIndicatorHistory, createPrediction, evaluatePrediction, m5CycleState } from "./engine.js?v=deriv-session-gap-v3";
 import { detectLiquiditySweep } from "./liquidity.js";
 const WS_URL="wss://api.derivws.com/trading/v1/options/ws/public";
 const $=id=>document.getElementById(id), STORE="tdia-rebuild-predictions-v1", THEME="tdia-theme-v1";
