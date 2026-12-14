@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#071426"><meta name="description" content="Laboratoire Forex Deriv H1/M15/M5 — analyse technique éducative.">
 <title>Trend Detector IA — Laboratoire Forex</title>
-<link rel="stylesheet" href="laboratoire-clean.css?v=1">
+<link rel="stylesheet" href="laboratoire-clean.css?v=1">\n<style>.audit-grid{display:grid;gap:8px;margin-top:12px}.audit-row{display:grid;gap:4px;padding:10px;border:1px solid var(--border,#29415e);border-radius:10px;font-size:12px;overflow-wrap:anywhere}.audit-row b{color:var(--sky,#38bdf8);font-size:14px}.audit-state.ok{color:#159568;font-weight:800}.audit-state.bad{color:#d34b61;font-weight:800}#concordance-panel .pair-card{margin:10px 0}</style>
 </head>
 <body>
 <script>
@@ -31,6 +31,12 @@ try {
  <div class="timer"><div><div class="eyebrow">PROCHAIN CYCLE AUTOMATIQUE · HORLOGE DERIV M5</div><strong id="countdown">05:00</strong></div><div class="muted" id="cycle-label">Scan 7 secondes après la clôture M5 selon l’heure serveur Deriv.</div></div>
  <div class="progress"><span id="cycle-progress"></span></div>
 </section>
+<section class="panel" id="concordance-panel">
+ <div class="panel-head"><div><div class="eyebrow">AUDIT AUTOMATIQUE · 7 PAIRES · 3 UNITÉS</div><h2>Référence Deriv pour contrôle avec MetaTrader</h2></div><span class="pill">OHLC + RSI + MACD</span></div>
+ <p class="muted">À chaque scan, le laboratoire affiche les dernières bougies Deriv clôturées H1, M15 et M5, leurs heures UTC, OHLC, RSI 14 et MACD 12,26,9 recalculés localement. Compare ces valeurs à MT5 sur la même paire, la même unité et la même clôture.</p>
+ <p class="muted"><strong>Limite importante :</strong> MetaTrader démo n'est pas connecté à ce laboratoire. Il n'est donc pas possible de lire automatiquement les valeurs privées de ton application MT5. Cet audit fournit la référence Deriv exacte et détecte les bougies absentes ou périmées ; il ne prétend pas certifier une égalité MT5 sans données MT5 correspondantes.</p>
+ <div class="pairs" id="concordance-results"><div class="empty">En attente des données Deriv…</div></div>
+</section>
 <section class="panel liquidity-panel"><div class="panel-head"><div><div class="eyebrow">FILTRE COMPLÉMENTAIRE · M5</div><h2>Détecteur de liquidité · anti-fausse cassure</h2></div><span class="pill">20 bougies précédentes</span></div><p class="muted">Balayage d’un sommet ou d’un creux, puis réintégration confirmée à la clôture M5. Ce module est indépendant : il ne remplace pas et ne bloque pas les règles RSI/MACD, H1 et M15.</p><div class="liquidity-grid" id="liquidity-results"><div class="empty">En attente des données Deriv clôturées…</div></div><p class="muted liquidity-foot">CONFIRMÉ = dépassement puis réintégration · ATTENTION = dépassement sans réintégration confirmée · NEUTRE = aucun balayage détecté. Les mèches servent uniquement à repérer la liquidité.</p></section>
 <section class="panel strategy-three-panel">
  <div class="panel-head"><div><div class="eyebrow">STRATÉGIE 3 · NOUVEAU MODULE</div><h2>Pullback haussier · 3 bougies M5 + 1 résultat</h2></div><span class="pill up">ACHAT THÉORIQUE · AUCUN ORDRE</span></div>
@@ -55,5 +61,5 @@ try {
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">UNE SEULE BOUGIE À ÉVALUER</div><h2 id="list-title">Prédictions en cours</h2></div></div><div class="list" id="signal-list"><div class="empty">Aucune prédiction.</div></div></section>
 <footer class="footer">Données publiques Deriv · heure serveur synchronisée · signaux suspendus si une donnée manque, est périmée ou désynchronisée. Outil éducatif, aucun ordre de trading.</footer>
 </div>
-<script type="module" src="app.js?v=bullish-3-candle-result-v1"></script>
+<script type="module" src="app.js?v=deriv-mt5-concordance-audit-v1"></script>
 </body></html>
