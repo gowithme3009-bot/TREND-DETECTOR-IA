@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeClosedBars, validateIndicatorHistory, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, h1BodyPattern, analyzeThreeTimeframes, createPrediction, evaluatePrediction, m5CycleState } from "../engine.js";
+import { normalizeClosedBars, validateIndicatorHistory, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, h1BodyPattern, analyzeThreeTimeframes, analyzeBullishThreeCandleResult, createPrediction, evaluatePrediction, m5CycleState } from "../engine.js";
 const base=Date.parse("2026-12-10T10:00:00Z");
 function bar(openMs,duration,open,close,wick=0.01){
  return {isOpen:false,openTime:new Date(openMs).toISOString(),time:new Date(openMs).toISOString(),openMs,closeMs:openMs+duration,open,close,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick};
@@ -134,4 +134,43 @@ test("prediction lifecycle: invalid prediction and not-yet-reached target stay u
  assert.equal(evaluatePrediction(null,[]),null);
  const prediction=createPrediction({label:"USD/JPY"},{direction:"HAUSSIÈRE",confirmationCloseMs:base+M5_MS,targetCloseMs:base+2*M5_MS});
  assert.equal(evaluatePrediction(prediction,[bar(base,M5_MS,1.1,1.11)]),null);
+});
+
+test("new bullish three-candle strategy requires a visible H1 and M15 uptrend",()=>{
+ const makeSeries=(count,duration,start,step)=>Array.from({length:count},(_,i)=>{
+  const openMs=start+i*duration,open=1.1+i*0.00001,close=open+0.000005;
+  return {openMs,closeMs:openMs+duration,open,close,high:close+0.00001,low:open-0.00001};
+ });
+ const m5=makeSeries(70,M5_MS,base,1),m15=makeSeries(70,M15_MS,base,1),h1=makeSeries(70,H1_MS,base,1);
+ // Dernières bougies M5 : rouge petite, verte au moins 2x plus grande,
+ // verte de confirmation ; bases des corps alignées.
+ const start=m5.at(-3).openMs;
+ m5.splice(-3,3,
+  bar(start,M5_MS,1.10100,1.10098,0.00001),
+  bar(start+M5_MS,M5_MS,1.10098,1.10104,0.00001),
+  bar(start+2*M5_MS,M5_MS,1.10104,1.10106,0.00001)
+ );
+ const failed=analyzeBullishThreeCandleResult(m5,m15,h1,m5.at(-1).closeMs);
+ assert.equal(failed.direction,null);
+ assert.match(failed.reason,/RSI bleu|MACD rouge/);
+ const bearishH1=h1.slice();
+ bearishH1.splice(-3,
+  3,
+  bar(bearishH1.at(-3).openMs,H1_MS,1.1010,1.1011),
+  bar(bearishH1.at(-2).openMs,H1_MS,1.1011,1.1010),
+  bar(bearishH1.at(-1).openMs,H1_MS,1.1010,1.1009)
+ );
+ const trendFailed=analyzeBullishThreeCandleResult(m5,m15,bearishH1,m5.at(-1).closeMs);
+ assert.equal(trendFailed.direction,null);
+ assert.match(trendFailed.reason,/H1 non clairement haussière/);
+});
+test("new strategy prediction is tagged separately and evaluates the fourth M5 candle only",()=>{
+ const signal={direction:"HAUSSIÈRE",strategy:"PULLBACK_3_BOUGIES",confirmationCloseMs:base+3*M5_MS,targetCloseMs:base+4*M5_MS};
+ const prediction=createPrediction({label:"EUR/USD"},signal);
+ assert.equal(prediction.strategy,"PULLBACK_3_BOUGIES");
+ assert.equal(prediction.targetOpenMs,base+3*M5_MS);
+ const result=bar(base+3*M5_MS,M5_MS,1.1000,1.1002);
+ assert.equal(evaluatePrediction(prediction,[result]).status,"GAGNÉE");
+ const ordinary=createPrediction({label:"EUR/USD"},{...signal,strategy:"PRINCIPALE"});
+ assert.notEqual(prediction.id,ordinary.id);
 });
