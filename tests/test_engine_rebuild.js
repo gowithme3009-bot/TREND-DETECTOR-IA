@@ -150,7 +150,7 @@ test("new bullish three-candle strategy requires a visible H1 and M15 uptrend",(
   bar(start+M5_MS,M5_MS,1.10098,1.10104,0.00001),
   bar(start+2*M5_MS,M5_MS,1.10104,1.10106,0.00001)
  );
- const failed=analyzeBullishThreeCandleResult(m5,m15,h1,m5.at(-1).closeMs);
+ const now=Math.max(m5.at(-1).closeMs,m15.at(-1).closeMs,h1.at(-1).closeMs);\n const failed=analyzeBullishThreeCandleResult(m5,m15,h1,now);
  assert.equal(failed.direction,null);
  assert.match(failed.reason,/RSI bleu|MACD rouge/);
  const bearishH1=h1.slice();
@@ -160,7 +160,7 @@ test("new bullish three-candle strategy requires a visible H1 and M15 uptrend",(
   bar(bearishH1.at(-2).openMs,H1_MS,1.1011,1.1010),
   bar(bearishH1.at(-1).openMs,H1_MS,1.1010,1.1009)
  );
- const trendFailed=analyzeBullishThreeCandleResult(m5,m15,bearishH1,m5.at(-1).closeMs);
+ const trendFailed=analyzeBullishThreeCandleResult(m5,m15,bearishH1,now);
  assert.equal(trendFailed.direction,null);
  assert.match(trendFailed.reason,/H1 non clairement haussière/);
 });
