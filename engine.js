@@ -59,6 +59,28 @@ export function validateLastConsecutive(bars, intervalMs, count = 3) {
   if (tail.some(bar => bar.closeMs - bar.openMs !== intervalMs)) throw new Error("Durée de bougie incohérente");
   return tail;
 }
+
+// L'historique d'indicateurs peut traverser une fermeture de marché ou une
+// interruption ancienne : on utilise les vraies bougies clôturées disponibles.
+// Seules les trois dernières doivent être strictement consécutives pour
+// autoriser la détection immédiate. Aucune bougie n'est créée ou interpolée.
+export function validateIndicatorHistory(bars, intervalMs, minimum = 60) {
+  if (!Array.isArray(bars) || bars.length < minimum) {
+    throw new Error("Historique clôturé insuffisant (" + (Array.isArray(bars) ? bars.length : 0) + "/" + minimum + " bougies réelles)");
+  }
+  for (let i = 0; i < bars.length; i++) {
+    const bar = bars[i];
+    if (!Number.isFinite(bar.openMs) || !Number.isFinite(bar.closeMs) ||
+        bar.closeMs - bar.openMs !== intervalMs) {
+      throw new Error("Durée ou horodatage de bougie incohérent");
+    }
+    if (i && bar.openMs <= bars[i - 1].openMs) {
+      throw new Error("Bougies Deriv dupliquées ou désordonnées");
+    }
+  }
+  validateLastConsecutive(bars, intervalMs, 3);
+  return bars;
+}
 function bodyDirection(bar) {
   return bar.close > bar.open ? 1 : bar.close < bar.open ? -1 : 0;
 }
