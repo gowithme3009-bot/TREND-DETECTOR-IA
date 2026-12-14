@@ -32,6 +32,12 @@ try {
  <div class="progress"><span id="cycle-progress"></span></div>
 </section>
 <section class="panel liquidity-panel"><div class="panel-head"><div><div class="eyebrow">FILTRE COMPLÉMENTAIRE · M5</div><h2>Détecteur de liquidité · anti-fausse cassure</h2></div><span class="pill">20 bougies précédentes</span></div><p class="muted">Balayage d’un sommet ou d’un creux, puis réintégration confirmée à la clôture M5. Ce module est indépendant : il ne remplace pas et ne bloque pas les règles RSI/MACD, H1 et M15.</p><div class="liquidity-grid" id="liquidity-results"><div class="empty">En attente des données Deriv clôturées…</div></div><p class="muted liquidity-foot">CONFIRMÉ = dépassement puis réintégration · ATTENTION = dépassement sans réintégration confirmée · NEUTRE = aucun balayage détecté. Les mèches servent uniquement à repérer la liquidité.</p></section>
+<section class="panel strategy-three-panel">
+ <div class="panel-head"><div><div class="eyebrow">STRATÉGIE 3 · NOUVEAU MODULE</div><h2>Pullback haussier · 3 bougies M5 + 1 résultat</h2></div><span class="pill up">ACHAT THÉORIQUE · AUCUN ORDRE</span></div>
+ <p class="muted">Filtre de tendance : H1 et M15 clairement haussiers (au moins 2 des 3 derniers corps verts). Sur M5 : bougie 1 rouge à petit corps, bougie 2 verte avec un corps au moins deux fois plus grand et bases des corps alignées à 15 % maximum, puis bougie 3 verte. Les mèches ne comptent pas.</p>
+ <p class="muted">Indicateurs sur H1, M15 et M5 : RSI bleu et MACD rouge montent dans le même sens ; la pente du RSI doit être plus forte. Les trois bougies M5 doivent être clôturées. La quatrième bougie M5 est ensuite évaluée seule : gagnée, perdue ou neutre.</p>
+ <div class="pairs" id="pullback-results"><div class="empty">En attente des données Deriv clôturées…</div></div>
+</section>
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">RADAR</div><h2>Résultat détaillé par paire</h2></div><span class="pill">UTC affiché · Madagascar UTC+3</span></div><div class="pairs" id="pairs"><div class="empty">Chargement des données réelles…</div></div></section>
 <section class="panel">
  <div class="eyebrow">RÈGLES ACTIVES · MODÈLE UNIQUE</div>
@@ -49,5 +55,5 @@ try {
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">UNE SEULE BOUGIE À ÉVALUER</div><h2 id="list-title">Prédictions en cours</h2></div></div><div class="list" id="signal-list"><div class="empty">Aucune prédiction.</div></div></section>
 <footer class="footer">Données publiques Deriv · heure serveur synchronisée · signaux suspendus si une donnée manque, est périmée ou désynchronisée. Outil éducatif, aucun ordre de trading.</footer>
 </div>
-<script type="module" src="app.js?v=deriv-session-gap-v3"></script>
+<script type="module" src="app.js?v=bullish-3-candle-result-v1"></script>
 </body></html>
