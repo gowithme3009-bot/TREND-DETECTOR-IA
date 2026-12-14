@@ -1,4 +1,4 @@
-import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, createPrediction, evaluatePrediction, m5CycleState } from "./engine.js";
+import { PAIRS, M5_MS, M15_MS, H1_MS, analyzeThreeTimeframes, validateIndicatorHistory, createPrediction, evaluatePrediction, m5CycleState } from "./engine.js";
 import { detectLiquiditySweep } from "./liquidity.js";
 const WS_URL="wss://api.derivws.com/trading/v1/options/ws/public";
 const $=id=>document.getElementById(id), STORE="tdia-rebuild-predictions-v1", THEME="tdia-theme-v1";
@@ -20,16 +20,13 @@ function candles(raw,period,now){
  if(!Array.isArray(raw))throw Error("OHLC Deriv absent");
  const a=raw.map(c=>{const openMs=Number(c.epoch)*1000,o=Number(c.open),h=Number(c.high),l=Number(c.low),cl=Number(c.close);if(!Number.isFinite(openMs)||![o,h,l,cl].every(Number.isFinite)||o<=0||h<Math.max(o,cl,l)||l>Math.min(o,cl,h))throw Error("Bougie Deriv incohérente");return {time:new Date(openMs).toISOString(),openMs,closeMs:openMs+period,open:o,high:h,low:l,close:cl};}).filter(b=>b.closeMs<=now).sort((x,y)=>x.openMs-y.openMs);
  for(let i=1;i<a.length;i++)if(a[i].openMs===a[i-1].openMs)throw Error("Bougies Deriv dupliquées");
- // Une interruption ancienne ne doit pas invalider les données récentes.
- // On conserve uniquement le dernier segment réellement continu : aucun trou
- // n'est comblé artificiellement et les indicateurs restent calculés sur des
- // bougies de même intervalle, consécutives et clôturées.
- let start=a.length-1;
- while(start>0&&a[start].openMs===a[start-1].closeMs)start--;
- const contiguous=a.slice(start);
- if(contiguous.length<60)throw Error("Historique consécutif insuffisant ("+contiguous.length+"/60 bougies) · aucune bougie artificielle ajoutée");
- const age=now-contiguous.at(-1).closeMs;if(age< -1000||age>period+120000)throw Error("Dernière clôture Deriv trop ancienne ("+Math.round(age/1000)+" s)");
- return contiguous;
+ // Les interruptions anciennes (fermeture de marché / pause du flux) ne
+ // suppriment pas les bougies réelles : elles restent utiles aux indicateurs.
+ // On exige 60 bougies clôturées réelles et les 3 dernières consécutives.
+ // Aucun trou n'est comblé et aucune bougie artificielle n'est ajoutée.
+ validateIndicatorHistory(a,period,60);
+ const age=now-a.at(-1).closeMs;if(age< -1000||age>period+120000)throw Error("Dernière clôture Deriv trop ancienne ("+Math.round(age/1000)+" s)");
+ return a;
 }
 async function snapshot(){
  const c=new DerivSocket();try{
@@ -38,7 +35,7 @@ async function snapshot(){
   const map=new Map();for(const s of pair[1].active_symbols||[]){const code=String(s.underlying_symbol||s.symbol||"").toUpperCase();if(code)map.set(code,{symbol:String(s.underlying_symbol||s.symbol),open:s.exchange_is_open!==0&&s.exchange_is_open!==false&&s.is_trading_suspended!==1});}
   if(!PAIRS.some(p=>map.get("FRX"+p.symbol)?.open))return {now:serverNow(),marketClosed:true,items:PAIRS.map(pair=>({pair,error:"Marché Forex fermé ou suspendu selon Deriv"}))};
   const tasks=PAIRS.map(async p=>{const entry=map.get("FRX"+p.symbol);if(!entry)throw Error("Symbole Deriv absent : FRX"+p.symbol);if(!entry.open)throw Error("Marché fermé ou suspendu pour "+p.label);const symbol=entry.symbol;
-   const q=await Promise.all([c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:300}),c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:900}),c.request({ticks_history:symbol,count:500,end:"latest",style:"candles",granularity:3600})]);
+   const q=await Promise.all([c.request({ticks_history:symbol,count:5000,end:"latest",style:"candles",granularity:300}),c.request({ticks_history:symbol,count:5000,end:"latest",style:"candles",granularity:900}),c.request({ticks_history:symbol,count:5000,end:"latest",style:"candles",granularity:3600})]);
    const n=serverNow();return {pair:p,m5:candles(q[0].candles,M5_MS,n),m15:candles(q[1].candles,M15_MS,n),h1:candles(q[2].candles,H1_MS,n)};
   });
   const settled=await Promise.allSettled(tasks);return {now:serverNow(),items:settled.map((x,i)=>x.status==="fulfilled"?x.value:{pair:PAIRS[i],error:x.reason?.message||"Erreur Deriv"})};

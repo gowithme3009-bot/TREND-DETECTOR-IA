@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeClosedBars, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, h1BodyPattern, analyzeThreeTimeframes, createPrediction, evaluatePrediction, m5CycleState } from "../engine.js";
+import { normalizeClosedBars, validateIndicatorHistory, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, h1BodyPattern, analyzeThreeTimeframes, createPrediction, evaluatePrediction, m5CycleState } from "../engine.js";
 const base=Date.parse("2026-12-10T10:00:00Z");
 function bar(openMs,duration,open,close,wick=0.01){
  return {isOpen:false,openTime:new Date(openMs).toISOString(),time:new Date(openMs).toISOString(),openMs,closeMs:openMs+duration,open,close,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick};
@@ -38,6 +38,17 @@ test("M5/M15 synchronization is exact and prediction waits for M5 candle 3 close
 test("a one-millisecond timestamp mismatch is rejected",()=>{
  const m5Start=base+2*M15_MS,m5=bullish(m5Start,M5_MS),m15=bullish(m5Start-35*60*1000+1,M15_MS);
  assert.match(analyzePair(m5,m15,m5[2].closeMs).reason,/Synchronisation refusée/);
+});
+test("indicator history keeps real candles across old session gaps but requires the latest three to be consecutive",()=>{
+ const rows=Array.from({length:60},(_,i)=>{
+  const index=i<30?i:i+36; // interruption historique de six périodes, sans bougies inventées
+  return bar(base+index*M5_MS,M5_MS,1.1+i*0.00001,1.1001+i*0.00001);
+ });
+ assert.equal(validateIndicatorHistory(rows,M5_MS,60).length,60);
+ const broken=rows.map(x=>({...x}));
+ broken[59]={...broken[59],openMs:broken[59].openMs+1000,closeMs:broken[59].closeMs+1000};
+ assert.throws(()=>validateIndicatorHistory(broken,M5_MS,60),/non consécutives/);
+ assert.throws(()=>validateIndicatorHistory(rows.slice(0,35),M5_MS,60),/35\/60 bougies réelles/);
 });
 test("missing candles are rejected; RSI/MACD parallelism needs 20 valid values",()=>{
  const broken=bullish(base,M5_MS);broken[2].openMs+=1000;
