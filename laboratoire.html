@@ -37,6 +37,23 @@ try {
  <p class="muted"><strong>Limite importante :</strong> MetaTrader démo n'est pas connecté à ce laboratoire. Il n'est donc pas possible de lire automatiquement les valeurs privées de ton application MT5. Cet audit fournit la référence Deriv exacte et détecte les bougies absentes ou périmées ; il ne prétend pas certifier une égalité MT5 sans données MT5 correspondantes.</p>
  <div class="pairs" id="concordance-results"><div class="empty">En attente des données Deriv…</div></div>
 </section>
+<section class="panel" id="mt5-compare-panel">
+ <div class="panel-head"><div><div class="eyebrow">CONTRÔLE MANUEL MT5 ↔ DERIV</div><h2>Comparer une bougie H1 exacte</h2></div><span class="pill">OHLC · corps · mèches</span></div>
+ <p class="muted">MT5 Android ne transmet pas ses données privées au laboratoire. Saisis les valeurs affichées par MT5 : le laboratoire cherchera la bougie Deriv correspondante et calculera les écarts. Le fuseau serveur MT5 est une hypothèse à confirmer : UTC+2 (d’après l’heure de cotation observée à 02:55 lorsque le téléphone indiquait 03:55).</p>
+ <div class="audit-grid">
+  <label>Paire <select id="mt5-pair"><option value="USDJPY">USD/JPY</option><option value="EURUSD">EUR/USD</option><option value="GBPUSD">GBP/USD</option><option value="AUDUSD">AUD/USD</option><option value="USDCHF">USD/CHF</option><option value="USDCAD">USD/CAD</option><option value="NZDUSD">NZD/USD</option></select></label>
+  <label>Date/heure de la bougie MT5 (heure du graphique) <input id="mt5-datetime" type="datetime-local" value="2026-12-15T00:00"></label>
+  <label>Fuseau du serveur MT5 <select id="mt5-offset"><option value="2" selected>UTC+2 · hypothèse actuelle</option><option value="0">UTC+0</option><option value="1">UTC+1</option><option value="3">UTC+3</option><option value="4">UTC+4</option></select></label>
+  <div class="audit-row"><b>Valeurs MT5 (H1)</b>
+   <label>Ouverture <input id="mt5-open" type="number" step="0.001" value="161.724"></label>
+   <label>Plus haut <input id="mt5-high" type="number" step="0.001" value="161.782"></label>
+   <label>Plus bas <input id="mt5-low" type="number" step="0.001" value="161.641"></label>
+   <label>Clôture <input id="mt5-close" type="number" step="0.001" value="161.752"></label>
+  </div>
+  <button id="mt5-compare" class="primary" type="button">Comparer avec Deriv</button>
+  <div id="mt5-compare-result" class="audit-row" aria-live="polite">En attente de la prochaine récupération des bougies Deriv.</div>
+ </div>
+</section>
 <section class="panel liquidity-panel"><div class="panel-head"><div><div class="eyebrow">FILTRE COMPLÉMENTAIRE · M5</div><h2>Détecteur de liquidité · anti-fausse cassure</h2></div><span class="pill">20 bougies précédentes</span></div><p class="muted">Balayage d’un sommet ou d’un creux, puis réintégration confirmée à la clôture M5. Ce module est indépendant : il ne remplace pas et ne bloque pas les règles RSI/MACD, H1 et M15.</p><div class="liquidity-grid" id="liquidity-results"><div class="empty">En attente des données Deriv clôturées…</div></div><p class="muted liquidity-foot">CONFIRMÉ = dépassement puis réintégration · ATTENTION = dépassement sans réintégration confirmée · NEUTRE = aucun balayage détecté. Les mèches servent uniquement à repérer la liquidité.</p></section>
 <section class="panel strategy-three-panel">
  <div class="panel-head"><div><div class="eyebrow">STRATÉGIE 3 · NOUVEAU MODULE</div><h2>Pullback haussier · 3 bougies M5 + 1 résultat</h2></div><span class="pill up">ACHAT THÉORIQUE · AUCUN ORDRE</span></div>
