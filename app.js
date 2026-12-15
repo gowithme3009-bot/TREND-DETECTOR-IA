@@ -41,6 +41,28 @@ async function snapshot(){
   const settled=await Promise.allSettled(tasks);return {now:serverNow(),items:settled.map((x,i)=>x.status==="fulfilled"?x.value:{pair:PAIRS[i],error:x.reason?.message||"Erreur Deriv"})};
  }finally{c.close();}
 }
+function compareMt5WithDeriv(){
+ const out=$("mt5-compare-result"),code=$("mt5-pair").value,offsetHours=Number($("mt5-offset").value);
+ const rawTime=$("mt5-datetime").value;
+ if(!rawTime){out.textContent="Choisis la date et l’heure de la bougie MT5.";return;}
+ const mt5OpenMs=Date.parse(rawTime+"Z");
+ if(!Number.isFinite(mt5OpenMs)){out.textContent="Date/heure MT5 invalide.";return;}
+ const targetUtcMs=mt5OpenMs-offsetHours*3600000;
+ const item=results.find(x=>x.pair?.symbol===code);
+ if(!item||item.error||!Array.isArray(item.h1)){out.textContent="Données H1 Deriv indisponibles pour cette paire. Lance d’abord « Analyser maintenant ».";return;}
+ const ref=item.h1.find(b=>b.openMs===targetUtcMs);
+ if(!ref){out.textContent="Aucune bougie Deriv H1 trouvée pour "+new Date(targetUtcMs).toISOString()+" (heure MT5 moins UTC+"+offsetHours+"). Vérifie le fuseau et la date.";return;}
+ const names=["open","high","low","close"],labels=["O","H","L","C"],mt5={};
+ for(const k of names){const raw=$("mt5-"+k).value;if(raw===""){out.textContent="Valeur MT5 manquante : "+k;return;}const v=Number(raw);if(!Number.isFinite(v)){out.textContent="Valeur MT5 invalide : "+k;return;}mt5[k]=v;}
+ if(mt5.high<Math.max(mt5.open,mt5.close)||mt5.low>Math.min(mt5.open,mt5.close)||mt5.high<mt5.low){out.textContent="OHLC MT5 incohérent : vérifie le plus haut et le plus bas.";return;}
+ const pip=code.endsWith("JPY")?0.01:0.0001,digits=code.endsWith("JPY")?3:5;
+ const diffs=names.map((k,i)=>labels[i]+" "+(Math.abs(mt5[k]-ref[k])/pip).toFixed(2)+" pips");
+ const wick=b=>({body:Math.abs(b.close-b.open),upper:b.high-Math.max(b.open,b.close),lower:Math.min(b.open,b.close)-b.low});
+ const m=wick(mt5),d=wick(ref),delta=(x,y)=>(Math.abs(x-y)/pip).toFixed(2);
+ const direction=b=>b.close>b.open?"HAUSSIÈRE":b.close<b.open?"BAISSIÈRE":"DOJI";
+ const exact=names.every(k=>Math.abs(mt5[k]-ref[k])<pip*0.05);
+ out.innerHTML='<b>Référence Deriv H1 · '+esc(utc(ref.closeMs))+'</b><span>MT5 converti : '+esc(new Date(targetUtcMs).toISOString())+' · serveur UTC+'+offsetHours+'</span><span>Deriv O '+ref.open.toFixed(digits)+' · H '+ref.high.toFixed(digits)+' · L '+ref.low.toFixed(digits)+' · C '+ref.close.toFixed(digits)+'</span><span>MT5 O '+mt5.open.toFixed(digits)+' · H '+mt5.high.toFixed(digits)+' · L '+mt5.low.toFixed(digits)+' · C '+mt5.close.toFixed(digits)+'</span><span>Écarts OHLC : '+diffs.join(' · ')+'</span><span>Corps MT5/Deriv : '+m.body.toFixed(digits)+' / '+d.body.toFixed(digits)+' · écart '+delta(m.body,d.body)+' pips</span><span>Mèche haute MT5/Deriv : '+m.upper.toFixed(digits)+' / '+d.upper.toFixed(digits)+' · écart '+delta(m.upper,d.upper)+' pips</span><span>Mèche basse MT5/Deriv : '+m.lower.toFixed(digits)+' / '+d.lower.toFixed(digits)+' · écart '+delta(m.lower,d.lower)+' pips</span><span>Direction MT5/Deriv : '+direction(mt5)+' / '+direction(ref)+'</span><strong class="audit-state '+(exact?"ok":"bad")+'">'+(exact?"CONCORDANCE OHLC":"NON-CONCORDANCE OHLC")+'</strong>';
+}
 function evaluate(pair,bars){const keep=[];for(const p of pending){if(p.pair!==pair.label){keep.push(p);continue;}const result=evaluatePrediction(p,bars);if(result)history.unshift({...p,...result});else keep.push(p);}pending=keep;}
 function addSignal(pair,s){const prediction=createPrediction(pair,s);if(!prediction||pending.some(x=>x.id===prediction.id)||history.some(x=>x.id===prediction.id))return;pending.unshift(prediction);}
 function render(){
@@ -83,6 +105,7 @@ function tick(){const n=serverNow();if(!busy&&((ready&&n>=nextCycle)||(!ready&&r
 try{const t=localStorage.getItem(THEME);theme(t==="light"?"light":"dark");}catch{theme("dark");}
 $("theme").addEventListener("click",()=>{const t=document.body.classList.contains("light")?"dark":"light";theme(t);try{localStorage.setItem(THEME,t);}catch{}});
 $("scan").addEventListener("click",()=>void runScan());
+$("mt5-compare").addEventListener("click",compareMt5WithDeriv);
 $("tab-pending").addEventListener("click",()=>{tab="pending";$("tab-pending").classList.add("active");$("tab-history").classList.remove("active");render();});
 $("tab-history").addEventListener("click",()=>{tab="history";$("tab-history").classList.add("active");$("tab-pending").classList.remove("active");render();});
 try{const d=JSON.parse(localStorage.getItem(STORE)||"{}");pending=Array.isArray(d.pending)?d.pending:[];history=Array.isArray(d.history)?d.history:[];}catch{}
