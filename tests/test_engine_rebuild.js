@@ -65,6 +65,8 @@ test("MACD exposes both MAIN and SIGNAL series with aligned candle indexes",()=>
  assert.equal(result.signal.slice(0,33).every(value=>value===null),true);
  assert.equal(Number.isFinite(result.line.at(-1)),true);
  assert.equal(Number.isFinite(result.signal.at(-1)),true);
+ const expected=result.line.slice(25,34).reduce((sum,value)=>sum+value,0)/9;
+ assert.ok(Math.abs(result.signal[33]-expected)<1e-12,"SIGNAL doit être la SMA des 9 valeurs MAIN (calcul standard MT5)");
 });
 test("parallelism compares regression slopes across all 20 normalized values",()=>{
  const rising=Array.from({length:20},(_,i)=>i);
