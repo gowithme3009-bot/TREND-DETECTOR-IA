@@ -141,16 +141,25 @@ export function rsi(values, period = 14) {
   }
   return out;
 }
-export function macd(values) {
+export function macdComponents(values) {
   const fast = ema(values, 12), slow = ema(values, 26);
   const line = values.map((_, i) => fast[i] === null || slow[i] === null ? null : fast[i] - slow[i]);
   const first = line.findIndex(Number.isFinite);
   const signal = Array(values.length).fill(null);
   if (first >= 0) {
-    const calculated = ema(line.slice(first), 9);
-    calculated.forEach((value, index) => { signal[first + index] = value; });
+    // Le MACD standard MetaTrader 5 utilise une moyenne simple sur 9 valeurs
+    // de la ligne MAIN pour construire la ligne SIGNAL.
+    for (let i = first + 8; i < line.length; i++) {
+      const window = line.slice(i - 8, i + 1);
+      if (window.every(Number.isFinite)) {
+        signal[i] = window.reduce((sum, value) => sum + value, 0) / 9;
+      }
+    }
   }
-  return line;
+  return { line, signal };
+}
+export function macd(values) {
+  return macdComponents(values).line;
 }
 export function normalizedParallel(macdValues, rsiValues, direction) {
   const values = macdValues.map((m, i) => ({ m: Number(m), r: Number(rsiValues[i]) }))
