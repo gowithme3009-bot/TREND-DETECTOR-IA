@@ -54,6 +54,10 @@ function compareMt5WithDeriv(){
  if(!item||item.error||!Array.isArray(bars)){out.textContent="Données "+tf+" Deriv indisponibles pour cette paire. Lance d’abord « Analyser maintenant ».";return;}
  const names=["open","high","low","close"],labels=["O","H","L","C"],mt5={};
  for(const k of names){const raw=$("mt5-"+k).value;if(raw===""){out.textContent="Valeur MT5 manquante : "+k;return;}const v=Number(raw);if(!Number.isFinite(v)){out.textContent="Valeur MT5 invalide : "+k;return;}mt5[k]=v;}
+ const mt5RsiRaw=$("mt5-rsi").value,mt5MacdRaw=$("mt5-macd").value;
+ if(mt5RsiRaw===""||mt5MacdRaw===""){out.textContent="Saisis aussi le RSI 14 et la ligne principale MAIN du MACD 12,26,9 affichés dans MT5.";return;}
+ const mt5Rsi=Number(mt5RsiRaw),mt5Macd=Number(mt5MacdRaw);
+ if(!Number.isFinite(mt5Rsi)||mt5Rsi<0||mt5Rsi>100||!Number.isFinite(mt5Macd)){out.textContent="Valeurs RSI/MACD MT5 invalides.";return;}
  if(mt5.high<Math.max(mt5.open,mt5.close)||mt5.low>Math.min(mt5.open,mt5.close)||mt5.high<mt5.low){out.textContent="OHLC MT5 incohérent : vérifie le plus haut et le plus bas.";return;}
  const pip=code.endsWith("JPY")?0.01:0.0001,digits=code.endsWith("JPY")?3:5;
  const score=bar=>Math.max(...names.map(k=>Math.abs(mt5[k]-bar[k])/pip));
@@ -70,13 +74,18 @@ function compareMt5WithDeriv(){
   const target=mt5OpenMs-offsetHours*3600000;ref=bars.find(b=>b.openMs===target);
   if(!ref){out.textContent="Aucune bougie Deriv "+tf+" à l’heure UTC convertie. Vérifie le fuseau et la date.";return;}
  }
+ const index=bars.findIndex(b=>b.openMs===ref.openMs),closes=bars.map(b=>b.close),rsiValues=rsi(closes,14),macdValues=macd(closes);
+ const refRsi=rsiValues[index],refMacd=macdValues[index];
+ if(!Number.isFinite(refRsi)||!Number.isFinite(refMacd)){out.textContent="Historique Deriv insuffisant pour recalculer le RSI/MACD sur cette bougie.";return;}
  const diffs=names.map((k,i)=>labels[i]+" "+(Math.abs(mt5[k]-ref[k])/pip).toFixed(2)+" pips");
  const wick=b=>({body:Math.abs(b.close-b.open),upper:b.high-Math.max(b.open,b.close),lower:Math.min(b.open,b.close)-b.low});
  const m=wick(mt5),d=wick(ref),delta=(x,y)=>(Math.abs(x-y)/pip).toFixed(2);
  const direction=b=>b.close>b.open?"HAUSSIÈRE":b.close<b.open?"BAISSIÈRE":"DOJI";
  const exact=names.every(k=>Math.abs(mt5[k]-ref[k])<pip*0.05);
+ const rsiDelta=Math.abs(mt5Rsi-refRsi),macdDeltaPips=Math.abs(mt5Macd-refMacd)/pip;
+ const indicatorsMatch=rsiDelta<=0.05&&macdDeltaPips<=0.05,fullMatch=exact&&indicatorsMatch;
  const intro=rawOffset==="auto"?autoNote:"Décalage MT5 sélectionné manuellement : UTC"+(offsetHours>=0?"+":"")+offsetHours+".";
- out.innerHTML='<b>Référence Deriv '+tf+' · '+esc(dualTime(ref.closeMs))+'</b><span>'+esc(intro)+'</span><span>Ouverture MT5 convertie en UTC : '+esc(new Date(ref.openMs).toISOString())+'</span><span>Deriv O '+ref.open.toFixed(digits)+' · H '+ref.high.toFixed(digits)+' · L '+ref.low.toFixed(digits)+' · C '+ref.close.toFixed(digits)+'</span><span>MT5 O '+mt5.open.toFixed(digits)+' · H '+mt5.high.toFixed(digits)+' · L '+mt5.low.toFixed(digits)+' · C '+mt5.close.toFixed(digits)+'</span><span>Écarts OHLC : '+diffs.join(' · ')+'</span><span>Corps MT5/Deriv : '+m.body.toFixed(digits)+' / '+d.body.toFixed(digits)+' · écart '+delta(m.body,d.body)+' pips</span><span>Mèche haute MT5/Deriv : '+m.upper.toFixed(digits)+' / '+d.upper.toFixed(digits)+' · écart '+delta(m.upper,d.upper)+' pips</span><span>Mèche basse MT5/Deriv : '+m.lower.toFixed(digits)+' / '+d.lower.toFixed(digits)+' · écart '+delta(m.lower,d.lower)+' pips</span><span>Direction MT5/Deriv : '+direction(mt5)+' / '+direction(ref)+'</span><strong class="audit-state '+(exact?"ok":"bad")+'">'+(exact?"CONCORDANCE OHLC":"NON-CONCORDANCE OHLC")+'</strong>';
+ out.innerHTML='<b>Référence Deriv '+tf+' · '+esc(dualTime(ref.closeMs))+'</b><span>'+esc(intro)+'</span><span>Ouverture MT5 convertie en UTC : '+esc(new Date(ref.openMs).toISOString())+'</span><span>Deriv O '+ref.open.toFixed(digits)+' · H '+ref.high.toFixed(digits)+' · L '+ref.low.toFixed(digits)+' · C '+ref.close.toFixed(digits)+'</span><span>MT5 O '+mt5.open.toFixed(digits)+' · H '+mt5.high.toFixed(digits)+' · L '+mt5.low.toFixed(digits)+' · C '+mt5.close.toFixed(digits)+'</span><span>Écarts OHLC : '+diffs.join(' · ')+'</span><span>Corps MT5/Deriv : '+m.body.toFixed(digits)+' / '+d.body.toFixed(digits)+' · écart '+delta(m.body,d.body)+' pips</span><span>Mèche haute MT5/Deriv : '+m.upper.toFixed(digits)+' / '+d.upper.toFixed(digits)+' · écart '+delta(m.upper,d.upper)+' pips</span><span>Mèche basse MT5/Deriv : '+m.lower.toFixed(digits)+' / '+d.lower.toFixed(digits)+' · écart '+delta(m.lower,d.lower)+' pips</span><span>Direction MT5/Deriv : '+direction(mt5)+' / '+direction(ref)+'</span><span>RSI 14 MT5 / Deriv : '+mt5Rsi.toFixed(2)+' / '+refRsi.toFixed(2)+' · écart '+rsiDelta.toFixed(2)+' point</span><span>MACD MAIN MT5 / Deriv : '+mt5Macd.toFixed(6)+' / '+refMacd.toFixed(6)+' · écart '+macdDeltaPips.toFixed(3)+' pip</span><strong class="audit-state '+(exact?"ok":"bad")+'">'+(exact?"OHLC CONFORMES":"DIVERGENCE OHLC")+'</strong><strong class="audit-state '+(indicatorsMatch?"ok":"bad")+'">'+(indicatorsMatch?"RSI + MACD CONFORMES":"DIVERGENCE RSI / MACD")+'</strong><strong class="audit-state '+(fullMatch?"ok":"bad")+'">'+(fullMatch?"CONCORDANCE COMPLÈTE MT5 ↔ DERIV":"CONCORDANCE COMPLÈTE NON VALIDÉE")+'</strong><span>Tolérances : OHLC 0,05 pip · RSI 0,05 point · MACD MAIN 0,05 pip. Vérifie que MT5 affiche bien la ligne principale MAIN du MACD.</span>';
 }
 function evaluate(pair,bars){const keep=[];for(const p of pending){if(p.pair!==pair.label){keep.push(p);continue;}const result=evaluatePrediction(p,bars);if(result)history.unshift({...p,...result});else keep.push(p);}pending=keep;}
 function addSignal(pair,s){const prediction=createPrediction(pair,s);if(!prediction||pending.some(x=>x.id===prediction.id)||history.some(x=>x.id===prediction.id))return;pending.unshift(prediction);}
