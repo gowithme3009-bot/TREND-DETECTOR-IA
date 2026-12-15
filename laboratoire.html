@@ -39,11 +39,11 @@ try {
 </section>
 <section class="panel" id="mt5-compare-panel">
  <div class="panel-head"><div><div class="eyebrow">CONTRÔLE MANUEL MT5 ↔ DERIV</div><h2>Comparer une bougie H1 exacte</h2></div><span class="pill">OHLC · corps · mèches</span></div>
- <p class="muted">MT5 Android ne transmet pas ses données privées au laboratoire. Saisis les valeurs affichées par MT5 : le laboratoire cherchera la bougie Deriv correspondante et calculera les écarts. Le fuseau serveur MT5 est une hypothèse à confirmer : UTC+2 (d’après l’heure de cotation observée à 02:55 lorsque le téléphone indiquait 03:55).</p>
+ <p class="muted">MT5 Android ne transmet pas ses données privées au laboratoire. Saisis les valeurs affichées par MT5 : le laboratoire cherchera la bougie Deriv correspondante et calculera les écarts. Le fuseau serveur MT5 est une hypothèse à confirmer : UTC+2 en hiver (observation MT5 : 02:55 lorsque Madagascar indiquait 03:55). Les bougies restent stockées en UTC ; seule la conversion de l’heure saisie est appliquée.</p>
  <div class="audit-grid">
   <label>Paire <select id="mt5-pair"><option value="" selected>Choisir la paire</option><option value="EURUSD">EUR/USD</option><option value="GBPUSD">GBP/USD</option><option value="USDJPY">USD/JPY</option><option value="AUDUSD">AUD/USD</option><option value="USDCHF">USD/CHF</option><option value="USDCAD">USD/CAD</option><option value="NZDUSD">NZD/USD</option></select></label>
-  <label>Heure d'ouverture de la bougie H1 (heure du graphique MT5) <input id="mt5-datetime" type="datetime-local"></label>
-  <label>Fuseau du serveur MT5 <select id="mt5-offset"><option value="" selected>À confirmer avant comparaison</option><option value="0">UTC+0</option><option value="1">UTC+1</option><option value="2">UTC+2 · hypothèse à vérifier</option><option value="3">UTC+3</option><option value="4">UTC+4</option></select></label>
+  <label>Heure d'ouverture de la bougie H1 (heure du serveur MT5 (UTC+2 en décembre, selon votre observation)) <input id="mt5-datetime" type="datetime-local"></label>
+  <label>Fuseau du serveur MT5 <select id="mt5-offset"><option value="2" selected>UTC+2 · réglage observé sur votre MT5 en décembre</option><option value="" >À confirmer / autre serveur</option><option value="0">UTC+0</option><option value="1">UTC+1</option><option value="3">UTC+3</option><option value="4">UTC+4</option></select></label>
   <div class="audit-row"><b>Valeurs MT5 (H1) — saisir les 4 valeurs exactes</b>
    <label>Ouverture <input id="mt5-open" type="number" step="any" inputmode="decimal"></label>
    <label>Plus haut <input id="mt5-high" type="number" step="any" inputmode="decimal"></label>
@@ -61,7 +61,7 @@ try {
  <p class="muted">Indicateurs sur H1, M15 et M5 : RSI bleu et MACD rouge montent dans le même sens ; la pente du RSI doit être plus forte. Les trois bougies M5 doivent être clôturées. La quatrième bougie M5 est ensuite évaluée seule : gagnée, perdue ou neutre.</p>
  <div class="pairs" id="pullback-results"><div class="empty">En attente des données Deriv clôturées…</div></div>
 </section>
-<section class="panel"><div class="panel-head"><div><div class="eyebrow">RADAR</div><h2>Résultat détaillé par paire</h2></div><span class="pill">UTC affiché · Madagascar UTC+3</span></div><div class="pairs" id="pairs"><div class="empty">Chargement des données réelles…</div></div></section>
+<section class="panel"><div class="panel-head"><div><div class="eyebrow">RADAR</div><h2>Résultat détaillé par paire</h2></div><span class="pill">UTC + Madagascar UTC+3</span></div><div class="pairs" id="pairs"><div class="empty">Chargement des données réelles…</div></div></section>
 <section class="panel">
  <div class="eyebrow">RÈGLES ACTIVES · MODÈLE UNIQUE</div>
  <h2>H1 : modèle de 4 ou 5 bougies · M15 et M5 : majorité directionnelle</h2>
@@ -78,5 +78,5 @@ try {
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">UNE SEULE BOUGIE À ÉVALUER</div><h2 id="list-title">Prédictions en cours</h2></div></div><div class="list" id="signal-list"><div class="empty">Aucune prédiction.</div></div></section>
 <footer class="footer">Données publiques Deriv · heure serveur synchronisée · signaux suspendus si une donnée manque, est périmée ou désynchronisée. Outil éducatif, aucun ordre de trading.</footer>
 </div>
-<script type="module" src="app.js?v=mt5-deriv-candle-compare-v1"></script>
+<script type="module" src="app.js?v=timezone-dual-clock-v2"></script>
 </body></html>
