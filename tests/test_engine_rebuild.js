@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeClosedBars, validateIndicatorHistory, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, h1BodyPattern, analyzeThreeTimeframes, analyzeBullishThreeCandleResult, createPrediction, evaluatePrediction, m5CycleState } from "../engine.js";
+import { normalizeClosedBars, validateIndicatorHistory, candlePattern, analyzePair, M5_MS, M15_MS, H1_MS, normalizedParallel, macdComponents, h1BodyPattern, analyzeThreeTimeframes, analyzeBullishThreeCandleResult, createPrediction, evaluatePrediction, m5CycleState } from "../engine.js";
 const base=Date.parse("2026-12-10T10:00:00Z");
 function bar(openMs,duration,open,close,wick=0.01){
  return {isOpen:false,openTime:new Date(openMs).toISOString(),time:new Date(openMs).toISOString(),openMs,closeMs:openMs+duration,open,close,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick};
@@ -56,6 +56,16 @@ test("missing candles are rejected; RSI/MACD parallelism needs 20 valid values",
  assert.equal(normalizedParallel(Array(19).fill(1),Array(19).fill(1),"HAUSSIÈRE"),false);
 });
 
+test("MACD exposes both MAIN and SIGNAL series with aligned candle indexes",()=>{
+ const closes=Array.from({length:120},(_,i)=>1.1+Math.sin(i/7)*0.001+i*0.000002);
+ const result=macdComponents(closes);
+ assert.equal(result.line.length,closes.length);
+ assert.equal(result.signal.length,closes.length);
+ assert.equal(result.line.slice(0,25).every(value=>value===null),true);
+ assert.equal(result.signal.slice(0,33).every(value=>value===null),true);
+ assert.equal(Number.isFinite(result.line.at(-1)),true);
+ assert.equal(Number.isFinite(result.signal.at(-1)),true);
+});
 test("parallelism compares regression slopes across all 20 normalized values",()=>{
  const rising=Array.from({length:20},(_,i)=>i);
  const risingClose=Array.from({length:20},(_,i)=>i*1.1);
