@@ -45,7 +45,7 @@ function compareMt5WithDeriv(){
  const out=$("mt5-compare-result"),code=$("mt5-pair").value,offsetHours=Number($("mt5-offset").value);
  const rawTime=$("mt5-datetime").value;
  if(!rawTime){out.textContent="Choisis la date et l’heure de la bougie MT5.";return;}
- const mt5OpenMs=Date.parse(rawTime);
+ const mt5OpenMs=Date.parse(rawTime+"Z");
  if(!Number.isFinite(mt5OpenMs)){out.textContent="Date/heure MT5 invalide.";return;}
  const targetUtcMs=mt5OpenMs-offsetHours*3600000;
  const item=results.find(x=>x.pair?.symbol===code);
