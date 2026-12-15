@@ -39,7 +39,7 @@ try {
 </section>
 <section class="panel" id="mt5-compare-panel">
  <div class="panel-head"><div><div class="eyebrow">CONTRÔLE MANUEL MT5 ↔ DERIV</div><h2>Comparer une bougie MT5 exacte</h2></div><span class="pill">OHLC · corps · mèches</span></div>
- <p class="muted">MT5 Android ne transmet pas ses données privées au laboratoire. Choisis M5, M15 ou H1 puis saisis les valeurs affichées par MT5 : le laboratoire cherchera la bougie Deriv correspondante et calculera les écarts OHLC, corps et mèches. Le laboratoire détecte automatiquement le fuseau MT5 en testant les décalages UTC possibles et en comparant simultanément l’heure et les quatre valeurs OHLC avec Deriv. Le fuseau n’est confirmé que si une seule bougie correspond aux quatre valeurs (tolérance maximale de 0,05 pip). En cas d’absence ou d’ambiguïté, aucun fuseau n’est annoncé comme certain.</p>
+ <p class="muted">MT5 Android ne transmet pas ses données privées au laboratoire. Pour une même paire, unité et clôture, saisis l’heure, les 4 valeurs OHLC, le RSI 14 et la ligne principale du MACD 12,26,9 (MAIN, pas SIGNAL). Le laboratoire cherche la bougie Deriv correspondante, détecte le fuseau à partir des OHLC (tolérance 0,05 pip), puis compare séparément les prix et les indicateurs. Une concordance complète n’est annoncée que si OHLC, RSI et MACD respectent leurs tolérances. Les indicateurs Deriv sont recalculés localement sur l’historique reçu ; une différence de flux ou de méthode d’initialisation peut donc apparaître.</p>
  <div class="audit-grid">
   <label>Paire <select id="mt5-pair"><option value="" selected>Choisir la paire</option><option value="EURUSD">EUR/USD</option><option value="GBPUSD">GBP/USD</option><option value="USDJPY">USD/JPY</option><option value="AUDUSD">AUD/USD</option><option value="USDCHF">USD/CHF</option><option value="USDCAD">USD/CAD</option><option value="NZDUSD">NZD/USD</option></select></label>
   <label>Unité de temps <select id="mt5-timeframe"><option value="M5" selected>M5 · 5 minutes</option><option value="M15">M15 · 15 minutes</option><option value="H1">H1 · 1 heure</option></select></label>
@@ -50,6 +50,8 @@ try {
    <label>Plus haut <input id="mt5-high" type="number" step="any" inputmode="decimal"></label>
    <label>Plus bas <input id="mt5-low" type="number" step="any" inputmode="decimal"></label>
    <label>Clôture <input id="mt5-close" type="number" step="any" inputmode="decimal"></label>
+   <label>RSI 14 MT5 <input id="mt5-rsi" type="number" step="any" inputmode="decimal" placeholder="Ex. 54.57"></label>
+   <label>MACD 12,26,9 MT5 — ligne MAIN <input id="mt5-macd" type="number" step="any" inputmode="decimal" placeholder="Valeur de la ligne principale"></label>
   </div>
   <button id="mt5-compare" class="primary" type="button">Comparer avec Deriv</button>
   <div id="mt5-compare-result" class="audit-row" aria-live="polite">En attente de la prochaine récupération des bougies Deriv.</div>
