@@ -42,16 +42,20 @@ async function snapshot(){
  }finally{c.close();}
 }
 function compareMt5WithDeriv(){
- const out=$("mt5-compare-result"),code=$("mt5-pair").value,offsetHours=Number($("mt5-offset").value);
+ const out=$("mt5-compare-result"),code=$("mt5-pair").value,rawOffset=$("mt5-offset").value;
+ if(!code){out.textContent="Choisis la paire MT5 à comparer.";return;}
+ if(rawOffset===""){out.textContent="Le fuseau serveur MT5 n’est pas confirmé. Sélectionne le décalage exact avant de comparer.";return;}
+ const offsetHours=Number(rawOffset);
  const rawTime=$("mt5-datetime").value;
- if(!rawTime){out.textContent="Choisis la date et l’heure de la bougie MT5.";return;}
+ if(!rawTime){out.textContent="Choisis l’heure d’ouverture de la bougie H1 sur MT5.";return;}
  const mt5OpenMs=Date.parse(rawTime+"Z");
  if(!Number.isFinite(mt5OpenMs)){out.textContent="Date/heure MT5 invalide.";return;}
  const targetUtcMs=mt5OpenMs-offsetHours*3600000;
+ if(targetUtcMs%H1_MS!==0){out.textContent="L’heure convertie ne correspond pas à l’ouverture d’une bougie H1. Vérifie l’heure et le fuseau MT5.";return;}
  const item=results.find(x=>x.pair?.symbol===code);
  if(!item||item.error||!Array.isArray(item.h1)){out.textContent="Données H1 Deriv indisponibles pour cette paire. Lance d’abord « Analyser maintenant ».";return;}
  const ref=item.h1.find(b=>b.openMs===targetUtcMs);
- if(!ref){out.textContent="Aucune bougie Deriv H1 trouvée pour "+new Date(targetUtcMs).toISOString()+" (heure MT5 moins UTC+"+offsetHours+"). Vérifie le fuseau et la date.";return;}
+ if(!ref){out.textContent="Aucune bougie Deriv H1 trouvée pour "+new Date(targetUtcMs).toISOString()+" (heure MT5 convertie en UTC). Vérifie le fuseau et la date.";return;}
  const names=["open","high","low","close"],labels=["O","H","L","C"],mt5={};
  for(const k of names){const raw=$("mt5-"+k).value;if(raw===""){out.textContent="Valeur MT5 manquante : "+k;return;}const v=Number(raw);if(!Number.isFinite(v)){out.textContent="Valeur MT5 invalide : "+k;return;}mt5[k]=v;}
  if(mt5.high<Math.max(mt5.open,mt5.close)||mt5.low>Math.min(mt5.open,mt5.close)||mt5.high<mt5.low){out.textContent="OHLC MT5 incohérent : vérifie le plus haut et le plus bas.";return;}
