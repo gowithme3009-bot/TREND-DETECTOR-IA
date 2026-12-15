@@ -275,20 +275,33 @@ function majorityDirection(bars,direction) {
 export function analyzeThreeTimeframes(m5,m15,h1,now=Date.now()) {
   const none=(reason,extra={})=>({direction:null,reason,...extra});
   for(const [bars,duration,label] of [[m5,M5_MS,"M5"],[m15,M15_MS,"M15"],[h1,H1_MS,"H1"]]){
-    if(!Array.isArray(bars)||bars.length<60) return none("Historique "+label+" insuffisant");
+    if(!Array.isArray(bars)||bars.length<60) return none("Historique "+label+" insuffisant ("+(Array.isArray(bars)?bars.length:0)+"/60 bougies)");
     try { validateLastConsecutive(bars,duration,3); } catch(e) { return none(label+" : "+e.message); }
     if(bars.at(-1).closeMs>now) return none(label+" : dernière bougie non clôturée");
   }
   const last=m5.at(-1), targetCloseMs=last.closeMs, targetOpenMs=targetCloseMs;
-  const candidates=["HAUSSIÈRE","BAISSIÈRE"];
-  for(const direction of candidates){
+  const diagnostics=[];
+  for(const direction of ["HAUSSIÈRE","BAISSIÈRE"]){
+    const failures=[];
     const pattern=h1BodyPattern(h1,direction);
-    if(!pattern) continue;
-    if(!majorityDirection(m15,direction)||!majorityDirection(m5,direction)) continue;
-    if(!rsiMacdDirection(h1,direction)||!rsiMacdDirection(m15,direction)||!rsiMacdDirection(m5,direction)) continue;
-    return {direction,reason:"H1 "+pattern+" validé · M15 et M5 alignés · RSI plus pentu que MACD sur les trois unités",confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS};
+    if(!pattern) failures.push("modèle de corps H1 absent (4/5 bougies)");
+    else failures.push("modèle H1 "+pattern+" validé");
+    const m15ok=majorityDirection(m15,direction);
+    if(!m15ok) failures.push("majorité M15 absente (moins de 2 corps sur 3)");
+    else failures.push("majorité M15 validée");
+    const m5ok=majorityDirection(m5,direction);
+    if(!m5ok) failures.push("majorité M5 absente (moins de 2 corps sur 3)");
+    else failures.push("majorité M5 validée");
+    for(const [bars,label] of [[h1,"H1"],[m15,"M15"],[m5,"M5"]]){
+      if(!rsiMacdDirection(bars,direction)) failures.push("pentes RSI bleu / MACD rouge non conformes sur "+label);
+      else failures.push("pentes RSI/MACD conformes sur "+label);
+    }
+    if(pattern&&m15ok&&m5ok&&["H1","M15","M5"].every(label=>rsiMacdDirection(({H1:h1,M15:m15,M5:m5})[label],direction))){
+      return {direction,reason:"H1 "+pattern+" validé · majorité M15/M5 validée · RSI plus pentu que MACD sur H1/M15/M5",confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS};
+    }
+    diagnostics.push(direction+" : "+failures.join(" ; "));
   }
-  return none("Conditions H1/M15/M5 non réunies · signal suspendu", {confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS});
+  return none(diagnostics.join(" || "), {confirmationCloseMs:targetCloseMs,targetCloseMs:targetOpenMs+M5_MS});
 }
 
 
