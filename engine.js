@@ -141,7 +141,7 @@ export function rsi(values, period = 14) {
   }
   return out;
 }
-export function macd(values) {
+export function macdComponents(values) {
   const fast = ema(values, 12), slow = ema(values, 26);
   const line = values.map((_, i) => fast[i] === null || slow[i] === null ? null : fast[i] - slow[i]);
   const first = line.findIndex(Number.isFinite);
@@ -150,7 +150,10 @@ export function macd(values) {
     const calculated = ema(line.slice(first), 9);
     calculated.forEach((value, index) => { signal[first + index] = value; });
   }
-  return line;
+  return { line, signal };
+}
+export function macd(values) {
+  return macdComponents(values).line;
 }
 export function normalizedParallel(macdValues, rsiValues, direction) {
   const values = macdValues.map((m, i) => ({ m: Number(m), r: Number(rsiValues[i]) }))
