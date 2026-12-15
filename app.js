@@ -53,7 +53,8 @@ function compareMt5WithDeriv(){
  const ref=item.h1.find(b=>b.openMs===targetUtcMs);
  if(!ref){out.textContent="Aucune bougie Deriv H1 trouvée pour "+new Date(targetUtcMs).toISOString()+" (heure MT5 moins UTC+"+offsetHours+"). Vérifie le fuseau et la date.";return;}
  const names=["open","high","low","close"],labels=["O","H","L","C"],mt5={};
- for(const k of names){const v=Number($("mt5-"+k).value);if(!Number.isFinite(v)){out.textContent="Valeur MT5 manquante ou invalide : "+k;return;}mt5[k]=v;}
+ for(const k of names){const raw=$("mt5-"+k).value;if(raw===""){out.textContent="Valeur MT5 manquante : "+k;return;}const v=Number(raw);if(!Number.isFinite(v)){out.textContent="Valeur MT5 invalide : "+k;return;}mt5[k]=v;}
+ if(mt5.high<Math.max(mt5.open,mt5.close)||mt5.low>Math.min(mt5.open,mt5.close)||mt5.high<mt5.low){out.textContent="OHLC MT5 incohérent : vérifie le plus haut et le plus bas.";return;}
  const pip=code.endsWith("JPY")?0.01:0.0001,digits=code.endsWith("JPY")?3:5;
  const diffs=names.map((k,i)=>labels[i]+" "+(Math.abs(mt5[k]-ref[k])/pip).toFixed(2)+" pips");
  const wick=b=>({body:Math.abs(b.close-b.open),upper:b.high-Math.max(b.open,b.close),lower:Math.min(b.open,b.close)-b.low});
