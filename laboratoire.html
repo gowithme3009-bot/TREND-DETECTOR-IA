@@ -5,6 +5,26 @@
 <meta name="theme-color" content="#071426"><meta name="description" content="Laboratoire Forex Deriv H1/M15/M5 — analyse technique éducative.">
 <title>Trend Detector IA — Laboratoire Forex</title>
 <link rel="stylesheet" href="laboratoire-clean.css?v=1">\n<style>.audit-grid{display:grid;gap:8px;margin-top:12px}.audit-row{display:grid;gap:4px;padding:10px;border:1px solid var(--border,#29415e);border-radius:10px;font-size:12px;overflow-wrap:anywhere}.audit-row b{color:var(--sky,#38bdf8);font-size:14px}.audit-state.ok{color:#159568;font-weight:800}.audit-state.bad{color:#d34b61;font-weight:800}#concordance-panel .pair-card{margin:10px 0}</style>
+
+<style>
+/* Premium navigation — présentation uniquement */
+.premium-nav-wrap{position:relative;z-index:20}
+.premium-menu-toggle{display:inline-flex;align-items:center;gap:8px;border:1px solid #38bdf8!important;background:linear-gradient(135deg,#0c3855,#123b60)!important;color:#eaf8ff!important;border-radius:12px;padding:10px 14px;font-weight:850;box-shadow:0 6px 20px #0284c733}
+.premium-menu-toggle .menu-mark{font-size:18px;color:#7dd3fc}
+.premium-drawer{display:none;position:absolute;right:0;top:calc(100% + 10px);width:min(340px,calc(100vw - 28px));padding:12px;background:#091a2c;border:1px solid #245477;border-radius:18px;box-shadow:0 22px 55px #0009;z-index:50}
+.premium-drawer.open{display:grid;gap:6px;animation:premiumIn .18s ease-out}
+@keyframes premiumIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.premium-drawer-head{display:flex;justify-content:space-between;align-items:center;padding:8px 9px 12px;border-bottom:1px solid #24425c;margin-bottom:4px}
+.premium-drawer-head b{color:#eaf7ff;letter-spacing:.08em;font-size:12px}
+.premium-drawer-head span{font-size:10px;color:#7dd3fc;border:1px solid #24658a;border-radius:30px;padding:4px 8px}
+.premium-link{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;color:#e3f3ff;text-decoration:none;background:#10263b;border:1px solid transparent;font-size:13px;font-weight:750}
+.premium-link:before{content:attr(data-icon);width:25px;height:25px;display:grid;place-items:center;border-radius:8px;background:#123e5d;color:#7dd3fc;font-size:15px}
+.premium-link:hover,.premium-link:focus{border-color:#38bdf8;background:#153650;outline:none}
+.premium-menu-foot{padding:10px 9px 4px;color:#8daec4;font-size:10px;letter-spacing:.06em;text-align:center}
+#premium-top{scroll-margin-top:16px}
+@media(max-width:650px){.premium-menu-toggle{padding:9px 11px;font-size:12px}.premium-drawer{position:fixed;top:76px;right:12px;max-height:calc(100dvh - 94px);overflow:auto}.top{gap:8px;flex-wrap:wrap}.actions{gap:7px;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.premium-drawer.open{animation:none}}
+</style>
 </head>
 <body>
 <script>
@@ -17,6 +37,24 @@ try {
  <div class="brand"><div class="mark">↗</div><div><strong>TREND DETECTOR IA</strong><small>LABORATOIRE FOREX · DÉMO</small></div></div>
  <div class="actions"><span class="demo">AUCUN ORDRE</span><button id="theme" type="button">Mode clair</button><button class="primary" id="scan" type="button">Analyser maintenant</button></div>
 </header>
+<div class="premium-nav-wrap" id="premium-top">
+ <button class="premium-menu-toggle" id="premium-menu-toggle" type="button" aria-expanded="false" aria-controls="premium-drawer"><span class="menu-mark">☷</span> MENU PREMIUM <span aria-hidden="true">⌄</span></button>
+ <nav class="premium-drawer" id="premium-drawer" aria-label="Navigation du laboratoire">
+  <div class="premium-drawer-head"><b>TREND DETECTOR IA</b><span>LABORATOIRE PRO</span></div>
+  <a class="premium-link" data-icon="⌂" href="#premium-top">Tableau de bord</a>
+  <a class="premium-link" data-icon="◈" href="#market-panel">Radar Forex · 7 paires</a>
+  <a class="premium-link" data-icon="◎" href="#concordance-panel">Audit Deriv · H1 / M15 / M5</a>
+  <a class="premium-link" data-icon="⇄" href="#mt5-compare-panel">Comparaison MT5</a>
+  <a class="premium-link" data-icon="⌁" href="#liquidity-panel">Détecteur de liquidité</a>
+  <a class="premium-link" data-icon="↗" href="#pullback-panel">Stratégie Pullback</a>
+  <a class="premium-link" data-icon="▤" href="#rules-panel">Règles de stratégie</a>
+  <a class="premium-link" data-icon="◷" href="#history-panel">Prédictions & historique</a>
+  <div class="premium-menu-foot">DÉMO · AUCUN ORDRE · DONNÉES DERIV</div>
+ </nav>
+</div>
+<script>
+(()=>{const b=document.getElementById("premium-menu-toggle"),m=document.getElementById("premium-drawer");if(!b||!m)return;const close=()=>{m.classList.remove("open");b.setAttribute("aria-expanded","false")};b.addEventListener("click",()=>{const open=!m.classList.contains("open");m.classList.toggle("open",open);b.setAttribute("aria-expanded",String(open))});m.querySelectorAll("a").forEach(a=>a.addEventListener("click",close));document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});document.addEventListener("click",e=>{if(!m.contains(e.target)&&!b.contains(e.target))close()})})();
+</script>
 <section class="intro"><div class="eyebrow">MOTEUR NEUF · SEPT PAIRES FOREX</div><h1>Stratégie synchronisée Deriv · H1 + M15 + M5</h1><p>Bougies Deriv clôturées uniquement · RSI bleu plus pentu que MACD rouge · aucun ordre.</p></section>
 <section class="stats">
  <article class="stat"><span>PAIRES CONTRÔLÉES</span><strong id="pairs-count">0 / 7</strong></article>
@@ -55,15 +93,15 @@ try {
   <div id="mt5-compare-result" class="audit-row" aria-live="polite">En attente de la prochaine récupération des bougies Deriv.</div>
  </div>
 </section>
-<section class="panel liquidity-panel"><div class="panel-head"><div><div class="eyebrow">FILTRE COMPLÉMENTAIRE · M5</div><h2>Détecteur de liquidité · anti-fausse cassure</h2></div><span class="pill">20 bougies précédentes</span></div><p class="muted">Balayage d’un sommet ou d’un creux, puis réintégration confirmée à la clôture M5. Ce module est indépendant : il ne remplace pas et ne bloque pas les règles RSI/MACD, H1 et M15.</p><div class="liquidity-grid" id="liquidity-results"><div class="empty">En attente des données Deriv clôturées…</div></div><p class="muted liquidity-foot">CONFIRMÉ = dépassement puis réintégration · ATTENTION = dépassement sans réintégration confirmée · NEUTRE = aucun balayage détecté. Les mèches servent uniquement à repérer la liquidité.</p></section>
-<section class="panel strategy-three-panel">
+<section class="panel liquidity-panel" id="liquidity-panel"><div class="panel-head"><div><div class="eyebrow">FILTRE COMPLÉMENTAIRE · M5</div><h2>Détecteur de liquidité · anti-fausse cassure</h2></div><span class="pill">20 bougies précédentes</span></div><p class="muted">Balayage d’un sommet ou d’un creux, puis réintégration confirmée à la clôture M5. Ce module est indépendant : il ne remplace pas et ne bloque pas les règles RSI/MACD, H1 et M15.</p><div class="liquidity-grid" id="liquidity-results"><div class="empty">En attente des données Deriv clôturées…</div></div><p class="muted liquidity-foot">CONFIRMÉ = dépassement puis réintégration · ATTENTION = dépassement sans réintégration confirmée · NEUTRE = aucun balayage détecté. Les mèches servent uniquement à repérer la liquidité.</p></section>
+<section class="panel strategy-three-panel" id="pullback-panel">
  <div class="panel-head"><div><div class="eyebrow">STRATÉGIE 3 · NOUVEAU MODULE</div><h2>Pullback haussier · 3 bougies M5 + 1 résultat</h2></div><span class="pill up">ACHAT THÉORIQUE · AUCUN ORDRE</span></div>
  <p class="muted">Filtre de tendance : H1 et M15 clairement haussiers (au moins 2 des 3 derniers corps verts). Sur M5 : bougie 1 rouge à petit corps, bougie 2 verte avec un corps au moins deux fois plus grand et bases des corps alignées à 15 % maximum, puis bougie 3 verte. Les mèches ne comptent pas.</p>
  <p class="muted">Indicateurs sur H1, M15 et M5 : RSI bleu et MACD rouge montent dans le même sens ; la pente du RSI doit être plus forte. Les trois bougies M5 doivent être clôturées. La quatrième bougie M5 est ensuite évaluée seule : gagnée, perdue ou neutre.</p>
  <div class="pairs" id="pullback-results"><div class="empty">En attente des données Deriv clôturées…</div></div>
 </section>
-<section class="panel"><div class="panel-head"><div><div class="eyebrow">RADAR</div><h2>Résultat détaillé par paire</h2></div><span class="pill">UTC + Madagascar UTC+3</span></div><div class="pairs" id="pairs"><div class="empty">Chargement des données réelles…</div></div></section>
-<section class="panel">
+<section class="panel" id="market-panel"><div class="panel-head"><div><div class="eyebrow">RADAR</div><h2>Résultat détaillé par paire</h2></div><span class="pill">UTC + Madagascar UTC+3</span></div><div class="pairs" id="pairs"><div class="empty">Chargement des données réelles…</div></div></section>
+<section class="panel" id="rules-panel">
  <div class="eyebrow">RÈGLES ACTIVES · MODÈLE UNIQUE</div>
  <h2>H1 : modèle de 4 ou 5 bougies · M15 et M5 : majorité directionnelle</h2>
  <p class="muted">H1 haussier : petite bougie rouge, puis verte de corps plus grand, bases alignées à 15 % maximum ; modèle de 4 bougies avec dernière verte, ou modèle de 5 avec quatrième rouge et cinquième verte. Modèle baissier inversé. Les mèches ne comptent pas.</p>
@@ -75,7 +113,7 @@ try {
  <p class="muted">Repère pédagogique de la règle demandée : RSI bleu et MACD rouge dans le même sens sur H1, M15 et M5. L’image explique le principe ; elle ne change pas à elle seule les critères exécutés par le moteur.</p>
  <img src="assets/pente-rsi-macd.svg" alt="Infographie : RSI plus pentu que MACD, dans la même direction ; un désaccord refuse le signal." loading="lazy" style="display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--border,#29415e);">
 </section>
-<nav class="tabs"><button id="tab-pending" class="active" type="button">Prédictions <span id="pending-count">0</span></button><button id="tab-history" type="button">Historique <span id="history-count">0</span></button></nav>
+<nav class="tabs" id="history-panel"><button id="tab-pending" class="active" type="button">Prédictions <span id="pending-count">0</span></button><button id="tab-history" type="button">Historique <span id="history-count">0</span></button></nav>
 <section class="panel"><div class="panel-head"><div><div class="eyebrow">UNE SEULE BOUGIE À ÉVALUER</div><h2 id="list-title">Prédictions en cours</h2></div></div><div class="list" id="signal-list"><div class="empty">Aucune prédiction.</div></div></section>
 <footer class="footer">Données publiques Deriv · heure serveur synchronisée · signaux suspendus si une donnée manque, est périmée ou désynchronisée. Outil éducatif, aucun ordre de trading.</footer>
 </div>
